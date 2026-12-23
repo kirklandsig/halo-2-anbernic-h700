@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 35 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 39 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -51,6 +51,10 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | 6c4b0486 | One-millisecond audio wakeups | 480×360 | 24.85 | 19.04–27.89 | 0/12 | 99.36% |
 | 08ee375f | Prepared materials and GL state reuse | 480×360 | 26.35 | 18.58–36.97 | 2/12 | 98.96% |
 | 1f1fa3f8 | Prepared materials and GL state reuse | 480×360 | 25.72 | 18.30–34.78 | 3/12 | 98.47% |
+| 08ee375f | Reuse consecutive pixel state | 480×360 | 27.67 | 18.57–38.68 | 4/12 | 99.03% |
+| 1f1fa3f8 | Write vertex attributes from ARM vector lanes | 480×360 | 27.09 | 17.57–36.89 | 4/12 | 98.93% |
+| 1f1fa3f8 | Reuse consecutive pixel state | 480×360 | 25.32 | 18.59–35.36 | 3/12 | 98.40% |
+| 1f1fa3f8 | Reuse pixel state and write vertex attributes from ARM vector lanes | 480×360 | 25.69 | 18.11–36.37 | 2/12 | 98.45% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -130,6 +134,25 @@ The active texture level test compared 9,696 decisions against a check of the en
 [Revision r1641](https://github.com/kirklandsig/halo2-decompiled/commit/1f1fa3f84914828a3c0675bc36ad4967f9b43994) matched the game function that starts, updates and stops looping sounds. This brought the upstream count to 11,323 of 11,326 game functions.
 
 The experimental r1641 build averaged 25.72 fps over 60.3 seconds in the first Cairo Station firefight on RG CubeXX with visibility logging enabled. Five-second intervals ranged from 18.30 to 34.78 fps. The game reached 30 fps in 3 of 12 intervals. Revision r1640 averaged 26.35 fps with the same rendering and audio settings. Enemy behavior and draw counts vary between runs, so one comparison cannot establish a speedup.
+
+## Does sharing pixel state help on the Mali-G31?
+
+On r1640, the build that reused identical pixel state between consecutive draws averaged **27.67 fps**. The reference build averaged 26.35 fps. The two runs drew 50,767 and 53,658 triangles per frame respectively, so the 1.32 fps gap includes a change in workload.
+
+The last counter report showed 301,213 matches in 917,504 requests. The renderer rebuilt 6,417 matches to compare them with the original path. All checks passed, leaving 294,796 avoided rebuilds across the session. The slowest five seconds of combat averaged 18.57 fps.
+
+## Do the two rendering changes help together on r1641?
+
+Each row covers a separate run of the first Cairo Station firefight from the same save on the RG CubeXX. All four use 480×360 rendering, stereo audio and the same scene visibility logging. The reference already reuses graphics settings between batches. The pixel state experiment also lets consecutive draws share an identical description of the textures and shader.
+
+| Change from the reference | Mean fps | Slowest 5 s | Intervals at 30+ fps | Triangles per frame |
+| --- | ---: | ---: | ---: | ---: |
+| Reference | 25.72 | 18.30 | 3 of 12 | 55,368 |
+| Share pixel state | 25.32 | 18.59 | 3 of 12 | 59,085 |
+| Write vertex attributes with ARM NEON | 27.09 | 17.57 | 4 of 12 | 51,780 |
+| Both changes | 25.69 | 18.11 | 2 of 12 | 55,133 |
+
+The NEON run averaged 1.37 fps more than the reference, but its slowest interval was 0.73 fps lower. Sharing pixel state alone avoided 312,460 rebuilds after 6,556 checks. That run drew more triangles per frame and averaged 0.40 fps less than the reference. These are single runs with different workloads. The avoided work is measurable, and the effect on frame rate still needs repeat testing.
 
 ## Recalculate the numbers
 
