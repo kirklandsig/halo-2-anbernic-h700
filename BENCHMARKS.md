@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 22 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 26 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -38,6 +38,10 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | bc3e09e8 | Prepared materials, GL state and bindings reused | 480×360 | 26.27 | 17.10–36.37 | 3/12 | 98.67% |
 | bc3e09e8 | Prepared materials and Thumb-2 code | 480×360 | 27.38 | 17.97–37.05 | 4/12 | 98.73% |
 | bc3e09e8 | Prepared materials and Thumb-2 in profile order | 480×360 | 25.29 | 17.13–33.83 | 2/12 | 98.92% |
+| 6e8a4079 | Prepared materials and GL state reuse | 480×360 | 26.33 | 16.88–35.65 | 3/12 | 98.80% |
+| bc3e09e8 | Prepared materials and aligned vertex copies | 480×360 | 27.43 | 17.14–36.49 | 4/12 | 98.95% |
+| 41dab3bc | Prepared materials and GL state reuse | 480×360 | 27.13 | 17.29–37.49 | 4/12 | 99.03% |
+| 41dab3bc | GL state reuse, Thumb-2 and aligned vertex copies | 480×360 | 26.63 | 18.34–36.08 | 3/12 | 98.88% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -83,6 +87,16 @@ Reusing shader and texture bindings as well averaged 26.27 fps and 53,515 triang
 The Thumb-2 build recompiles 24 frequently sampled game files. The code in those files shrank from 433,029 to 331,095 bytes. Both builds used r1636, the same graphics settings and the same 66 prepared materials.
 
 The first run averaged **27.38 fps** with 49,823 triangles per frame. Its slowest interval averaged 17.97 fps. Grouping the most frequently used functions as well gave 25.29 fps with 54,715 triangles per frame. Combat varied too much between runs to attribute the difference to the code layout.
+
+## How does the newer Halo 2 game code run on the CubeXX?
+
+The r1637 test averaged **27.13 fps** during the Cairo firefight. Its five-second intervals ranged from 17.29 to 37.49 fps and the simulation ran at 99.03% speed. Four of twelve intervals reached 30 fps.
+
+These tests paired game code from `6e8a4079ed18a08ff7db0a6ed1ed7821905637e1` and `41dab3bcdab4b791e37f77eb435f0c016f2ac72e` with the same handheld platform and OpenGL ES renderer. Both prepared materials and reused graphics state. The first averaged 26.33 fps with 52,646 triangles per frame. The second drew 51,285 triangles per frame. Changes in combat workload make the difference in frame rate hard to attribute to the revision alone.
+
+A separate r1636 build used aligned vertex copies and averaged 27.43 fps, with a low of 17.14 fps. The difference from the Thumb-2 run is too small to conclude that one approach is faster.
+
+On r1637, combining Thumb-2 and aligned copies averaged 26.63 fps. The slowest interval reached 18.34 fps. This run drew 52,524 triangles per frame. Three of twelve intervals reached 30 fps.
 
 ## Recalculate the numbers
 
