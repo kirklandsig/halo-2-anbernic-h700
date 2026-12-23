@@ -1,0 +1,61 @@
+# Halo 2 on Anbernic H700 handhelds
+
+**Can the Anbernic RG CubeXX run Halo 2?** Yes. A native ARM build of the original Xbox game runs on the RG CubeXX with Knulli. The opening campaign is playable in testing. It reaches the Armory and the first firefight on Cairo Station with controller input and stereo output.
+
+**Can I download it?** There is no public game build or PortMaster package yet. This repository contains device support code, tests and benchmark data. You need your own copy of the game. The public files here cannot build the complete port on their own.
+
+[Device results](https://kirklandsig.github.io/halo-2-anbernic-h700/) · [Benchmark CSV](docs/cairo.csv) · [Development log](https://github.com/kirklandsig/h700-ports/tree/main/halo2) · [All H700 ports](https://github.com/kirklandsig/h700-ports#games)
+
+## How fast is Halo 2 on the RG CubeXX?
+
+On December 23, 2026, the longer campaign route averaged **34.72 fps** during scripted control. Its first Cairo Station fight averaged **26.59 fps**. Starting a new process and loading a checkpoint produces a different workload. The standard r1633 build averaged **22.93 fps** in that test.
+
+| Test on one RG CubeXX | Time measured | Mean fps | Five-second range | Intervals at 30 fps or higher |
+| --- | ---: | ---: | ---: | ---: |
+| Campaign route including the approach | 185.8 s | 34.72 | 15.79–60.16 | 26 of 37 |
+| First firefight within that route | 60.3 s | 26.59 | 20.25–37.29 | 4 of 12 |
+| First firefight from a save, r1633 | 60.3 s | 22.93 | 14.25–31.77 | 1 of 12 |
+
+The first two rows describe the same run on [revision b2a2f901](https://github.com/kirklandsig/halo2-decompiled/commit/b2a2f9013a48934f46a22cab5818cfc42f5df550). The separate save test used [r1633](https://github.com/kirklandsig/halo2-decompiled/commit/8a96042040b7891f25e4cb187fe05b4828df6f58). Combat still slows down. The first target is a sustained 30 fps in gameplay, followed by 60 fps.
+
+## What works today?
+
+- **Campaign** — The test route includes The Heretic, first-person movement in the Armory and combat on Cairo Station. Later missions and a complete campaign playthrough are unverified.
+- **Profiles and saves** — Automated controller input created and reopened a named profile. The game resumed a Normal checkpoint at the same player position.
+- **Audio** — The test build produces stereo output. Listening quality during extended manual play still needs review.
+- **Other devices** — The RG35XX H, RG40XX H and RG34XX SP also use the Allwinner H700. These numbers come from one RG CubeXX. Other models and firmware need device tests.
+
+## How does the native port work?
+
+The project builds on [the Halo 2 decompilation](https://github.com/kirklandsig/halo2-decompiled). The test build runs 32-bit ARM code on the four Cortex-A53 cores to preserve the game's pointer layout. It uses OpenGL ES on the Mali-G31. The normal internal resolution is 480×360, presented at 720×540 on the handheld's square screen. The game runs without an Xbox emulator.
+
+The renderer queues graphics work separately from the game thread. A worker transforms vertices. The GL thread submits the draws. The test suite checks the optimized paths against reference calculations and tracks simulation speed separately from displayed frames.
+
+## Reproduce the benchmark summaries
+
+Python 3.10 or newer is sufficient for the following commands. They do not need game files or a handheld.
+
+```sh
+python3 tools/cairo.py
+python3 -B -m unittest discover -s halo2
+python3 -B -m unittest discover -s tools
+```
+
+[How the measurements work](BENCHMARKS.md) explains the checkpoint, the 72 report intervals and the limits of comparing builds. The [full-route measurements](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) include the approach to the fight.
+
+## Developer files
+
+| Path | Purpose |
+| --- | --- |
+| [halo2/cubexx_pad.py](halo2/cubexx_pad.py) | Translate the CubeXX SDL button layout for the Linux input backend |
+| [halo2/check_pad.py](halo2/check_pad.py) | Check a recorded sequence of 24 controller actions |
+| [halo2/h2-fb.c](halo2/h2-fb.c) | Optional Linux framebuffer presenter |
+| [halo2/h2-native.c](halo2/h2-native.c) | Standalone ARM64 math and timing helpers used in earlier experiments |
+| [tools/cairo.py](tools/cairo.py) | Recalculate frame rates and compare the checkpoint runs |
+| [UPSTREAM_COMMIT](UPSTREAM_COMMIT) | Exact upstream revision used for the r1633 measurement |
+
+See [source and scope](NOTICE.md) for the origin of the device helpers. Please keep game files, private logs and saves out of issues and pull requests.
+
+## Related Anbernic ports
+
+[Halo: Combat Evolved](https://github.com/kirklandsig/halo-ce-anbernic-rg35xx) · [Halo 3](https://github.com/kirklandsig/halo-3-anbernic-h700) · [H700 Ports](https://github.com/kirklandsig/h700-ports)

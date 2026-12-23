@@ -1,0 +1,33 @@
+import unittest
+
+from cairo import read_runs, summarize
+
+
+class Cairo(unittest.TestCase):
+    def setUp(self):
+        self.runs = read_runs()
+        self.rows = self.runs[("8a960420", "baseline", "480x360")]
+
+    def test_published(self):
+        self.assertEqual(len(self.runs), 6)
+        expected = [23.30, 25.48, 23.24, 25.09, 22.88, 22.93]
+        self.assertEqual([round(summarize(v)["fps"], 2) for v in self.runs.values()], expected)
+        r = summarize(self.rows)
+        self.assertEqual((r["low"], r["high"], r["at30"], r["clock"]), (14.25, 31.77, 1, 96.49))
+
+    def test_missing_interval(self):
+        with self.assertRaises(ValueError):
+            summarize(self.rows[:-1])
+
+    def test_integrity(self):
+        for field, value in (("start_tick", "1912"), ("end_tick", "2700"), ("fps", "nan"),
+                             ("frames", "0"), ("interval", "2"), ("run_clock_percent", "1")):
+            with self.subTest(field=field):
+                bad = [row.copy() for row in self.rows]
+                bad[0][field] = value
+                with self.assertRaises(ValueError):
+                    summarize(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()

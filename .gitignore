@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.o
+/build/
+/local/
+*.log
+*.map
+*.iso
+*.xiso
+*.xbe
+*.bin
+*.dat
+*.zip

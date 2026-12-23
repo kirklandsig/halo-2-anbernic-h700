@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kirklandsig.github.io/halo-2-anbernic-h700/sitemap.xml
