@@ -25,7 +25,7 @@
     <h1>Halo 2 on the<br>Anbernic H700</h1>
     <p class="lead">The original Xbox game runs natively on the RG CubeXX. The opening campaign is playable in testing, from the Armory through the first firefight on Cairo Station.</p>
     <p>There’s no public game build or PortMaster installer yet. You can explore the device tests and the <a href="https://github.com/kirklandsig/halo-2-anbernic-h700/tree/main/halo2">controller, display and ARM helpers</a>. Game files stay with the player.</p>
-    <nav><a href="#cairo">See the measurements ↓</a><a href="https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/BENCHMARKS.md">Test method</a></nav>
+    <nav><a href="#cairo">See the measurements ↓</a><a href="https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/BENCHMARKS.md">Test method</a><a href="https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/TESTING.md">Help test Halo 2</a></nav>
   </section>
   <section id="cairo">
     <p class="eyebrow">01 &nbsp; / &nbsp; Performance</p>
@@ -75,6 +75,12 @@
     <p>No. The test build uses 32-bit ARM code on the four Cortex-A53 cores and OpenGL ES on the Mali-G31. The image fills a centered 720×540 area on the square display. The build produces stereo audio.</p>
     <h3>Where can I follow development?</h3>
     <p>The <a href="https://github.com/kirklandsig/halo-2-anbernic-h700">Anbernic port repository</a> tracks handheld work. The <a href="https://github.com/kirklandsig/halo2-decompiled">Halo 2 decompilation</a> tracks matched Xbox functions. The saved-fight chart uses <a href="https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92">revision 1be8096b</a>.</p>
+  </section>
+  <section id="testing">
+    <p class="eyebrow">03 &nbsp; / &nbsp; Testing</p>
+    <h2>How can I help test Halo 2?</h2>
+    <p>On a PC, you can check the controller mapping and recalculate the published frame rates with Python. No game files are needed. If you already have a handheld test build, try the Armory or replay the first fight on Cairo Station. Tell us where the picture or sound breaks up, even if you have no frame counter.</p>
+    <p><a href="https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/TESTING.md">Follow the tester guide</a> · <a href="https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml">Send a test report</a></p>
   </section>
 </main>
 <footer><strong>Other native ports</strong><a href="https://github.com/kirklandsig/halo-ce-anbernic-rg35xx">Halo: Combat Evolved</a><a href="https://github.com/kirklandsig/halo-3-anbernic-h700">Halo 3</a><a href="https://github.com/kirklandsig/h700-ports#games">All games</a></footer>

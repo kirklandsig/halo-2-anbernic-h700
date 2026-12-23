@@ -1,0 +1,44 @@
+# Testing Halo 2 on Anbernic H700 handhelds
+
+[Send a test report](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml) · [Search existing reports](https://github.com/kirklandsig/halo-2-anbernic-h700/issues?q=is%3Aissue)
+
+You can help with a PC alone. There is no public game download or complete build kit here. If you already have access to a test build and your own game data, you can also check the port on a handheld.
+
+## Run the public checks on a PC
+
+From the repository root, use Python 3.10 or newer. On Windows use `py -3` in place of `python3`.
+
+```sh
+python3 -B -m unittest discover -s halo2
+python3 -B -m unittest discover -s tools
+python3 -B tools/cairo.py
+```
+
+Both test suites should end with `OK`. The last command reads the [published CSV](docs/cairo.csv). It summarizes prior measurements and does not measure your computer. Check a row against [the results table](BENCHMARKS.md). Report a mismatch with the revision, variant, resolution and the two values. For a failing test, include the command, operating system, Python version and the short error message after removing personal details.
+
+Small pull requests are welcome. Include the failing example using synthetic inputs, the fix and the commands you ran. Keep each change focused on a single problem.
+
+## Try one check on a handheld
+
+Use normal firmware settings. Leave clock and CPU governor settings alone. Note the model, firmware version, build ID and preset. Back up saves before testing and use a separate test profile. Stop if progress looks wrong or the device overheats.
+
+| Check | What to try | What to report |
+| --- | --- | --- |
+| Controller and exit | Create a test profile. Choose it, quit normally, reopen the game and choose it again. | Wrong button prompts, missed presses, whether the profile persisted and whether the handheld menu returned. |
+| Armory | Walk, turn slowly with the right stick and listen to dialogue. | Stick drift, reversed axes, missing sound, crackling or delay. Mention speakers or headphones. |
+| Cairo Station | On Normal, play through the first fight for about a minute. Repeat from a checkpoint if possible. | Describe where you stood and what happened on screen at each hitch. Separate the approach from the checkpoint restart. |
+| Progression | Play beyond the last point you verified. | Give the last successful checkpoint, the next objective and whether a restart reproduced the problem. |
+
+A sentence about a visible pause is useful even without a counter. Include how often it happened, such as twice in three attempts. Specify whether the game had just launched or the scene had already run. Successful tests on another H700 model are useful too.
+
+## Report a slowdown
+
+The first goal is smooth 30 fps throughout gameplay. A 30 fps average can hide a long pause. If your build shows timing, include the measured duration, mean fps and slowest interval **with its length**. Mention any frames over 33.3 ms if you measured individual frame times. Keep simulation speed, frames drawn and frames displayed separate. Leave unknown figures blank. See [how the checkpoint test works](BENCHMARKS.md).
+
+For example, a useful observation would be “Cairo Station, Normal, checkpoint restart. Audio continued while the picture froze briefly when I turned toward the first boarding party. Happened on two of three attempts. No frame counter.”
+
+## Share the result
+
+Search for the same issue first. Add a comment if your case matches, or [open a test report](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml) for one new finding. Include what you expected, what happened and the shortest steps to reproduce it.
+
+Reports are public. Share only your observations, measurements and short redacted errors. Keep game files, binaries, maps, keys, saves, profiles, screenshots, full logs, serial numbers and personal paths off GitHub. See the [project scope](NOTICE.md).

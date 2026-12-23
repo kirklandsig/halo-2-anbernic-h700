@@ -6,6 +6,8 @@
 
 [Device results](https://kirklandsig.github.io/halo-2-anbernic-h700/) · [Benchmark CSV](docs/cairo.csv) · [Development log](https://github.com/kirklandsig/h700-ports/tree/main/halo2) · [All H700 ports](https://github.com/kirklandsig/h700-ports#games)
 
+**Help test Halo 2.** [Run the public checks or try a handheld test](TESTING.md) and [send a test report](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml). You can verify the benchmark data without a game build.
+
 ## How fast is Halo 2 on the RG CubeXX?
 
 On December 23, 2026, the longer campaign route averaged **34.72 fps** during scripted control. Its first Cairo Station fight averaged **26.59 fps**. Starting a new process and loading a checkpoint produces a different workload. The standard r1635 build averaged **24.07 fps** in that test.

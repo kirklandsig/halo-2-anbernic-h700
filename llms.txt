@@ -10,6 +10,11 @@
 - Other Anbernic models, later missions and a complete playthrough are unverified. The targets are sustained 30 fps and eventually 60 fps.
 - The public repository contains controller, display and ARM helpers, tests and measurements. It includes no game content or complete game build.
 
+## How to contribute
+
+- [Tester guide](https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/TESTING.md) covers PC checks without game files, handheld play and timing reports.
+- [Send a test report](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml) with the device, build, steps and outcome. Omit game files and personal information.
+
 ## Primary sources
 
 - [Project status](https://kirklandsig.github.io/halo-2-anbernic-h700/)

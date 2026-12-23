@@ -1,0 +1,61 @@
+name: Test report
+description: Share a handheld result, a benchmark discrepancy or a public test failure.
+title: "[Test] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        See the [tester guide](https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/TESTING.md) and [search existing issues](https://github.com/kirklandsig/halo-2-anbernic-h700/issues?q=is%3Aissue) before posting. Reports are public. Use text only and omit identifying details.
+  - type: dropdown
+    id: area
+    attributes:
+      label: What did you test?
+      options:
+        - Controller, profiles or saves
+        - Audio or graphics
+        - Performance or frame pacing
+        - Gameplay, startup or exit
+        - Public Python checks or benchmark data
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and software
+      description: Give your handheld model and firmware version, or your computer OS and Python version.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build or revision
+      description: Include the preset or variant and resolution if known. Write unknown if unavailable.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we repeat this?
+      description: Give the mission, difficulty and starting point or the exact public test command. Mention a fresh launch, replay or checkpoint restart.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed results
+      description: What worked or went wrong? How many times did it happen in how many attempts?
+    validations:
+      required: true
+  - type: textarea
+    id: timing
+    attributes:
+      label: Timing or additional observations
+      description: If measured, give duration, average fps, slowest interval and its length, or counts of late frames. A description of a hitch is useful too.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before submitting
+      options:
+        - label: I left out game files, binaries, keys, profiles, saves, images, full logs and personal details.
+          required: true
