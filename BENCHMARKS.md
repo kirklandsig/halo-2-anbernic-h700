@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 26 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 28 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -42,6 +42,8 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | bc3e09e8 | Prepared materials and aligned vertex copies | 480×360 | 27.43 | 17.14–36.49 | 4/12 | 98.95% |
 | 41dab3bc | Prepared materials and GL state reuse | 480×360 | 27.13 | 17.29–37.49 | 4/12 | 99.03% |
 | 41dab3bc | GL state reuse, Thumb-2 and aligned vertex copies | 480×360 | 26.63 | 18.34–36.08 | 3/12 | 98.88% |
+| 6c4b0486 | Prepared materials and GL state reuse | 480×360 | 25.49 | 19.20–32.67 | 3/12 | 98.71% |
+| 6c4b0486 | Player settings without visibility log | 480×360 | 27.13 | 19.28–36.15 | 3/12 | 98.84% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -97,6 +99,14 @@ These tests paired game code from `6e8a4079ed18a08ff7db0a6ed1ed7821905637e1` and
 A separate r1636 build used aligned vertex copies and averaged 27.43 fps, with a low of 17.14 fps. The difference from the Thumb-2 run is too small to conclude that one approach is faster.
 
 On r1637, combining Thumb-2 and aligned copies averaged 26.63 fps. The slowest interval reached 18.34 fps. This run drew 52,524 triangles per frame. Three of twelve intervals reached 30 fps.
+
+## How did r1639 change Cairo Station performance?
+
+The first r1639 run averaged 25.49 fps, with a low of 19.20 fps. It drew 59,729 triangles per frame. The comparable r1637 run drew 51,285. Combat varied even with the same save and controller input, so these two runs cannot isolate the effect of a code change.
+
+[Revision r1639](https://github.com/kirklandsig/halo2-decompiled/commit/6c4b04865010a6df3a71f4a29cfad860692865b1) matched one more game function. The new match handles a character stepping along a path. The CubeXX test retains the handheld renderer and stereo audio.
+
+With the visibility log disabled, the same executable averaged 27.13 fps and the slowest interval averaged 19.28 fps. The renderer still ran the visibility checks. This run drew 54,217 triangles per frame, which makes it hard to isolate the effect of logging. 3 of 12 intervals reached 30 fps.
 
 ## Recalculate the numbers
 

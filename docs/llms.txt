@@ -6,6 +6,7 @@
 
 - A scripted campaign route averaged 34.72 fps during 185.8 seconds of control. The first Cairo Station fight within that run averaged 26.59 fps.
 - A fresh-process checkpoint test on r1635 averaged 24.07 fps over 60.3 seconds at 480×360. Its five-second intervals ranged from 14.42 to 33.88 fps.
+- The experimental r1639 build averaged 27.13 fps over 60.2 seconds from the same Cairo checkpoint with the visibility log off. Five-second intervals ranged from 19.28 to 36.15 fps. Three of twelve reached 30 fps.
 - Other Anbernic models, later missions and a complete playthrough are unverified. The targets are sustained 30 fps and eventually 60 fps.
 - The public repository contains controller, display and ARM helpers, tests and measurements. It includes no game content or complete game build.
 
@@ -14,7 +15,7 @@
 - [Project status](https://kirklandsig.github.io/halo-2-anbernic-h700/)
 - [Source and tests](https://github.com/kirklandsig/halo-2-anbernic-h700)
 - [Test method](https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/BENCHMARKS.md)
-- [312 intervals in CSV](https://kirklandsig.github.io/halo-2-anbernic-h700/cairo.csv)
+- [336 intervals in CSV](https://kirklandsig.github.io/halo-2-anbernic-h700/cairo.csv)
 - [Full-route results](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison)
 - [Upstream revision](https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92)
 - [Native H700 ports](https://github.com/kirklandsig/h700-ports#games)

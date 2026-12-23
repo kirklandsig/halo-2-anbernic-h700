@@ -18,7 +18,7 @@ On December 23, 2026, the longer campaign route averaged **34.72 fps** during sc
 
 The first two rows describe the same run on [revision b2a2f901](https://github.com/kirklandsig/halo2-decompiled/commit/b2a2f9013a48934f46a22cab5818cfc42f5df550). The separate save test used [r1635](https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92). Combat still slows down. The first target is a sustained 30 fps in gameplay, followed by 60 fps.
 
-See [all 26 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. The experimental r1637 game code with the handheld OpenGL ES renderer averaged **27.13 fps** and fell to **17.29 fps** in its slowest interval. Four of twelve intervals reached 30 fps.
+See [all 28 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. The experimental r1639 build averaged **27.13 fps** over 60.2 seconds from the same Cairo checkpoint with the visibility log off. Five-second intervals ranged from 19.28 to 36.15 fps. Three of twelve reached 30 fps.
 
 ## What works today?
 
