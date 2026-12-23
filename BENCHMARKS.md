@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 39 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 42 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -55,6 +55,9 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | 1f1fa3f8 | Write vertex attributes from ARM vector lanes | 480×360 | 27.09 | 17.57–36.89 | 4/12 | 98.93% |
 | 1f1fa3f8 | Reuse consecutive pixel state | 480×360 | 25.32 | 18.59–35.36 | 3/12 | 98.40% |
 | 1f1fa3f8 | Reuse pixel state and write vertex attributes from ARM vector lanes | 480×360 | 25.69 | 18.11–36.37 | 2/12 | 98.45% |
+| 1f1fa3f8 | Measure audio waits and mixing costs | 480×360 | 26.80 | 17.96–36.74 | 3/12 | 98.90% |
+| 1f1fa3f8 | Account for mixer work between wakes | 480×360 | 27.29 | 18.59–35.77 | 4/12 | 99.11% |
+| 14f19f67 | Prepared materials and GL state reuse | 480×360 | 26.77 | 17.97–35.09 | 3/12 | 98.89% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -153,6 +156,18 @@ Each row covers a separate run of the first Cairo Station firefight from the sam
 | Both changes | 25.69 | 18.11 | 2 of 12 | 55,133 |
 
 The NEON run averaged 1.37 fps more than the reference, but its slowest interval was 0.73 fps lower. Sharing pixel state alone avoided 312,460 rebuilds after 6,556 checks. That run drew more triangles per frame and averaged 0.40 fps less than the reference. These are single runs with different workloads. The avoided work is measurable, and the effect on frame rate still needs repeat testing.
+
+## When does audio slow down Halo 2 on the RG CubeXX?
+
+One instrumented r1641 run measured the time the game thread spent waiting for audio and mixing sound. In the early part of the fight, the thread spent about 6.5% of elapsed time waiting and 11.1% mixing, including callbacks. Late in the fight, those shares fell to 1.8% and 3.2%. These are wall-clock measurements. A thread can be interrupted during a timed call.
+
+A separate test counted the previous mix toward the next three-millisecond audio interval. That run averaged 27.29 fps with a low of 18.59 fps. The simulation ran at 99.11% speed, and four of twelve intervals reached 30 fps. Both builds kept stereo audio. An extended listening test is still needed.
+
+## What changed in Halo 2 revision r1642?
+
+[Revision r1642](https://github.com/kirklandsig/halo2-decompiled/commit/14f19f67a77b11dd5900c2b159d84252f0a4945c) matched the function that calculates force and torque for hovering vehicles. That brings the upstream count to 11,324 of 11,326 game functions. The handheld test paired the new game code with the same graphics and audio settings used for the r1641 reference.
+
+The experimental r1642 build averaged 26.77 fps over 60.2 seconds in the first Cairo Station firefight on RG CubeXX with visibility logging enabled. Five-second intervals ranged from 17.97 to 35.09 fps. The game reached 30 fps in 3 of 12 intervals. The r1641 reference averaged 25.72 fps. This indoor firefight tests whether the opening still runs after the update. It does not test vehicle handling.
 
 ## Recalculate the numbers
 
