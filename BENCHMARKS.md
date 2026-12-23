@@ -6,9 +6,11 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers six checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 12 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
+
+The r1635 ARM build uses the port's existing compression writer. The new upstream writer still calls two unfinished functions. The ARM build retains the newly matched cleanup routine and passed all 71 upstream compression checks under ARM emulation.
 
 ## Results from the checkpoint
 
@@ -20,14 +22,24 @@ The benchmark accepts a run only if the profile, campaign checkpoint, player, po
 | 414993ee | NEON vertex decoding | 480×360 | 25.09 | 13.92–36.11 | 4/12 | 95.90% |
 | 414993ee | Reduced resolution | 400×300 | 22.88 | 14.39–30.16 | 1/12 | 96.70% |
 | 8a960420 | Standard settings | 480×360 | 22.93 | 14.25–31.77 | 1/12 | 96.49% |
+| b9154fb3 | Prepare 66 materials, repeat | 480×360 | 27.33 | 16.78–38.09 | 4/12 | 98.65% |
+| 8a960420 | Track CPU use by thread | 480×360 | 24.96 | 14.10–37.29 | 2/12 | 96.37% |
+| 8a960420 | Group quad conversion | 480×360 | 21.59 | 13.91–24.97 | 0/12 | 96.06% |
+| 2d71afe1 | Standard settings | 480×360 | 25.79 | 13.64–36.09 | 3/12 | 96.77% |
+| 1be8096b | Standard settings | 480×360 | 24.07 | 14.42–33.88 | 2/12 | 96.71% |
+| 1be8096b | Two transform workers | 480×360 | 26.43 | 13.98–35.73 | 3/12 | 96.95% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
+
+A repeat on the same revision took 5.56 seconds to prepare 66 materials. One new material appeared in the fight. Its shader work took about 0.05 seconds across the measured minute. The run averaged 27.33 fps and 49,697 triangles per frame. The difference in scene complexity limits the comparison.
+
+The two-worker experiment divides the existing 256 vertex tasks between two queues. A second thread helps during bursts. The renderer consumes every result in the original draw order. Each thread checks sampled vertices against the serial calculation.
 
 At 400×300 the scene contains 31% fewer pixels. The test gained no speed with similar geometry. The standard test resolution remains 480×360. Each row is a single run. The lows and highs are interval averages. A short stutter can be worse.
 
 ## Recalculate the numbers
 
-Run `python3 tools/cairo.py` from the repository root. The script uses the Python standard library and reads only the published data. Run `python3 -B -m unittest discover -s tools` to verify all six means and check how it handles incomplete or invalid records.
+Run `python3 tools/cairo.py` from the repository root. The script uses the Python standard library and reads only the published data. Run `python3 -B -m unittest discover -s tools` to verify the published means and check how it handles incomplete or invalid records.
 
 The recorder selects complete reporting intervals between game ticks 2,000 and 3,950. Each row represents roughly five seconds. The tick columns identify the nearest preceding game observations, which arrive separately from frame reports. They are useful for locating a moment in the fight.
 

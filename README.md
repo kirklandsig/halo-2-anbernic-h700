@@ -8,15 +8,17 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-On December 23, 2026, the longer campaign route averaged **34.72 fps** during scripted control. Its first Cairo Station fight averaged **26.59 fps**. Starting a new process and loading a checkpoint produces a different workload. The standard r1633 build averaged **22.93 fps** in that test.
+On December 23, 2026, the longer campaign route averaged **34.72 fps** during scripted control. Its first Cairo Station fight averaged **26.59 fps**. Starting a new process and loading a checkpoint produces a different workload. The standard r1635 build averaged **24.07 fps** in that test.
 
 | Test on one RG CubeXX | Time measured | Mean fps | Five-second range | Intervals at 30 fps or higher |
 | --- | ---: | ---: | ---: | ---: |
 | Campaign route including the approach | 185.8 s | 34.72 | 15.79–60.16 | 26 of 37 |
 | First firefight within that route | 60.3 s | 26.59 | 20.25–37.29 | 4 of 12 |
-| First firefight from a save, r1633 | 60.3 s | 22.93 | 14.25–31.77 | 1 of 12 |
+| First firefight from a save, r1635 | 60.3 s | 24.07 | 14.42–33.88 | 2 of 12 |
 
-The first two rows describe the same run on [revision b2a2f901](https://github.com/kirklandsig/halo2-decompiled/commit/b2a2f9013a48934f46a22cab5818cfc42f5df550). The separate save test used [r1633](https://github.com/kirklandsig/halo2-decompiled/commit/8a96042040b7891f25e4cb187fe05b4828df6f58). Combat still slows down. The first target is a sustained 30 fps in gameplay, followed by 60 fps.
+The first two rows describe the same run on [revision b2a2f901](https://github.com/kirklandsig/halo2-decompiled/commit/b2a2f9013a48934f46a22cab5818cfc42f5df550). The separate save test used [r1635](https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92). Combat still slows down. The first target is a sustained 30 fps in gameplay, followed by 60 fps.
+
+See [all 12 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. The repeat with 66 materials prepared at launch averaged 27.33 fps and fell to 16.78 fps in its slowest interval.
 
 ## What works today?
 
@@ -52,7 +54,7 @@ python3 -B -m unittest discover -s tools
 | [halo2/h2-fb.c](halo2/h2-fb.c) | Optional Linux framebuffer presenter |
 | [halo2/h2-native.c](halo2/h2-native.c) | Standalone ARM64 math and timing helpers used in earlier experiments |
 | [tools/cairo.py](tools/cairo.py) | Recalculate frame rates and compare the checkpoint runs |
-| [UPSTREAM_COMMIT](UPSTREAM_COMMIT) | Exact upstream revision used for the r1633 measurement |
+| [UPSTREAM_COMMIT](UPSTREAM_COMMIT) | Exact upstream revision used for the r1635 measurement |
 
 See [source and scope](NOTICE.md) for the origin of the device helpers. Please keep game files, private logs and saves out of issues and pull requests.
 
