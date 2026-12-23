@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 42 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 46 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -58,6 +58,10 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | 1f1fa3f8 | Measure audio waits and mixing costs | 480×360 | 26.80 | 17.96–36.74 | 3/12 | 98.90% |
 | 1f1fa3f8 | Account for mixer work between wakes | 480×360 | 27.29 | 18.59–35.77 | 4/12 | 99.11% |
 | 14f19f67 | Prepared materials and GL state reuse | 480×360 | 26.77 | 17.97–35.09 | 3/12 | 98.89% |
+| 08ee375f | Poll busy textures once | 480×360 | 27.40 | 17.56–38.31 | 3/12 | 98.92% |
+| 14f19f67 | Keep stereo filter coefficients in registers | 480×360 | 25.14 | 17.71–33.99 | 1/12 | 98.72% |
+| 14f19f67 | Combine stereo filter and sound clock changes | 480×360 | 23.93 | 18.59–32.89 | 1/12 | 98.92% |
+| 14f19f67 | Account for mixer work between wakes | 480×360 | 27.28 | 18.12–36.63 | 4/12 | 98.96% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -168,6 +172,19 @@ A separate test counted the previous mix toward the next three-millisecond audio
 [Revision r1642](https://github.com/kirklandsig/halo2-decompiled/commit/14f19f67a77b11dd5900c2b159d84252f0a4945c) matched the function that calculates force and torque for hovering vehicles. That brings the upstream count to 11,324 of 11,326 game functions. The handheld test paired the new game code with the same graphics and audio settings used for the r1641 reference.
 
 The experimental r1642 build averaged 26.77 fps over 60.2 seconds in the first Cairo Station firefight on RG CubeXX with visibility logging enabled. Five-second intervals ranged from 17.97 to 35.09 fps. The game reached 30 fps in 3 of 12 intervals. The r1641 reference averaged 25.72 fps. This indoor firefight tests whether the opening still runs after the update. It does not test vehicle handling.
+
+## Does changing the Halo 2 audio clock improve Cairo Station performance?
+
+Each test loaded the same checkpoint in a fresh process on the RG CubeXX. All four used 480×360 rendering, 48 kHz stereo audio and the same controller sequence. The timing change counts mixing work toward the three-millisecond interval between audio updates. The filter change keeps its coefficients and history in local variables for each block.
+
+| r1642 audio test | Mean fps | Slowest 5 s | Intervals at 30+ fps | Game clock | Triangles per frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | 26.77 | 17.97 | 3 of 12 | 98.89% | 55,905 |
+| Filter only | 25.14 | 17.71 | 1 of 12 | 98.72% | 55,938 |
+| Filter and timing | 23.93 | 18.59 | 1 of 12 | 98.92% | 59,560 |
+| Timing only | 27.28 | 18.12 | 4 of 12 | 98.96% | 54,057 |
+
+The filter passed a separate comparison covering 12,875,551 stereo frames. During gameplay, the filter alone averaged 1.63 fps less than the reference with almost the same triangle count. The combined run drew about 6.5% more triangles per frame than the reference. One run per setting leaves the effect of the timing change uncertain.
 
 ## Recalculate the numbers
 

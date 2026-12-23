@@ -15,7 +15,7 @@
 - [Project status](https://kirklandsig.github.io/halo-2-anbernic-h700/)
 - [Source and tests](https://github.com/kirklandsig/halo-2-anbernic-h700)
 - [Test method](https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/BENCHMARKS.md)
-- [504 intervals in CSV](https://kirklandsig.github.io/halo-2-anbernic-h700/cairo.csv)
+- [552 intervals in CSV](https://kirklandsig.github.io/halo-2-anbernic-h700/cairo.csv)
 - [Full-route results](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison)
 - [Upstream revision](https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92)
 - [Native H700 ports](https://github.com/kirklandsig/h700-ports#games)
