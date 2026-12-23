@@ -22,6 +22,8 @@ Small pull requests are welcome. Include the failing example using synthetic inp
 
 Use normal firmware settings. Leave clock and CPU governor settings alone. Note the model, firmware version, build ID and preset. Back up saves before testing and use a separate test profile. Stop if progress looks wrong or the device overheats.
 
+On the RG CubeXX preview with Knulli, hold FN and press Start to return to the handheld menu. Wait for the menu to reappear before reopening the game. In the [updated save system](https://github.com/kirklandsig/halo2-decompiled/commit/47ac2136341b0dd2418186868aae38de033c30be), you may see `port~saves.room` beside the profile folders. Leave it in place. It reserves about 4 MB for saving if the card fills up.
+
 | Check | What to try | What to report |
 | --- | --- | --- |
 | Controller and exit | Create a test profile. Choose it, quit normally, reopen the game and choose it again. | Wrong button prompts, missed presses, whether the profile persisted and whether the handheld menu returned. |
