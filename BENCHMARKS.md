@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 16 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 18 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -32,6 +32,8 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | 1be8096b | Two workers and 66 prepared materials | 480×360 | 26.58 | 17.55–36.10 | 3/12 | 98.85% |
 | 1be8096b | Prepare materials and reuse GL bindings | 480×360 | 24.79 | 17.03–34.23 | 2/12 | 98.53% |
 | 1be8096b | Two workers, prepared materials and reused GL bindings | 480×360 | 26.59 | 16.98–36.29 | 3/12 | 98.81% |
+| bc3e09e8 | Prepare 66 materials | 480×360 | 25.12 | 16.25–28.40 | 0/12 | 98.87% |
+| bc3e09e8 | Prepared materials and code in profile order | 480×360 | 27.10 | 17.57–36.98 | 3/12 | 98.85% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -59,6 +61,12 @@ A higher mean can coexist with a slower worst interval. A single pair cannot est
 With materials ready, one worker averaged 26.67 fps and two averaged 26.58 fps. Each reached 30 fps in three of the twelve intervals. Together the two workers matched the reference for all 172,458 sampled vertices. The repeat gives no clear performance advantage to the second worker.
 
 The next pair reused shader programs, textures and sampler bindings across batches. With two workers, the two runs drew almost the same number of triangles per frame (51,940 and 51,980). The difference was 0.01 fps, and the slowest interval fell from 17.55 to 16.98 fps. Those results give no clear reason to enable binding reuse by default.
+
+### Does grouping the most used functions help?
+
+The r1636 builds used upstream revision `bc3e09e8b9c0d5a02f10a65ee542205dd97149c1` and prepared 66 materials. In the second build, 966 functions were ordered by the number of samples per 64 bytes of code in an earlier profile. They occupied 249 pages of 4 KiB each, down from 620. The first 100 functions in that order fit on 21 pages, down from 83.
+
+The reordered build averaged 27.10 fps, compared with 25.12 fps in the first run. It also drew 50,302 triangles per frame, compared with 57,235. That drop in workload makes the speed difference inconclusive. Only three of its twelve intervals reached 30 fps.
 
 ## Recalculate the numbers
 
