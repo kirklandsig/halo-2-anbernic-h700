@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 46 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 50 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -62,6 +62,10 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | 14f19f67 | Keep stereo filter coefficients in registers | 480×360 | 25.14 | 17.71–33.99 | 1/12 | 98.72% |
 | 14f19f67 | Combine stereo filter and sound clock changes | 480×360 | 23.93 | 18.59–32.89 | 1/12 | 98.92% |
 | 14f19f67 | Account for mixer work between wakes | 480×360 | 27.28 | 18.12–36.63 | 4/12 | 98.96% |
+| 14f19f67 | Compute sample weights with a corrected reciprocal | 480×360 | 26.21 | 18.09–36.23 | 4/12 | 98.53% |
+| 14f19f67 | Combine corrected weights, filter and clock changes | 480×360 | 25.34 | 16.90–33.78 | 3/12 | 98.91% |
+| 14f19f67 | Check the render settings used by pixel programs | 480×360 | 25.84 | 16.37–35.37 | 2/12 | 98.71% |
+| e127e3e7 | Updated upstream sound with mixer timing | 480×360 | 22.39 | 18.49–25.90 | 0/12 | 98.54% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -185,6 +189,14 @@ Each test loaded the same checkpoint in a fresh process on the RG CubeXX. All fo
 | Timing only | 27.28 | 18.12 | 4 of 12 | 98.96% | 54,057 |
 
 The filter passed a separate comparison covering 12,875,551 stereo frames. During gameplay, the filter alone averaged 1.63 fps less than the reference with almost the same triangle count. The combined run drew about 6.5% more triangles per frame than the reference. One run per setting leaves the effect of the timing change uncertain.
+
+## How does the updated Halo 2 sound engine run on the RG CubeXX?
+
+The [upstream sound update](https://github.com/kirklandsig/halo2-decompiled/commit/e127e3e7ac1a9252a2407f861d2f0dd6b854ed71) measures pitch relative to the 48 kHz output clock. This test kept the r1642 game code, graphics and mixer timing. It rebuilt all 21 sound components together, including the newer room returns, bass processing and gain control. The result measures the full audio update.
+
+The Cairo Station checkpoint averaged **22.39 fps** with a low of **18.49 fps** over five seconds. None of the 12 intervals reached 30 fps. The game clock ran at 98.54% of real time. The earlier timing-only comparison averaged 27.28 fps. The new run drew about 17% more triangles per frame (63,510 compared with 54,057). These single runs cannot isolate the cost of audio processing.
+
+Separately, an ARM test made 387,009 pitch comparisons with the upstream mixer and verified the starting rates for nine source formats. Those checks cover the calculations. They cannot establish whether the audio is free of clicks during combat.
 
 ## Recalculate the numbers
 
