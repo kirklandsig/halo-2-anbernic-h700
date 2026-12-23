@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 50 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 55 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -66,6 +66,11 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | 14f19f67 | Combine corrected weights, filter and clock changes | 480×360 | 25.34 | 16.90–33.78 | 3/12 | 98.91% |
 | 14f19f67 | Check the render settings used by pixel programs | 480×360 | 25.84 | 16.37–35.37 | 2/12 | 98.71% |
 | e127e3e7 | Updated upstream sound with mixer timing | 480×360 | 22.39 | 18.49–25.90 | 0/12 | 98.54% |
+| e127e3e7 | Update sound and clear pixel descriptors with NEON | 480×360 | 25.48 | 19.15–34.18 | 2/12 | 99.08% |
+| e127e3e7 | Assign four workers to separate cores without profiling | 480×360 | 25.52 | 20.78–35.00 | 2/12 | 98.90% |
+| e127e3e7 | Time the updated sound engine and lock waits | 480×360 | 27.70 | 18.88–37.83 | 4/12 | 99.00% |
+| e127e3e7 | Keep common transform data together and allocate separate space for large groups | 480×360 | 24.60 | 19.14–30.06 | 1/12 | 99.07% |
+| 9891387f | Rebuild with the newly matched effect routine and the same mixer | 480×360 | 28.05 | 20.08–37.66 | 3/12 | 99.12% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -197,6 +202,29 @@ The [upstream sound update](https://github.com/kirklandsig/halo2-decompiled/comm
 The Cairo Station checkpoint averaged **22.39 fps** with a low of **18.49 fps** over five seconds. None of the 12 intervals reached 30 fps. The game clock ran at 98.54% of real time. The earlier timing-only comparison averaged 27.28 fps. The new run drew about 17% more triangles per frame (63,510 compared with 54,057). These single runs cannot isolate the cost of audio processing.
 
 Separately, an ARM test made 387,009 pitch comparisons with the upstream mixer and verified the starting rates for nine source formats. Those checks cover the calculations. They cannot establish whether the audio is free of clicks during combat.
+
+## Does assigning each Halo 2 thread its own CPU core help?
+
+On the RG CubeXX, the two Cairo Station runs differed by **0.04 fps**. Each met 30 fps in only two of twelve intervals. One comparison gives little evidence that fixing the game, graphics, vertex transform and audio threads to four separate cores helps here.
+
+The tests below used the same checkpoint, 480×360 image and 48 kHz stereo output. All four used the updated sound code and the same ARM routine for clearing pixel settings. Enemy activity and the number of triangles varied between runs.
+
+| Change from the reference | Mean fps | Slowest 5 s | Intervals at 30+ fps | Triangles per frame |
+| --- | ---: | ---: | ---: | ---: |
+| Reference | 25.48 | 19.15 | 2 of 12 | 59,018 |
+| Assign each thread its own core | 25.52 | 20.78 | 2 of 12 | 57,195 |
+| Measure audio waits | 27.70 | 18.88 | 4 of 12 | 50,126 |
+| Store common vertex data together | 24.60 | 19.14 | 1 of 12 | 58,799 |
+
+The run with audio measurements also drew the fewest triangles. Its 27.70 fps average cannot establish a speedup from adding timers. The game thread spent 4.25% of the measured fight waiting for audio access, rising to 6.25% in the opening section. The compact vertex queue agreed with the reference on all 104,005 sampled vertices but reached 30 fps in just one interval.
+
+## How does Halo 2 revision r1643 run on the Anbernic RG CubeXX?
+
+The r1643 test on the RG CubeXX averaged 28.05 fps over 60.2 seconds of the first Cairo Station firefight. The slowest five seconds averaged 20.08 fps. The game reached 30 fps in 3 of 12 intervals.
+
+[Revision r1643](https://github.com/kirklandsig/halo2-decompiled/commit/9891387f122882ce01d2264667c7ec98e9ef5d30) recorded **11,325 of 11,326** game functions matching the original build. The new match handles game effects. That count measures progress on the original code. Testing the ARM port still requires checking actual gameplay and frame timing on the handheld.
+
+This test kept the same graphics and sound settings as the 25.48 fps reference above. It drew about 50,134 triangles per frame compared with 59,018 in that reference, so the higher average cannot be attributed to the new match alone. It measures a firefight from a fixed checkpoint with the player in one location. It cannot establish performance over a full mission.
 
 ## Recalculate the numbers
 
