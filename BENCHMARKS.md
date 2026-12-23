@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 20 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 22 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -36,6 +36,8 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | bc3e09e8 | Prepared materials and code in profile order | 480×360 | 27.10 | 17.57–36.98 | 3/12 | 98.85% |
 | bc3e09e8 | Prepared materials and GL state reuse | 480×360 | 27.36 | 17.03–37.59 | 4/12 | 98.84% |
 | bc3e09e8 | Prepared materials, GL state and bindings reused | 480×360 | 26.27 | 17.10–36.37 | 3/12 | 98.67% |
+| bc3e09e8 | Prepared materials and Thumb-2 code | 480×360 | 27.38 | 17.97–37.05 | 4/12 | 98.73% |
+| bc3e09e8 | Prepared materials and Thumb-2 in profile order | 480×360 | 25.29 | 17.13–33.83 | 2/12 | 98.92% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -75,6 +77,12 @@ The reordered build averaged 27.10 fps, compared with 25.12 fps in the first run
 The renderer can carry the depth, stencil, blend and clipping settings into the next batch until a clear or a presentation resets them. The previous settings were available for comparison at the start of 51,333 of the first 65,536 batches. The fight averaged **27.36 fps**, with 52,075 triangles per frame. Its slowest interval averaged 17.03 fps. Four of twelve intervals reached 30.
 
 Reusing shader and texture bindings as well averaged 26.27 fps and 53,515 triangles per frame. The extra reuse did not improve this run. Both tests used r1636 at 480×360 with 66 materials prepared before gameplay.
+
+### Does smaller ARM code help on the H700?
+
+The Thumb-2 build recompiles 24 frequently sampled game files. The code in those files shrank from 433,029 to 331,095 bytes. Both builds used r1636, the same graphics settings and the same 66 prepared materials.
+
+The first run averaged **27.38 fps** with 49,823 triangles per frame. Its slowest interval averaged 17.97 fps. Grouping the most frequently used functions as well gave 25.29 fps with 54,715 triangles per frame. Combat varied too much between runs to attribute the difference to the code layout.
 
 ## Recalculate the numbers
 

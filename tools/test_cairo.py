@@ -9,8 +9,8 @@ class Cairo(unittest.TestCase):
         self.rows = self.runs[("8a960420", "baseline", "480x360")]
 
     def test_published(self):
-        self.assertEqual(len(self.runs), 20)
-        expected = [23.3, 25.48, 23.24, 25.09, 22.88, 22.93, 27.33, 24.96, 21.59, 25.79, 24.07, 26.43, 26.67, 26.58, 24.79, 26.59, 25.12, 27.1, 27.36, 26.27]
+        self.assertEqual(len(self.runs), 22)
+        expected = [23.3, 25.48, 23.24, 25.09, 22.88, 22.93, 27.33, 24.96, 21.59, 25.79, 24.07, 26.43, 26.67, 26.58, 24.79, 26.59, 25.12, 27.1, 27.36, 26.27, 27.38, 25.29]
         self.assertEqual([round(summarize(v)["fps"], 2) for v in self.runs.values()], expected)
         r = summarize(self.rows)
         self.assertEqual((r["low"], r["high"], r["at30"], r["clock"]), (14.25, 31.77, 1, 96.49))
