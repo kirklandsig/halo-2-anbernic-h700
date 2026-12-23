@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 55 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 71 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -71,6 +71,22 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | e127e3e7 | Time the updated sound engine and lock waits | 480×360 | 27.70 | 18.88–37.83 | 4/12 | 99.00% |
 | e127e3e7 | Keep common transform data together and allocate separate space for large groups | 480×360 | 24.60 | 19.14–30.06 | 1/12 | 99.07% |
 | 9891387f | Rebuild with the newly matched effect routine and the same mixer | 480×360 | 28.05 | 20.08–37.66 | 3/12 | 99.12% |
+| 9891387f | Measure audio waits at a two-millisecond interval | 480×360 | 28.33 | 17.79–37.92 | 4/12 | 99.05% |
+| 9891387f | Account for mixing time at a two-millisecond interval | 480×360 | 25.07 | 19.41–34.05 | 2/12 | 98.90% |
+| 9891387f | Use exact integer arithmetic for audio sample positions | 480×360 | 27.83 | 19.19–38.15 | 3/12 | 99.13% |
+| 9891387f | Inline calls across the most active game code | 480×360 | 26.13 | 20.07–34.32 | 2/12 | 98.94% |
+| 14f19f67 | Share filter results on bit-identical channels | 480×360 | 26.91 | 19.98–35.58 | 3/12 | 99.07% |
+| 14f19f67 | Keep two vertex programs per cache slot | 480×360 | 27.69 | 18.80–38.74 | 3/12 | 98.76% |
+| 1f1fa3f8 | Inline game calls and combine both graphics changes | 480×360 | 26.72 | 16.88–37.20 | 3/12 | 98.58% |
+| 08ee375f | Unroll the stereo mix loop | 480×360 | 23.60 | 17.27–32.97 | 2/12 | 98.59% |
+| 14f19f67 | Compare pixel state and account for mixer work | 480×360 | 27.25 | 18.98–37.96 | 3/12 | 99.01% |
+| 9891387f | Measure individual presents with integer audio indexing | 480×360 | 23.78 | 18.60–33.54 | 2/12 | 98.75% |
+| 14f19f67 | Time individual presents with the earlier player settings | 480×360 | 25.60 | 18.88–32.48 | 1/12 | 99.07% |
+| 9891387f | Reuse identical shader parameter ranges | 480×360 | 25.44 | 18.29–35.96 | 2/12 | 99.08% |
+| 904cf741 | Rebuild the audio test on the r1644 game sources | 480×360 | 26.64 | 18.52–35.74 | 3/12 | 98.83% |
+| 06131627 | Rebuild with the Linux object and cluster fixes | 480×360 | 28.16 | 20.08–38.10 | 3/12 | 99.29% |
+| 06131627 | Keep the same render target for eligible visibility checks | 480×360 | 25.37 | 21.27–32.50 | 1/12 | 99.02% |
+| 47ac2136 | Update the game code, save handling and math runtime | 480×360 | 25.99 | 20.12–32.19 | 3/12 | 99.09% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -225,6 +241,26 @@ The r1643 test on the RG CubeXX averaged 28.05 fps over 60.2 seconds of the firs
 [Revision r1643](https://github.com/kirklandsig/halo2-decompiled/commit/9891387f122882ce01d2264667c7ec98e9ef5d30) recorded **11,325 of 11,326** game functions matching the original build. The new match handles game effects. That count measures progress on the original code. Testing the ARM port still requires checking actual gameplay and frame timing on the handheld.
 
 This test kept the same graphics and sound settings as the 25.48 fps reference above. It drew about 50,134 triangles per frame compared with 59,018 in that reference, so the higher average cannot be attributed to the new match alone. It measures a firefight from a fixed checkpoint with the player in one location. It cannot establish performance over a full mission.
+
+## Does Halo 2 hold 30 fps through the first Cairo fight?
+
+The RG CubeXX test at revision 47ac2136 (save-update) averaged 25.99 fps in the first Cairo Station fight at 480×360. Its slowest five-second interval averaged 20.12 fps. 1,002 of 1,565 measured intervals between successful presents exceeded the 33.33 ms budget for 30 fps. This checkpoint still has visible timing variation.
+
+The render thread records a monotonic timestamp after each successful buffer swap. We count each gap above 1/30 second using the original nanosecond values. A late return can indicate a stall or uneven buffering. These numbers describe when the application finishes each swap. The display can scan out on a different schedule.
+
+| Revision | CSV variant | Gaps | Median ms | 99th percentile ms | Over 1/30 s | Over 50 ms | Lowest fps across 30 frames |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `9891387f` | `audio-present` | 1,433 | 39.8 | 74.6 | 1,059 | 336 | 16.21 |
+| `14f19f67` | `player-present` | 1,541 | 36.0 | 71.8 | 1,042 | 204 | 16.02 |
+| `9891387f` | `uniform-range` | 1,532 | 36.2 | 71.4 | 1,003 | 262 | 17.11 |
+| `904cf741` | `object-update` | 1,606 | 34.6 | 74.0 | 906 | 235 | 15.69 |
+| `06131627` | `linux-merge` | 1,695 | 33.2 | 70.4 | 819 | 162 | 15.89 |
+| `06131627` | `depth-probes` | 1,530 | 37.3 | 68.8 | 1,165 | 172 | 18.67 |
+| `47ac2136` | `save-update` | 1,565 | 35.5 | 70.4 | 1,002 | 198 | 17.79 |
+
+The last column uses every consecutive group of 30 gaps. Each test loads the same save. Combat can unfold differently, so a change in one run does not establish a speedup. The CSV contains the five-second summaries. The table above uses the finer timings captured during those same intervals.
+
+[Upstream r1644](https://github.com/kirklandsig/halo2-decompiled/commit/904cf7411b3854d9b10d364e997bd648609853fb) still records 11,325 matched game functions out of 11,326. The [following Linux update](https://github.com/kirklandsig/halo2-decompiled/commit/06131627ac9c78c97fd66169bd728d43d76dcf03) also changes how the game handles an object with no cluster. This campaign test covers a single encounter. Multiplayer remains untested here. The [save update](https://github.com/kirklandsig/halo2-decompiled/commit/47ac2136341b0dd2418186868aae38de033c30be) passed 67 checks with isolated save files under ARM emulation, including 12 interruptions. The Cairo test loads an existing checkpoint. Finishing the campaign and recovery after a handheld power loss still need separate verification.
 
 ## Recalculate the numbers
 
