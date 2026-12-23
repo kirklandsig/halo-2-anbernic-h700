@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 71 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 73 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -87,6 +87,8 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | 06131627 | Rebuild with the Linux object and cluster fixes | 480×360 | 28.16 | 20.08–38.10 | 3/12 | 99.29% |
 | 06131627 | Keep the same render target for eligible visibility checks | 480×360 | 25.37 | 21.27–32.50 | 1/12 | 99.02% |
 | 47ac2136 | Update the game code, save handling and math runtime | 480×360 | 25.99 | 20.12–32.19 | 3/12 | 99.09% |
+| 47ac2136 | Time render work and waits separately | 480×360 | 27.83 | 20.73–36.93 | 3/12 | 99.26% |
+| 47ac2136 | Time the same stages with one more material prepared | 480×360 | 27.57 | 19.70–35.90 | 4/12 | 99.16% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -244,7 +246,7 @@ This test kept the same graphics and sound settings as the 25.48 fps reference a
 
 ## Does Halo 2 hold 30 fps through the first Cairo fight?
 
-The RG CubeXX test at revision 47ac2136 (save-update) averaged 25.99 fps in the first Cairo Station fight at 480×360. Its slowest five-second interval averaged 20.12 fps. 1,002 of 1,565 measured intervals between successful presents exceeded the 33.33 ms budget for 30 fps. This checkpoint still has visible timing variation.
+The RG CubeXX test at revision 47ac2136 (warm-extra) averaged 27.57 fps in the first Cairo Station fight at 480×360. Its slowest five-second interval averaged 19.70 fps. 792 of 1,661 measured intervals between successful presents exceeded the 33.33 ms budget for 30 fps. This checkpoint still has visible timing variation.
 
 The render thread records a monotonic timestamp after each successful buffer swap. We count each gap above 1/30 second using the original nanosecond values. A late return can indicate a stall or uneven buffering. These numbers describe when the application finishes each swap. The display can scan out on a different schedule.
 
@@ -257,10 +259,18 @@ The render thread records a monotonic timestamp after each successful buffer swa
 | `06131627` | `linux-merge` | 1,695 | 33.2 | 70.4 | 819 | 162 | 15.89 |
 | `06131627` | `depth-probes` | 1,530 | 37.3 | 68.8 | 1,165 | 172 | 18.67 |
 | `47ac2136` | `save-update` | 1,565 | 35.5 | 70.4 | 1,002 | 198 | 17.79 |
+| `47ac2136` | `render-timing` | 1,676 | 33.4 | 70.4 | 850 | 160 | 16.69 |
+| `47ac2136` | `warm-extra` | 1,661 | 33.0 | 69.6 | 792 | 194 | 17.78 |
 
 The last column uses every consecutive group of 30 gaps. Each test loads the same save. Combat can unfold differently, so a change in one run does not establish a speedup. The CSV contains the five-second summaries. The table above uses the finer timings captured during those same intervals.
 
 [Upstream r1644](https://github.com/kirklandsig/halo2-decompiled/commit/904cf7411b3854d9b10d364e997bd648609853fb) still records 11,325 matched game functions out of 11,326. The [following Linux update](https://github.com/kirklandsig/halo2-decompiled/commit/06131627ac9c78c97fd66169bd728d43d76dcf03) also changes how the game handles an object with no cluster. This campaign test covers a single encounter. Multiplayer remains untested here. The [save update](https://github.com/kirklandsig/halo2-decompiled/commit/47ac2136341b0dd2418186868aae38de033c30be) passed 67 checks with isolated save files under ARM emulation, including 12 interruptions. The Cairo test loads an existing checkpoint. Finishing the campaign and recovery after a handheld power loss still need separate verification.
+
+### Did preparing one more shader remove the hitch?
+
+The two timing runs used the same renderer and save revision. With 66 materials prepared, one new material appeared in combat. With 67 prepared, none appeared in the measured minute. The longest gap between successful buffer swaps fell from 163.27 to 110.28 ms, but the number of gaps over 50 ms rose from 160 to 194. Geometry and effects varied between the runs. This pair shows that we can move the compilation out of combat. It does not establish a sustained speedup.
+
+On the build with 67 prepared materials, the render thread waited an average of 5.96 ms for vertex work on frames over the 30 fps budget, compared with 0.46 ms on frames within budget. The final buffer swap averaged less than 0.4 ms in both groups. These measurements include diagnostic logging. Waiting for vertex work is one contributor to slow frames.
 
 ## Recalculate the numbers
 

@@ -20,7 +20,7 @@ On December 23, 2026, the longer campaign route averaged **34.72 fps** during sc
 
 The first two rows describe the same run on [revision b2a2f901](https://github.com/kirklandsig/halo2-decompiled/commit/b2a2f9013a48934f46a22cab5818cfc42f5df550). The separate save test used [r1635](https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92). Combat still slows down. The first target is a sustained 30 fps in gameplay, followed by 60 fps.
 
-See [all 71 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. The RG CubeXX test at revision 47ac2136 (save-update) averaged 25.99 fps in the first Cairo Station fight at 480×360. Its slowest five-second interval averaged 20.12 fps. 1,002 of 1,565 measured intervals between successful presents exceeded the 33.33 ms budget for 30 fps.
+See [all 73 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. The RG CubeXX test at revision 47ac2136 (warm-extra) averaged 27.57 fps in the first Cairo Station fight at 480×360. Its slowest five-second interval averaged 19.70 fps. 792 of 1,661 measured intervals between successful presents exceeded the 33.33 ms budget for 30 fps.
 
 ## What works today?
 
