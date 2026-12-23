@@ -6,7 +6,7 @@ These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knul
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 32 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 35 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -48,6 +48,9 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | 41dab3bc | Separate position stream | 480×360 | 27.03 | 17.54–37.50 | 3/12 | 98.81% |
 | 41dab3bc | 128-byte vertex layout | 480×360 | 24.84 | 17.08–33.58 | 3/12 | 98.41% |
 | 6c4b0486 | Two-millisecond audio wakeups | 480×360 | 26.73 | 19.41–37.84 | 3/12 | 98.80% |
+| 6c4b0486 | One-millisecond audio wakeups | 480×360 | 24.85 | 19.04–27.89 | 0/12 | 99.36% |
+| 08ee375f | Prepared materials and GL state reuse | 480×360 | 26.35 | 18.58–36.97 | 2/12 | 98.96% |
+| 1f1fa3f8 | Prepared materials and GL state reuse | 480×360 | 25.72 | 18.30–34.78 | 3/12 | 98.47% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -117,6 +120,16 @@ With the visibility log disabled, the same executable averaged 27.13 fps and the
 The split layout averaged 27.03 fps. Padding each vertex to 128 bytes averaged 24.84 fps. Both runs reached 30 fps in three of twelve intervals. The padded run drew about 12% more triangles per frame, so the runs leave the effect of padding unresolved.
 
 The active texture level test compared 9,696 decisions against a check of the entire texture state. Every sampled result agreed. Its slowest interval still averaged 17.29 fps.
+
+## What changed in Halo 2 revision r1640?
+
+[The vehicle update](https://github.com/kirklandsig/halo2-decompiled/commit/08ee375f6e82be3449d2286def73cc5e18f360eb) brought the project to 11,322 matches out of 11,326 game functions. The handheld build kept the graphics and audio settings from the first r1639 run. The Cairo firefight averaged **26.35 fps**, with five-second intervals from 18.58 to 36.97 fps. 2 of 12 intervals reached 30 fps.
+
+## Does the looping sound update change Halo 2 performance on RG CubeXX?
+
+[Revision r1641](https://github.com/kirklandsig/halo2-decompiled/commit/1f1fa3f84914828a3c0675bc36ad4967f9b43994) matched the game function that starts, updates and stops looping sounds. This brought the upstream count to 11,323 of 11,326 game functions.
+
+The experimental r1641 build averaged 25.72 fps over 60.3 seconds in the first Cairo Station firefight on RG CubeXX with visibility logging enabled. Five-second intervals ranged from 18.30 to 34.78 fps. The game reached 30 fps in 3 of 12 intervals. Revision r1640 averaged 26.35 fps with the same rendering and audio settings. Enemy behavior and draw counts vary between runs, so one comparison cannot establish a speedup.
 
 ## Recalculate the numbers
 
