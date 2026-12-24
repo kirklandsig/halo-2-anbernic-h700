@@ -83,6 +83,18 @@ The first goal is smooth 30 fps throughout gameplay. A 30 fps average can hide a
 
 For example, a useful observation would be “Cairo Station, Normal, checkpoint restart. Audio continued while the picture froze briefly when I turned toward the first boarding party. Happened on two of three attempts. No frame counter.”
 
+### Check for a sustained slowdown
+
+If your H700 build writes `H2GPU` reports, copy `h700-ports/halo2/log.txt` to your PC before the next launch. Fully shut down the handheld before removing a card. Run the [local checker](tools/slowdown.py) from this repository with the path to your copy.
+
+```sh
+python3 -B tools/slowdown.py "log.txt"
+```
+
+The checker reads the log locally. It prints counts and timing numbers. It flags three or more consecutive reports below 5 fps after a report at 15 fps or higher. This skips slow startup reports. A counter reset or malformed GPU report starts the check over. If several runs qualify, it shows the longest by report count. The flags count reports with a nonzero bad material, error or software fallback counter.
+
+A report can cover several frames. The GL number measures time spent in graphics calls, which can include waiting. A complete freeze can prevent the next report from being written. Please describe what you saw even if the checker finds no matching sequence. You can paste the short summary into your report and keep the log on your PC.
+
 ## Share the result
 
 Search for the same issue first. Add a comment if your case matches, or [open a test report](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml) for one new finding. Include what you expected, what happened and the shortest steps to reproduce it.

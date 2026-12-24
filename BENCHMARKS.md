@@ -8,6 +8,8 @@ On December 24, a player reported a freeze near the first boarding party. The la
 
 The first three runs loaded the same Normal checkpoint. A fourth test used **the same A500 executable** and started with an empty profile. It played through the Armory into Cairo Station, passed the boarding party and advanced through two further checkpoints. The game kept running for over 12 minutes from launch and returned to the handheld menu on exit. The freeze did not recur in that run. These tests confirm the memory savings. The exact cause of the reported freeze remains open.
 
+The [local log checker](TESTING.md#check-for-a-sustained-slowdown) found **17 consecutive reports below 5 fps** in the original session, from report frame 15,538 through 15,592. The previous report averaged 40.58 fps. The largest reported time in GL calls was 13,387.5 ms per frame. All 114 reports had zero bad material, error and software fallback flags. We found no matching slowdown across 339 reports from the four runs below, including the earlier build.
+
 | Build | Peak map cache | Lowest available RAM | Fight time | Mean fps | Low 5 s | Longest frame interval | Over 33.33 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Previous player (A494) | 245.2 MiB | 168.9 MiB | 60.22 s | 31.06 | 23.95 | 94.28 ms | 627 / 1,870 |
@@ -20,6 +22,14 @@ Each row covers one process on the same RG CubeXX at 480×360 with reduced detai
 The fight window uses complete reports between simulation ticks 2,000 and 3,950 on Cairo Station. The renderer counts an initial screen copy before its first display return. We aligned each report with the completed return count and corrected the first and last interval of the three checkpoint samples. The correction changed the A498 mean by 0.02 fps. Both A500 routes still fall below 30 fps at times.
 
 Run `python docs/check_renderer.py` to recalculate the frame statistics from [individual intervals](docs/renderer-gaps.csv). The [results](docs/renderer-results.csv) label the rows `previous`, `cache`, `selector` and `opening` under `cairo`. The memory figures come from separate device samples.
+
+## What has been checked against the latest upstream changes?
+
+On December 24 we tested parts of [upstream badd2e02](https://github.com/kirklandsig/halo2-decompiled/commit/badd2e02be3156860ed131a9d477e40e77f2f325) separately from the A500 player. The [slow-frame diagnostics](https://github.com/kirklandsig/halo2-decompiled/commit/37d2d46a) passed all 16 upstream checks on each of emulated ARM32 and ARM64. The handheld uses a different renderer. Its existing logs use the periodic GPU reports described above.
+
+The [file changes](https://github.com/kirklandsig/halo2-decompiled/commit/7bf23f39) compiled with the two handheld cache slots on both ARM targets. The adapted file object kept all 28 public symbols on each target. We then exercised the write and flush routines with simulated storage callbacks. All 24 cases passed on x86-64 and on each emulated ARM target. After a failed flush, the next unbuffered write returned an error and wrote zero bytes. This keeps that write from marking an incomplete map copy ready.
+
+The tests used synthetic data. They did not include an actual power cut or a campaign run on the newer revision. Keep the handheld powered off when changing cards.
 
 ## Can the ARM64 build run the menu?
 
