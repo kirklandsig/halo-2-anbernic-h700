@@ -66,7 +66,34 @@ The frame rates cover the fight alone. A508 averaged 255.22 draws per frame agai
 
 In a separate emulated ARM32 test, each worker processed 8,195 synthetic jobs containing 6,328,198 vertices. We deliberately changed the last reference vertex of the last job. Both workers detected the difference, restored the reference before submitting the result and disabled further asynchronous draws. Neither handheld run reported a mismatch.
 
+### Can startup preparation and smaller uploads smooth out the boarding fight?
+
+The [Cairo Station tests](docs/cairo-startup.csv) start from the same Normal checkpoint and replay the same inputs with 17 matching player settings. Preparation time covers shader compilation at startup. The remaining columns cover combat. A late interval exceeds one thirtieth of a second.
+
+| Trial | Prepare s | New materials | Mean fps | Low 5 s | P95 ms | Longest ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A500 player | 7.180 | 1 | 31.44 | 23.06 | 46.41 | 123.95 | 631 / 2,051 |
+| A510 worker | 7.572 | 3 | 30.64 | 23.65 | 47.25 | 382.75 | 613 / 1,844 |
+| A510 repeat | 7.213 | 1 | 31.32 | 24.00 | 46.85 | 139.81 | 610 / 1,887 |
+| A516 startup | 7.663 | 0 | 32.61 | 25.56 | 44.60 | 78.67 | 505 / 1,963 |
+| A520 uniforms | 7.654 | 0 | 33.14 | 24.06 | 44.18 | 152.02 | 508 / 2,162 |
+| A520 repeat | 7.670 | 0 | 31.54 | 24.44 | 47.34 | 83.11 | 521 / 1,899 |
+
+**A510** changes the order of ARM register operations when the vertex worker writes four results. The worker shrank from 10,276 to 3,412 bytes. All 327,680 synthetic vertices matched the player. The new worker also passed the 8,195-job queue test. The first run encountered two new materials in interval 1,032, which lasted 382.75 ms. Its repeat never encountered that pair. This variation makes the cause of the full pause uncertain.
+
+**A516** restores the A500 worker and prepares four additional materials before play. Two had appeared in earlier Cairo runs. The remaining pair came from the long A510 interval. The original renderer matched A500 byte for byte before we expanded its list from 84 to 88.
+
+**A520** keeps those 88 materials and [reuses adjacent uniform data](TESTING.md#check-repeated-shader-data) within each batch. Only the first draw in a run of identical 992-byte ranges needs a fresh binding. Each skipped range saves a 1,024-byte upload slot. The first run skipped 119,848 of 458,739 ranges (26.13%) between frames 2,648 and 4,416. Its repeat skipped 109,298 of 458,778 ranges (23.82%) between frames 2,860 and 4,550. We use differences between [complete counter samples](docs/cairo-uniforms.csv) inside each fight.
+
+The [draw measurements](docs/cairo-draws.csv) record counts between primary display returns. Time spent waiting for commands, waiting for vertices and making GL calls is measured in microseconds. Graphics thread CPU time can overlap those stages. Run `python tools/test_cairo_uploads.py` to match the counters to the [frame intervals](docs/renderer-gaps.csv). The result labels are `selector`, `swap`, `swap_repeat`, `prepared_cairo`, `uniforms` and `uniforms_repeat`.
+
+All three runs with 88 prepared materials recorded zero new materials during the fight. The two A520 runs omitted about a quarter of the uniform uploads in the measured spans. Their five-second lows were both below A516. The battles reached different checkpoints and the draw counts varied. We kept A500 as the player build. Sustained 30 fps remains open.
+
 ## What has been checked against the latest upstream changes?
+
+[Four upstream commits through 7a267f2f](https://github.com/kirklandsig/halo2-decompiled/compare/b5f5d91cb0f9f81162a5413e2671110b141c86b1...7a267f2fc588195c357092d58e8aa8307735ac5b) moved save operations into a separate source file. We adapted the map cache to share the extended file record with both modules and keep save paths out of the map cache. The original and adapted file and save objects exported the same 38 symbols on both Linux ARM targets. We left the upstream save implementation unchanged.
+
+The updated slow-frame tests passed under emulated ARM32 and ARM64. The write and flush callbacks passed 24 simulated cases per target and on x86-64. The cases included disk-full, read-only and I/O failures. These checks cover individual components. The campaign runs above still use the A500 runtime.
 
 We checked the Linux heap allocator again after [six upstream commits through b5f5d91c](https://github.com/kirklandsig/halo2-decompiled/compare/badd2e02be3156860ed131a9d477e40e77f2f325...b5f5d91cb0f9f81162a5413e2671110b141c86b1) added Android support. For each revision we compiled `port/compat/not_x86/low_memory.c` with Clang 22, `-O3 -mcpu=cortex-a53 -fno-builtin -DPORT_LOW_HEAP` and the Linux target's own headers. The two ARM32 objects matched byte for byte at 3,176 bytes. Both ARM64 objects matched at 4,968 bytes. This comparison covers the Linux heap code alone. The Android app uses a separate allocation path.
 

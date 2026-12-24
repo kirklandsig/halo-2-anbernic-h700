@@ -20,6 +20,20 @@ Small pull requests are welcome. Include the failing example using synthetic inp
 
 The tools suite also checks [outdoor combat frame times](docs/battles.csv). Each row records the time in nanoseconds between two presentations. For a five-second comparison, keep each continuous segment separate. Joining two lives across a checkpoint can hide a slowdown.
 
+## Check repeated shader data
+
+The [uniform helper](support/uniform_rows.h) keeps a single copy of adjacent, identical shader data in a graphics batch. Run the [C11 test](support/check_uniform_rows.c) from the repository root on Linux. It uses synthetic bytes and requires no game files or graphics driver.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror support/check_uniform_rows.c -o /tmp/h700-uniform-check
+/tmp/h700-uniform-check
+python3 tools/test_cairo_uploads.py
+```
+
+The C test checks 1,536 batches covering 587,830 draw ranges. Each row has a 1,024-byte stride. The driver can read the first 992 bytes. The test includes changes in the first byte, the last visible byte and the unused padding. It also checks that the helper stays within the supplied buffers.
+
+The Python check matches [Cairo draw measurements](docs/cairo-draws.csv) to the [display intervals](docs/renderer-gaps.csv). It counts new materials between consecutive display returns and measures the change in the [upload counters](docs/cairo-uniforms.csv) inside the fight. Run `python3 docs/check_renderer.py` to recalculate the frame rates.
+
 ## Test when the vertex worker wakes
 
 The [experimental wake policy](support/transform_wake.h) starts a sleeping worker when four jobs are waiting or one new job has more than 512 vertices. This aims to give a large job a head start before the graphics thread needs it. The current player uses the four-job threshold and can also request a result directly.
