@@ -20,6 +20,21 @@ Small pull requests are welcome. Include the failing example using synthetic inp
 
 The tools suite also checks [outdoor combat frame times](docs/battles.csv). Each row records the time in nanoseconds between two presentations. For a five-second comparison, keep each continuous segment separate. Joining two lives across a checkpoint can hide a slowdown.
 
+## Check the ARM pixel conversion without game files
+
+The [NEON routine](tools/morton32/transfer.h) converts 32-bit pixels between rows and Morton order in 4×4 blocks. The [checker](tools/morton32/check.c) builds a reference image one pixel at a time. It compares each worker's output against the reference, converts the result back and checks the bytes outside the image.
+
+On an ARM64 Linux development machine with NEON and a C compiler, run these commands from the repository root.
+
+```sh
+cc -std=c11 -O3 -Wall -Wextra -Werror tools/morton32/check.c -o /tmp/h700-morton-check
+/tmp/h700-morton-check
+```
+
+On 32-bit ARM Linux with NEON, add `-mfpu=neon` to the compile command. On a PC you can cross-compile and run the checker under QEMU with a matching ARM sysroot. Keep assertions enabled.
+
+Expect 1,060 comparisons covering 295,223,328 bytes. If a check fails, include the compiler version, flags, architecture and first failing assertion in your report. This checks pixel data. Use the [handheld measurements](BENCHMARKS.md) for frame rates.
+
 ## Try one check on a handheld
 
 Use normal firmware settings. Leave clock and CPU governor settings alone. Note the model, firmware version, build ID and preset. Back up saves before testing and use a separate test profile. Stop if progress looks wrong or the device overheats.

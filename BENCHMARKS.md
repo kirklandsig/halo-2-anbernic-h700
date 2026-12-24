@@ -1,6 +1,6 @@
 # Measuring Halo 2 on the RG CubeXX
 
-These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knulli. All results here are from hardware. The CPU can change frequency during play. We did not overclock it.
+Gameplay measurements use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knulli. The CPU can change frequency during play. We did not overclock it.
 
 ## How does the port handle outdoor battles?
 
@@ -30,6 +30,34 @@ The Scorpion sample starts after boarding. We checked the vehicle position and p
 | Firing from the barricade | 476–3,050 | 137.85 s | 18.68 | 15.75 |
 
 These two rows split the same 3,050 intervals shown above. They add no extra time to the sample.
+
+### Does lowering resolution help on the bridge?
+
+On December 24 we repeated the drive on Normal with sound enabled. We used the tank position to compare the same lane on a shorter stretch of road. The [approach data](docs/bridge.csv) ends before the first barricade. Vehicle and enemy positions varied between runs.
+
+| Test on the RG CubeXX | Intervals | Seconds | Mean fps | Lowest rolling 5 s |
+| --- | ---: | ---: | ---: | ---: |
+| 480×360 reference | 336 | 29.48 | 11.40 | 10.44 |
+| 320×240, same executable | 375 | 31.86 | 11.77 | 10.62 |
+| 480×360, compact vertex data | 337 | 30.16 | 11.17 | 10.11 |
+| 480×360, 4×4 pixel transfers | 395 | 26.55 | 14.88 | 13.19 |
+| 480×360, same pixel transfers repeated | 382 | 22.75 | 16.79 | 15.56 |
+
+Reducing the pixel count by 56% softened the picture and gained only 0.37 fps in this comparison. The graphics thread spent 28.97 ms per frame waiting for commands at 480×360 and 30.76 ms at 320×240. A resolution change alone leaves too much of the frame time untouched to reach 30 fps here.
+
+The compact layout reduced one GPU vertex buffer from 22.5 to 12 MiB. Road surfaces and bridge supports appeared black in the captures. We rejected this version despite passing the numeric conversion tests.
+
+### Why switch to 4×4 pixel blocks?
+
+A separate CPU profile found 1,971 of 1,977 samples on one worker in the pixel address calculation and row transfer routines during the approach. This fraction covers that worker alone. The new code uses ARM NEON to move 4×4 blocks between linear rows and the tiled memory layout. The original loop handles partial rectangles and unsupported sizes. The [standalone checker](TESTING.md#check-the-arm-pixel-conversion-without-game-files) verifies both directions using synthetic pixels.
+
+The graphics thread waited for commands for 28.97 ms per frame on the original approach and 4.45 and 2.56 ms in the two runs with block transfers. The two runs used identical executables, settings, profiles and controls. The second run averaged fewer draw calls during the approach. Neither run held 30 fps.
+
+Including the longer fight at the barricade, the first run averaged **20.19 fps** over 179.92 seconds and the repeat averaged **19.74 fps** over 175.34 seconds. The worst five-second rates for the full runs were 13.19 and 13.17 fps. The longest gaps were 517 and 323 ms. These are experimental builds.
+
+### Newer source compatibility
+
+The [December 24 e source](https://github.com/kirklandsig/halo2-decompiled/commit/8c36a7f29760b3cbfa7ae12dbe89bf9dc97e07eb) compiled and linked for ARM32 with 1,833 game and 83 platform units. The timing checks passed 1,638,400 cases and 100,000 continuous simulated frames. Gameplay on this revision still needs testing. The bridge numbers above use 6f2a777c.
 
 ### How to read the outdoor measurements
 

@@ -70,6 +70,25 @@ class OutdoorTests(unittest.TestCase):
             self.assertEqual(round(rate, 2), expected)
             self.assertEqual(round(rolling_low([run]), 2), low)
 
+    def test_scorpion_approach(self):
+        path = Path(__file__).resolve().parents[1] / "docs" / "bridge.csv"
+        with path.open(encoding="ascii", newline="") as f:
+            groups = collect(csv.DictReader(f))
+        expected = {
+            "reference": (336, 29_480_254_806, 11.40, 10.44),
+            "lower_resolution": (375, 31_860_697_598, 11.77, 10.62),
+            "compact_rejected": (337, 30_164_158_264, 11.17, 10.11),
+            "tiles_first": (395, 26_545_008_721, 14.88, 13.19),
+            "tiles_repeat": (382, 22_753_245_344, 16.79, 15.56),
+        }
+        self.assertEqual(len(groups), len(expected))
+        for label, (count, elapsed, mean, low) in expected.items():
+            with self.subTest(run=label):
+                times, = groups[("Metropolis", "6f2a777c", label)]
+                self.assertEqual((len(times) - 1, times[-1]), (count, elapsed))
+                self.assertEqual(round(count * 1_000_000_000 / times[-1], 2), mean)
+                self.assertEqual(round(rolling_low([times]), 2), low)
+
     def test_separate_lives(self):
         with self.assertRaises(ValueError):
             rolling_low([[0, 3_000_000_000], [0, 4_000_000_000]])
