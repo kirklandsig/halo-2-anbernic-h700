@@ -51,7 +51,24 @@ We replayed the Cairo Station checkpoint on Normal with the same profile, contro
 
 We kept A500 as the player build. On late frames the average wait for vertices went from 6.91 ms to 7.42 ms. The earlier wakeup had a shorter worst pause, but both its mean and five-second low were slightly lower. A504 averaged 269.30 draws per frame against 262.71 for A500, and the fights reached different checkpoints. One run per build cannot isolate a small scheduling effect. Neither held 30 fps throughout the fight.
 
+#### How much memory does one verification buffer save?
+
+On Cairo Station, one shared buffer reduced sampled resident memory for the vertex queue and its verification storage by **2.13 MiB** after 1,048,576 jobs. The two builds used the same checkpoint, controls, 480×360 viewport, sound and original four-job wake policy. Both passed the boarding fight and reached two more checkpoints. Both still dropped below 30 fps.
+
+| Storage | Reserved MiB | Resident MiB | Vertices checked | Differences | Mean fps | Low 5 s | Late frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Per slot (A506) | 61.88 | 11.76 | 106,396 | 0 | 34.51 | 27.30 | 391 / 2,079 |
+| Per worker (A508) | 17.05 | 9.63 | 112,262 | 0 | 32.99 | 25.62 | 469 / 1,985 |
+
+The original queue sets aside 1,536 vertices of 120 bytes each for a reference copy in each of 256 slots. The single worker owns a draw's output until it signals completion. A508 copies the reference into one reusable buffer immediately before recalculating the draw. This frees **44.82 MiB of virtual address space**. Many of the original pages were never resident. The [page samples](docs/cairo-pages.csv) use Linux `mincore` on the page-aligned arrays every 262,144 jobs. The table uses the last common sample. It excludes memory elsewhere in the process.
+
+The frame rates cover the fight alone. A508 averaged 255.22 draws per frame against 245.88 for A506. One run of each cannot separate workload variation from the change in storage. We kept A500 as the player build. Run `python docs/check_renderer.py` for the frame statistics and `python -B -m unittest discover -s tools` for the [memory checks](tools/test_cairo_pages.py).
+
+In a separate emulated ARM32 test, each worker processed 8,195 synthetic jobs containing 6,328,198 vertices. We deliberately changed the last reference vertex of the last job. Both workers detected the difference, restored the reference before submitting the result and disabled further asynchronous draws. Neither handheld run reported a mismatch.
+
 ## What has been checked against the latest upstream changes?
+
+We checked the Linux heap allocator again after [six upstream commits through b5f5d91c](https://github.com/kirklandsig/halo2-decompiled/compare/badd2e02be3156860ed131a9d477e40e77f2f325...b5f5d91cb0f9f81162a5413e2671110b141c86b1) added Android support. For each revision we compiled `port/compat/not_x86/low_memory.c` with Clang 22, `-O3 -mcpu=cortex-a53 -fno-builtin -DPORT_LOW_HEAP` and the Linux target's own headers. The two ARM32 objects matched byte for byte at 3,176 bytes. Both ARM64 objects matched at 4,968 bytes. This comparison covers the Linux heap code alone. The Android app uses a separate allocation path.
 
 On December 24 we tested parts of [upstream badd2e02](https://github.com/kirklandsig/halo2-decompiled/commit/badd2e02be3156860ed131a9d477e40e77f2f325) separately from the A500 player. The [slow-frame diagnostics](https://github.com/kirklandsig/halo2-decompiled/commit/37d2d46a) passed all 16 upstream checks on each of emulated ARM32 and ARM64. The handheld uses a different renderer. Its existing logs use the periodic GPU reports described above.
 

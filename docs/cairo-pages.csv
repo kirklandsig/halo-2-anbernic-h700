@@ -1,0 +1,9 @@
+run,jobs,task_pages,scratch_pages,checked_vertices,differences
+per_slot,262144,2389,0,31722,0
+per_slot,524288,3011,0,56714,0
+per_slot,786432,3011,0,84125,0
+per_slot,1048576,3011,0,106396,0
+per_worker,262144,1818,25,34350,0
+per_worker,524288,2428,33,59326,0
+per_worker,786432,2432,33,89420,0
+per_worker,1048576,2432,33,112262,0
