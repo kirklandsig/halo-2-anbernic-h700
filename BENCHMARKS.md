@@ -8,7 +8,7 @@ On December 24, a player reported a freeze near the first boarding party. The la
 
 The first three runs loaded the same Normal checkpoint. A fourth test used **the same A500 executable** and started with an empty profile. It played through the Armory into Cairo Station, passed the boarding party and advanced through two further checkpoints. The game kept running for over 12 minutes from launch and returned to the handheld menu on exit. The freeze did not recur in that run. These tests confirm the memory savings. The exact cause of the reported freeze remains open.
 
-The [local log checker](TESTING.md#check-for-a-sustained-slowdown) found **17 consecutive reports below 5 fps** in the original session, from report frame 15,538 through 15,592. The previous report averaged 40.58 fps. The largest reported time in GL calls was 13,387.5 ms per frame. All 114 reports had zero bad material, error and software fallback flags. We found no matching slowdown across 339 reports from the four runs below, including the earlier build.
+The [local log checker](TESTING.md#check-for-a-sustained-slowdown) found **17 consecutive reports below 5 fps** in the original session, from report frame 15,538 through 15,592. The previous report averaged 40.58 fps. The largest reported time in GL calls was 13,387.5 ms per frame. All 114 reports had zero bad material, error and software fallback flags. We found no matching slowdown across 301 reports from the four runs below, including the earlier build.
 
 | Build | Peak map cache | Lowest available RAM | Fight time | Mean fps | Low 5 s | Longest frame interval | Over 33.33 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -22,6 +22,19 @@ Each row covers one process on the same RG CubeXX at 480×360 with reduced detai
 The fight window uses complete reports between simulation ticks 2,000 and 3,950 on Cairo Station. The renderer counts an initial screen copy before its first display return. We aligned each report with the completed return count and corrected the first and last interval of the three checkpoint samples. The correction changed the A498 mean by 0.02 fps. Both A500 routes still fall below 30 fps at times.
 
 Run `python docs/check_renderer.py` to recalculate the frame statistics from [individual intervals](docs/renderer-gaps.csv). The [results](docs/renderer-results.csv) label the rows `previous`, `cache`, `selector` and `opening` under `cairo`. The memory figures come from separate device samples.
+
+### Where does the A500 renderer wait?
+
+We matched each interval in the [Cairo timing data](docs/renderer-gaps.csv) to the counters at the end of that interval. The graphics thread can wait for another command or for transformed vertices. The table shows mean times in milliseconds. A late interval exceeds 1/30 second.
+
+| Route | Frames | Count | Total | Waiting for commands | Waiting for vertices | Display swap |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Checkpoint | On time | 1,420 | 27.73 | 0.04 | 1.31 | 0.26 |
+| Checkpoint | Late | 631 | 40.97 | 2.21 | 6.91 | 0.33 |
+| New profile | On time | 1,501 | 26.73 | 0.28 | 2.63 | 0.34 |
+| New profile | Late | 500 | 40.11 | 4.07 | 7.14 | 0.32 |
+
+In the new profile run the graphics thread spent an extra 8.30 ms waiting for commands and vertices on late frames. Those frames also had more draws. These differences help prioritize work on command delivery and vertex processing. They cannot tell us how much time changing the scheduling would save.
 
 ## What has been checked against the latest upstream changes?
 
