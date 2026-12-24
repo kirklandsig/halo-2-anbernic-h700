@@ -22,7 +22,7 @@ The first two rows describe the same run on [revision b2a2f901](https://github.c
 
 See [all 76 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. On December 24, the RG CubeXX averaged 26.69 fps at 480×360 in the Cairo Station checkpoint test with game code from 803d34d0. The slowest five-second interval averaged 17.42 fps. Of 1,609 frame intervals, 880 exceeded the 33.33 ms budget for 30 fps.
 
-Four shoreline firefights on Delta Halo averaged 15.37 fps over 48.13 seconds of control. The slowest five seconds averaged 13.76 fps. The Metropolis bridge route on foot averaged 23.08 fps over 86.06 seconds. The Scorpion averaged 12.19 fps on the approach and 18.68 fps firing from a barricade. [Outdoor frame times and test method](BENCHMARKS.md#how-does-the-port-handle-outdoor-battles)
+Four shoreline firefights on Delta Halo averaged 15.37 fps over 48.13 seconds of control. The slowest five seconds averaged 13.76 fps. The Metropolis bridge route on foot averaged 23.08 fps over 86.06 seconds. A test build reduced model detail and lighting effects and prepared 84 materials before play. The Scorpion approach averaged 22.37 fps. Its slowest five seconds averaged 20.57 fps. The full tank test averaged 23.28 fps. [Compare combat builds](BENCHMARKS.md#how-much-did-combat-frame-times-improve) · [Outdoor frame times and test method](BENCHMARKS.md#how-does-the-port-handle-outdoor-battles)
 
 ## What works today?
 

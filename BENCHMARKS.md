@@ -2,6 +2,49 @@
 
 Gameplay measurements use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knulli. The CPU can change frequency during play. We did not overclock it.
 
+## How much did combat frame times improve?
+
+On December 24, the **combined** build averaged **22.37 fps** while driving the Scorpion toward the first Metropolis roadblock, up from **17.87 fps**. The slowest five seconds improved from 15.18 to 20.57 fps. The longest pause fell from 469 to 74 ms. Even so, **530 of 539 intervals** ran over budget for 30 fps.
+
+We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
+
+### Moving approach
+
+| Build | Seconds | Mean fps | Low 5 s | P95 ms | P99 ms | Max ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| reference | 23.44 | 17.87 | 15.18 | 79.22 | 172.46 | 468.75 | 418 / 419 |
+| profile | 25.74 | 17.60 | 13.48 | 83.27 | 177.75 | 342.51 | 449 / 453 |
+| weighted | 23.64 | 17.17 | 14.45 | 94.05 | 185.14 | 324.96 | 404 / 406 |
+| light | 24.62 | 22.10 | 19.86 | 57.02 | 84.08 | 223.51 | 537 / 544 |
+| prepared | 22.30 | 19.55 | 17.69 | 66.76 | 80.09 | 96.52 | 433 / 436 |
+| combined | 24.10 | 22.37 | 20.57 | 57.72 | 68.39 | 74.47 | 530 / 539 |
+| models | 22.49 | 20.23 | 18.25 | 63.57 | 91.64 | 240.38 | 448 / 455 |
+
+### Full tank test
+
+| Build | Seconds | Mean fps | Low 5 s | P95 ms | P99 ms | Max ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| reference | 175.84 | 20.42 | 12.73 | 62.67 | 85.11 | 468.75 | 3577 / 3590 |
+| profile | 176.57 | 21.03 | 13.48 | 61.90 | 82.67 | 342.51 | 3687 / 3713 |
+| weighted | 179.35 | 19.84 | 14.45 | 66.03 | 88.05 | 324.96 | 3546 / 3559 |
+| light | 176.07 | 22.29 | 17.88 | 59.27 | 69.59 | 319.37 | 3761 / 3925 |
+| prepared | 176.63 | 18.69 | 15.34 | 68.50 | 80.88 | 191.14 | 3298 / 3302 |
+| combined | 175.41 | 23.28 | 18.24 | 56.04 | 69.63 | 191.56 | 3937 / 4083 |
+| models | 178.68 | 21.87 | 16.09 | 60.23 | 75.68 | 468.05 | 3884 / 3907 |
+
+The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
+
+### Changes in each test
+
+- **reference** schedules checks of unmodified textures and prepares 66 materials before play.
+- **profile** uses the same executable with CPU sampling enabled. **weighted** divides vertex work by vertex count across two helpers.
+- **light** selects a lower detail preset for the single campaign view. It reduces model detail and some lighting effects while keeping the full viewport. **models** applies only the model detail limit, leaving the original effects enabled.
+- **prepared** starts with the 66 original materials plus 18 seen in previous combat runs. **combined** uses those 84 materials with the lighter preset. Preparation itself took 7.68 seconds in this test, compared with 5.94 seconds in the reference run. The reference encountered 17 new material descriptions during tank control. The combined build encountered zero.
+
+We measured the time between returns from the main display call. A late interval exceeds 1/30 second. The five-second low uses each possible start and the first return at least five seconds later within the same control segment. P95 and P99 use nearest ranks. The results describe delivery to the display system. A camera would be needed to measure the panel directly.
+
+The [summary](docs/renderer-results.csv) and [individual frame intervals](docs/renderer-gaps.csv) come with a [Python verifier](docs/check_renderer.py). Run `python docs/check_renderer.py` from the repository root to reproduce the table without a game build. Each configuration has one run on one RG CubeXX. Enemy activity, loading and time under control vary between runs.
+
 ## How does the port handle outdoor battles?
 
 On December 24, we entered later missions directly through a test version of the level list with a separate copy of a profile. These measurements are from one RG CubeXX running Knulli, with Normal difficulty, sound and a 480×360 internal viewport. Finishing these levels and reaching them through ordinary campaign progression still need testing.
