@@ -12,7 +12,7 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-In the December 24 A500 build, the first **Cairo Station** firefight averaged **31.44 fps** from a checkpoint. The slowest five seconds averaged **23.06 fps**. Peak sampled space in the temporary map cache fell from **245.2 MiB to 11.8 MiB**. [See the cache comparison and freezing report](BENCHMARKS.md#cairo-station-map-cache).
+In the December 24 A500 build, the first **Cairo Station** firefight averaged **33.25 fps** after playing through the Armory on a fresh profile. The slowest five seconds averaged **26.57 fps**. Loading a checkpoint in a new process gave **31.44 fps** with a five-second low of **23.06 fps**. Peak sampled space in the temporary map cache fell from **245.2 MiB to 11.8 MiB** in the checkpoint test. [Compare both routes and the freezing report](BENCHMARKS.md#cairo-station-map-cache).
 
 On December 23, 2026, the longer campaign route averaged **34.72 fps** during scripted control. Its first Cairo Station fight averaged **26.59 fps**. Starting a new process and loading a checkpoint produces a different workload. The standard r1635 build averaged **24.07 fps** in that test.
 

@@ -6,17 +6,20 @@ Gameplay measurements use one Anbernic RG CubeXX with the Allwinner H700, Mali-G
 
 On December 24, a player reported a freeze near the first boarding party. The last recorded frame report showed **0.04 fps**. The previous build had carried a Metropolis-specific map filter into the campaign. Loading Cairo Station could duplicate most of a map in the handheld's temporary filesystem, which uses RAM. Both scratch slots now compare incoming pages with the original campaign maps and reuse only byte-for-byte matches. Changed data stays in the temporary cache.
 
-All three runs finished from the same Normal checkpoint. The original freeze occurred after a longer session. These runs confirm the memory savings. They cannot establish the cause of that freeze.
+The first three runs loaded the same Normal checkpoint. A fourth test used **the same A500 executable** and started with an empty profile. It played through the Armory into Cairo Station, passed the boarding party and advanced through two further checkpoints. The game kept running for over 12 minutes from launch and returned to the handheld menu on exit. The freeze did not recur in that run. These tests confirm the memory savings. The exact cause of the reported freeze remains open.
 
 | Build | Peak map cache | Lowest available RAM | Fight time | Mean fps | Low 5 s | Longest frame interval | Over 33.33 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Previous player (A494) | 245.2 MiB | 168.9 MiB | 60.21 s | 31.06 | 23.95 | 94.28 ms | 626 / 1,870 |
-| Cache change (A498) | 11.8 MiB | 398.5 MiB | 65.17 s | 32.38 | 23.54 | 111.45 ms | 569 / 2,110 |
+| Previous player (A494) | 245.2 MiB | 168.9 MiB | 60.22 s | 31.06 | 23.95 | 94.28 ms | 627 / 1,870 |
+| Cache change (A498) | 11.8 MiB | 398.5 MiB | 65.21 s | 32.36 | 23.52 | 111.45 ms | 570 / 2,110 |
 | Cache and [mission selection](TESTING.md#choose-a-campaign-mission) (A500) | 11.8 MiB | 398.0 MiB | 65.23 s | 31.44 | 23.06 | 123.95 ms | 631 / 2,051 |
+| New profile through the Armory (A500) | 12.8 MiB | 241.3 MiB | 60.18 s | 33.25 | 26.57 | 86.30 ms | 500 / 2,001 |
 
 Each row covers one process on the same RG CubeXX at 480×360 with reduced detail and effects. We sampled allocated space in the temporary map directory and Linux `MemAvailable` every ten checks across the run, including loading. These are sampled extremes. Frame rates cover the fight alone, measured between returns from the primary display call. The slowest window starts at a frame and ends at the first frame at least five seconds later. A500 still drops below 30 fps.
 
-Run `python docs/check_renderer.py` to recalculate the frame statistics from [individual intervals](docs/renderer-gaps.csv). The [results](docs/renderer-results.csv) label the three rows `previous`, `cache` and `selector` under `cairo`. The memory figures come from separate device samples.
+The fight window uses complete reports between simulation ticks 2,000 and 3,950 on Cairo Station. The renderer counts an initial screen copy before its first display return. We aligned each report with the completed return count and corrected the first and last interval of the three checkpoint samples. The correction changed the A498 mean by 0.02 fps. Both A500 routes still fall below 30 fps at times.
+
+Run `python docs/check_renderer.py` to recalculate the frame statistics from [individual intervals](docs/renderer-gaps.csv). The [results](docs/renderer-results.csv) label the rows `previous`, `cache`, `selector` and `opening` under `cairo`. The memory figures come from separate device samples.
 
 ## How much did combat frame times improve?
 
