@@ -18,6 +18,8 @@ Both test suites should end with `OK`. The last command reads the [published CSV
 
 Small pull requests are welcome. Include the failing example using synthetic inputs, the fix and the commands you ran. Keep each change focused on a single problem.
 
+The tools suite also checks [outdoor combat frame times](docs/battles.csv). Each row records the time in nanoseconds between two presentations. For a five-second comparison, keep each continuous segment separate. Joining two lives across a checkpoint can hide a slowdown.
+
 ## Try one check on a handheld
 
 Use normal firmware settings. Leave clock and CPU governor settings alone. Note the model, firmware version, build ID and preset. Back up saves before testing and use a separate test profile. Stop if progress looks wrong or the device overheats.
@@ -29,6 +31,8 @@ On the RG CubeXX preview with Knulli, hold FN and press Start to return to the h
 | Controller and exit | Create a test profile. Choose it, quit normally, reopen the game and choose it again. | Wrong button prompts, missed presses, whether the profile persisted and whether the handheld menu returned. |
 | Armory | Walk, turn slowly with the right stick and listen to dialogue. | Stick drift, reversed axes, missing sound, crackling or delay. Mention speakers or headphones. |
 | Cairo Station | On Normal, play through the first fight for about a minute. Repeat from a checkpoint if possible. | Describe where you stood and what happened on screen at each hitch. Separate the approach from the checkpoint restart. |
+| Delta Halo | On Normal, move past the landing rocks and face the troops by the water. | Note which way you faced, whether you were firing and whether effects or audio cut out. Time the approach and reloads separately. |
+| Metropolis | On Normal, cross the opening bridge. | Say whether you were on foot or driving the Scorpion. Note which vehicles were in view at the slowest point and whether the delay repeated. |
 | Progression | Play beyond the last point you verified. | Give the last successful checkpoint, the next objective and whether a restart reproduced the problem. |
 
 A sentence about a visible pause is useful even without a counter. Include how often it happened, such as twice in three attempts. Specify whether the game had just launched or the scene had already run. Successful tests on another H700 model are useful too.

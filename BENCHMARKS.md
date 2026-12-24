@@ -2,11 +2,46 @@
 
 These runs use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knulli. All results here are from hardware. The CPU can change frequency during play. We did not overclock it.
 
-## Two routes answer different questions
+## How does the port handle outdoor battles?
+
+On December 24, we entered later missions directly through a test version of the level list with a separate copy of a profile. These measurements are from one RG CubeXX running Knulli, with Normal difficulty, sound and a 480×360 internal viewport. Finishing these levels and reaching them through ordinary campaign progression still need testing.
+
+| Scene | Game revision | Control time | Mean fps | Lowest rolling 5 s | Longest gap | Late frames at 30 fps | Over 50 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Delta Halo shoreline | 803d34d0 | 48.13 s | 15.37 | 13.76 | 181.5 ms | 740 / 740 | 649 |
+| Metropolis bridge on foot | 6f2a777c | 86.06 s | 23.08 | 16.55 | 357.6 ms | 1,769 / 1,986 | 386 |
+| Metropolis bridge in the Scorpion | 6f2a777c | 176.81 s | 17.25 | 10.44 | 519.3 ms | 3,033 / 3,050 | 2,132 |
+
+The Delta Halo route went around the rocks above the landing and followed the path to the shoreline. We measured four short encounters with the camera facing the troops by the water. The individual samples lasted 12.90, 10.41, 10.26 and 14.57 seconds. The player died and reloaded a checkpoint between encounters. The approach and reloads are excluded. A previous attempt looking into the sky was discarded.
+
+All 740 measured intervals on the shoreline exceeded the 33.33 ms frame budget. The render thread spent an average of 33.44 ms per frame waiting for work and 2.30 ms waiting for vertex processing. The trace does not tell us which part of the game held up the next command.
+
+The first attempt at the landing exposed an ARM alignment fault when an animation transition wrote a field on a two-byte boundary. The corrected copy passed 65,536 isolated ARM test cases. Subsequent runs passed the crash point and returned to the handheld menu.
+
+The Metropolis test used [6f2a777c](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf) with the same handheld runtime. On foot, the player fired while advancing, ran out of ammunition and came under fire near the vehicles. We timed two approaches and the beginning of a third. The last segment lasted 1.94 seconds and contributes only to the overall frame statistics.
+
+The graphics thread used 38.60 ms of CPU time per frame on foot and spent 0.69 ms waiting for work. At the Delta Halo shoreline it used 23.98 ms of CPU time and spent 33.44 ms waiting. These measurements point to different sources of delay in the two scenes.
+
+The Scorpion sample starts after boarding. We checked the vehicle position and player attachment at each gameplay observation. The tank stopped at a barricade and kept firing. This run covers only the opening stretch of the bridge. The approach had the lowest rolling rate of the three outdoor tests.
+
+| Part of the Scorpion run | Intervals in the tank segment | Duration | Mean fps | Lowest rolling 5 s |
+| --- | ---: | ---: | ---: | ---: |
+| Driving toward the barricade | 1–475 | 38.96 s | 12.19 | 10.44 |
+| Firing from the barricade | 476–3,050 | 137.85 s | 18.68 | 15.75 |
+
+These two rows split the same 3,050 intervals shown above. They add no extra time to the sample.
+
+### How to read the outdoor measurements
+
+The [outdoor frame times](docs/battles.csv) give the time between consecutive successful frame presentations in nanoseconds. Group rows by mission, game revision, section and segment. The interval numbers restart for each uninterrupted stretch with a live player in the test area. A return from the graphics API measures when the application finished presenting. Screen scanout can differ.
+
+To calculate the mean, divide the number of intervals by their combined duration in seconds. For each starting frame we find the first frame at least five seconds later in the same segment and take the lowest resulting rate. We count an interval as late when its duration multiplied by 30 exceeds one second. Cairo uses a separate protocol with fixed five-second reports.
+
+## Two ways to measure Cairo Station
 
 The [longer route](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) measures scripted control across several scenes. It reaches the first Cairo Station encounter after the Armory. The average across that route includes quieter periods.
 
-The [CSV](docs/cairo.csv) covers 73 checkpoint runs recorded on December 23, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
+The [CSV](docs/cairo.csv) covers 76 checkpoint runs recorded December 23–24, 2026. Each starts a fresh process, reopens the same test profile and resumes the same checkpoint on Normal at tick 1,669. The player remains at the same position during the fight. Enemies, effects, animation and geometry can still differ.
 
 The benchmark accepts a run only if the profile, campaign checkpoint, player, position, difficulty, internal resolution and control checks pass. We exclude the menu and loading. We include shader preparation and streaming that occur during the fight. We also check graphics errors and return to the handheld menu.
 
@@ -89,6 +124,9 @@ The r1635 ARM build uses the port's existing compression writer. The new upstrea
 | 47ac2136 | Update the game code, save handling and math runtime | 480×360 | 25.99 | 20.12–32.19 | 3/12 | 99.09% |
 | 47ac2136 | Time render work and waits separately | 480×360 | 27.83 | 20.73–36.93 | 3/12 | 99.26% |
 | 47ac2136 | Time the same stages with one more material prepared | 480×360 | 27.57 | 19.70–35.90 | 4/12 | 99.16% |
+| c6485f25 | Update the game code and handheld runtime | 480×360 | 24.12 | 20.03–32.16 | 1/12 | 99.16% |
+| c6485f25 | Wake the render thread only when it is waiting | 480×360 | 28.81 | 21.68–37.84 | 4/12 | 98.86% |
+| 803d34d0 | Update the game code with the same render queue | 480×360 | 26.69 | 17.42–34.90 | 4/12 | 98.98% |
 
 Preparing materials took 5.82 seconds at launch. During the encounter, shader translation and compilation fell from about 0.82 seconds to 0.06 seconds. The prepared run drew about 9% fewer triangles per frame, so the change in mean fps cannot be attributed entirely to shader preparation.
 
@@ -261,10 +299,23 @@ The render thread records a monotonic timestamp after each successful buffer swa
 | `47ac2136` | `save-update` | 1,565 | 35.5 | 70.4 | 1,002 | 198 | 17.79 |
 | `47ac2136` | `render-timing` | 1,676 | 33.4 | 70.4 | 850 | 160 | 16.69 |
 | `47ac2136` | `warm-extra` | 1,661 | 33.0 | 69.6 | 792 | 194 | 17.78 |
+| `c6485f25` | `runtime` | 1,454 | 38.9 | 77.6 | 1,105 | 288 | 16.59 |
+| `c6485f25` | `queue-wake` | 1,736 | 32.6 | 68.0 | 788 | 143 | 18.18 |
+| `803d34d0` | `queue-wake` | 1,609 | 34.1 | 76.6 | 880 | 236 | 16.77 |
 
 The last column uses every consecutive group of 30 gaps. Each test loads the same save. Combat can unfold differently, so a change in one run does not establish a speedup. The CSV contains the five-second summaries. The table above uses the finer timings captured during those same intervals.
 
-[Upstream r1644](https://github.com/kirklandsig/halo2-decompiled/commit/904cf7411b3854d9b10d364e997bd648609853fb) still records 11,325 matched game functions out of 11,326. The [following Linux update](https://github.com/kirklandsig/halo2-decompiled/commit/06131627ac9c78c97fd66169bd728d43d76dcf03) also changes how the game handles an object with no cluster. This campaign test covers a single encounter. Multiplayer remains untested here. The [save update](https://github.com/kirklandsig/halo2-decompiled/commit/47ac2136341b0dd2418186868aae38de033c30be) passed 67 checks with isolated save files under ARM emulation, including 12 interruptions. The Cairo test loads an existing checkpoint. Finishing the campaign and recovery after a handheld power loss still need separate verification.
+### What changed after the decompilation was completed?
+
+[Upstream reported](https://github.com/kirklandsig/halo2-decompiled/tree/444b9da36404797d4d2609d4f669da7fb79f1238) matches for all 11,326 game functions and 1,436 Havok functions. The H700 port still needs its own testing for ARM memory alignment, rendering, sound and frame pacing.
+
+We tested the render queue twice with game code from [c6485f25](https://github.com/kirklandsig/halo2-decompiled/commit/c6485f2591fa16f351868378b58a6ca5ae949684). The second build signaled the render thread only when it was waiting. Mean frame rate rose from 24.12 to 28.81 fps, but the second run also drew fewer triangles per frame, 45,837 versus 60,229. Its worst frame gap was 395 ms. The two runs cannot isolate the effect of the queue change.
+
+The [803d34d0](https://github.com/kirklandsig/halo2-decompiled/commit/803d34d0756816386a291d95fa381cc50b674ed0) test used the newer game code with the same handheld runtime and OpenGL ES renderer. The revision identifies the game source. The desktop graphics changes in the Windows test build were outside this comparison. Four of the twelve intervals reached 30 fps. The longest frame gap was 102 ms.
+
+### Earlier save and game code checks
+
+[Upstream r1644](https://github.com/kirklandsig/halo2-decompiled/commit/904cf7411b3854d9b10d364e997bd648609853fb) recorded 11,325 matched game functions out of 11,326. The [following Linux update](https://github.com/kirklandsig/halo2-decompiled/commit/06131627ac9c78c97fd66169bd728d43d76dcf03) also changes how the game handles an object with no cluster. This campaign test covers a single encounter. Multiplayer remains untested here. The [save update](https://github.com/kirklandsig/halo2-decompiled/commit/47ac2136341b0dd2418186868aae38de033c30be) passed 67 checks with isolated save files under ARM emulation, including 12 interruptions. The Cairo test loads an existing checkpoint. Finishing the campaign and recovery after a handheld power loss still need separate verification.
 
 ### Did preparing one more shader remove the hitch?
 

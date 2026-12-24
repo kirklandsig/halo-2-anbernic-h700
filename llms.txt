@@ -2,12 +2,13 @@
 
 > Native ARM port of the original Xbox Halo 2 for the Allwinner H700. Opening campaign gameplay is working in development on the RG CubeXX with Knulli. There is no public installer.
 
-## Measured on December 23, 2026
+## Measured December 23–24, 2026
 
 - A scripted campaign route averaged 34.72 fps during 185.8 seconds of control. The first Cairo Station fight within that run averaged 26.59 fps.
 - A fresh-process checkpoint test on r1635 averaged 24.07 fps over 60.3 seconds at 480×360. Its five-second intervals ranged from 14.42 to 33.88 fps.
-- The RG CubeXX test at revision 47ac2136 (warm-extra) averaged 27.57 fps in the first Cairo Station fight at 480×360. Its slowest five-second interval averaged 19.70 fps. 792 of 1,661 measured intervals between successful presents exceeded the 33.33 ms budget for 30 fps.
-- Other Anbernic models, later missions and a complete playthrough are unverified. The targets are sustained 30 fps and eventually 60 fps.
+- On December 24, the RG CubeXX averaged 26.69 fps at 480×360 in the Cairo Station checkpoint test with game code from 803d34d0. The slowest five-second interval averaged 17.42 fps. Of 1,609 frame intervals, 880 exceeded the 33.33 ms budget for 30 fps.
+- Four shoreline firefights on Delta Halo averaged 15.37 fps over 48.13 seconds of control. The slowest five seconds averaged 13.76 fps. The Metropolis bridge route on foot averaged 23.08 fps over 86.06 seconds. The Scorpion averaged 12.19 fps on the approach and 18.68 fps firing from a barricade.
+- Other Anbernic models and a complete playthrough are unverified. The targets are sustained 30 fps and eventually 60 fps.
 - The public repository contains controller, display and ARM helpers, tests and measurements. It includes no game content or complete game build.
 
 ## How to contribute
@@ -20,7 +21,8 @@
 - [Project status](https://kirklandsig.github.io/halo-2-anbernic-h700/)
 - [Source and tests](https://github.com/kirklandsig/halo-2-anbernic-h700)
 - [Test method](https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/BENCHMARKS.md)
-- [876 intervals in CSV](https://kirklandsig.github.io/halo-2-anbernic-h700/cairo.csv)
+- [Outdoor frame times in CSV](https://kirklandsig.github.io/halo-2-anbernic-h700/battles.csv)
+- [912 Cairo intervals in CSV](https://kirklandsig.github.io/halo-2-anbernic-h700/cairo.csv)
 - [Full-route results](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison)
 - [Upstream revision](https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92)
 - [Native H700 ports](https://github.com/kirklandsig/h700-ports#games)

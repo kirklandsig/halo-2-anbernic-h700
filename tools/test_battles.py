@@ -1,0 +1,84 @@
+"""Check the published outdoor samples independently of the private device logs."""
+import bisect
+import csv
+from pathlib import Path
+import unittest
+
+
+def collect(rows):
+    segments = {}
+    for row in rows:
+        scene = row["mission"], row["game_revision"], row["section"]
+        groups = segments.setdefault(scene, [])
+        segment, index, delta = (int(row[key]) for key in ("segment", "interval", "elapsed_ns"))
+        if segment == len(groups) + 1:
+            groups.append([0])
+        if segment != len(groups) or not groups or len(groups[-1]) != index or delta <= 0:
+            raise ValueError("Invalid frame interval")
+        groups[-1].append(groups[-1][-1] + delta)
+    return segments
+
+
+def rolling_low(groups):
+    rates = []
+    for times in groups:
+        for i, t in enumerate(times):
+            j = bisect.bisect_left(times, t + 5_000_000_000)
+            if j == len(times):
+                break
+            rates.append((j - i) * 1_000_000_000 / (times[j] - t))
+    if not rates:
+        raise ValueError("No continuous sample of five seconds")
+    return min(rates)
+
+
+class OutdoorTests(unittest.TestCase):
+    def setUp(self):
+        path = Path(__file__).resolve().parents[1] / "docs" / "battles.csv"
+        with path.open(encoding="ascii", newline="") as f:
+            self.rows = list(csv.DictReader(f))
+
+    def test_shore(self):
+        groups = collect(self.rows)[("Delta Halo", "803d34d0", "shore")]
+        self.assertEqual([len(g) - 1 for g in groups], [195, 162, 161, 222])
+        self.assertEqual(sum(g[-1] for g in groups), 48_130_116_772)
+        self.assertEqual(round(rolling_low(groups), 2), 13.76)
+        gaps = [end - start for g in groups for start, end in zip(g, g[1:])]
+        self.assertEqual(sum(n > 50_000_000 for n in gaps), 649)
+        self.assertTrue(all(n * 30 > 1_000_000_000 for n in gaps))
+
+    def test_bridge_on_foot(self):
+        groups = collect(self.rows)[("Metropolis", "6f2a777c", "bridge")]
+        self.assertEqual([len(g) - 1 for g in groups], [954, 983, 49])
+        self.assertEqual(sum(g[-1] for g in groups), 86_063_029_875)
+        self.assertEqual(round(rolling_low(groups), 2), 16.55)
+        gaps = [end - start for g in groups for start, end in zip(g, g[1:])]
+        self.assertEqual(sum(n > 50_000_000 for n in gaps), 386)
+        self.assertEqual(sum(n * 30 > 1_000_000_000 for n in gaps), 1769)
+
+    def test_scorpion(self):
+        times, = collect(self.rows)[("Metropolis", "6f2a777c", "tank")]
+        self.assertEqual(len(times) - 1, 3050)
+        self.assertEqual(times[-1], 176_809_328_334)
+        self.assertEqual(times[475], 38_963_590_810)
+        for run, expected, low in (
+            (times, 17.25, 10.44),
+            (times[:476], 12.19, 10.44),
+            (times[475:], 18.68, 15.75),
+        ):
+            rate = (len(run) - 1) * 1_000_000_000 / (run[-1] - run[0])
+            self.assertEqual(round(rate, 2), expected)
+            self.assertEqual(round(rolling_low([run]), 2), low)
+
+    def test_separate_lives(self):
+        with self.assertRaises(ValueError):
+            rolling_low([[0, 3_000_000_000], [0, 4_000_000_000]])
+
+    def test_invalid_frames(self):
+        for field, value in (("interval", "2"), ("segment", "0"), ("elapsed_ns", "0")):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                collect([{**self.rows[0], field: value}])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -20,11 +20,13 @@ On December 23, 2026, the longer campaign route averaged **34.72 fps** during sc
 
 The first two rows describe the same run on [revision b2a2f901](https://github.com/kirklandsig/halo2-decompiled/commit/b2a2f9013a48934f46a22cab5818cfc42f5df550). The separate save test used [r1635](https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92). Combat still slows down. The first target is a sustained 30 fps in gameplay, followed by 60 fps.
 
-See [all 73 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. The RG CubeXX test at revision 47ac2136 (warm-extra) averaged 27.57 fps in the first Cairo Station fight at 480×360. Its slowest five-second interval averaged 19.70 fps. 792 of 1,661 measured intervals between successful presents exceeded the 33.33 ms budget for 30 fps.
+See [all 76 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. On December 24, the RG CubeXX averaged 26.69 fps at 480×360 in the Cairo Station checkpoint test with game code from 803d34d0. The slowest five-second interval averaged 17.42 fps. Of 1,609 frame intervals, 880 exceeded the 33.33 ms budget for 30 fps.
+
+Four shoreline firefights on Delta Halo averaged 15.37 fps over 48.13 seconds of control. The slowest five seconds averaged 13.76 fps. The Metropolis bridge route on foot averaged 23.08 fps over 86.06 seconds. The Scorpion averaged 12.19 fps on the approach and 18.68 fps firing from a barricade. [Outdoor frame times and test method](BENCHMARKS.md#how-does-the-port-handle-outdoor-battles)
 
 ## What works today?
 
-- **Campaign** — The test route includes The Heretic, first-person movement in the Armory and combat on Cairo Station. Later missions and a complete campaign playthrough are unverified.
+- **Campaign** — The test route includes The Heretic, first-person movement in the Armory and combat on Cairo Station. Separate hardware tests reached Delta Halo and Metropolis. A full campaign playthrough remains unverified.
 - **Profiles and saves** — Automated controller input created and reopened a named profile. The game resumed a Normal checkpoint at the same player position.
 - **Audio** — The test build produces stereo output. Listening quality during extended manual play still needs review.
 - **Other devices** — The RG35XX H, RG40XX H and RG34XX SP also use the Allwinner H700. These numbers come from one RG CubeXX. Other models and firmware need device tests.
