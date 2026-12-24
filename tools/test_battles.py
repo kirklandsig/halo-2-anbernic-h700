@@ -2,6 +2,7 @@
 import bisect
 import csv
 from pathlib import Path
+from statistics import mean
 import unittest
 
 
@@ -80,6 +81,8 @@ class OutdoorTests(unittest.TestCase):
             "compact_rejected": (337, 30_164_158_264, 11.17, 10.11),
             "tiles_first": (395, 26_545_008_721, 14.88, 13.19),
             "tiles_repeat": (382, 22_753_245_344, 16.79, 15.56),
+            "defer_surface": (443, 25_895_528_095, 17.11, 14.92),
+            "spread_checks": (419, 23_444_374_053, 17.87, 15.18),
         }
         self.assertEqual(len(groups), len(expected))
         for label, (count, elapsed, mean, low) in expected.items():
@@ -87,6 +90,33 @@ class OutdoorTests(unittest.TestCase):
                 times, = groups[("Metropolis", "6f2a777c", label)]
                 self.assertEqual((len(times) - 1, times[-1]), (count, elapsed))
                 self.assertEqual(round(count * 1_000_000_000 / times[-1], 2), mean)
+                self.assertEqual(round(rolling_low([times]), 2), low)
+
+    def test_periodic_texture_checks(self):
+        path = Path(__file__).resolve().parents[1] / "docs" / "texture-checks.csv"
+        with path.open(encoding="ascii", newline="") as f:
+            rows = list(csv.DictReader(f))
+        expected = {
+            "together": (5927, 3834, 56.93, 38.85, 21.41, 14.31),
+            "spread": (5915, 3590, 39.71, 39.84, 20.42, 12.73),
+        }
+        self.assertEqual({row["schedule"] for row in rows}, set(expected))
+        for name, (start, count, periodic, other, rate, low) in expected.items():
+            with self.subTest(schedule=name):
+                run = [row for row in rows if row["schedule"] == name]
+                self.assertEqual(len(run), count)
+                times = [0]
+                cpu = {True: [], False: []}
+                for frame, row in enumerate(run, start):
+                    self.assertEqual(int(row["frame"]), frame)
+                    delay = int(row["present_gap_ns"])
+                    cost = int(row["render_cpu_us"])
+                    self.assertGreater(min(delay, cost), 0)
+                    times.append(times[-1] + delay)
+                    cpu[frame % 32 == 0].append(cost)
+                self.assertEqual(round(mean(cpu[True]) / 1000, 2), periodic)
+                self.assertEqual(round(mean(cpu[False]) / 1000, 2), other)
+                self.assertEqual(round(count * 1_000_000_000 / times[-1], 2), rate)
                 self.assertEqual(round(rolling_low([times]), 2), low)
 
     def test_separate_lives(self):

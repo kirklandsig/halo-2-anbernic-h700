@@ -42,6 +42,8 @@ On December 24 we repeated the drive on Normal with sound enabled. We used the t
 | 480×360, compact vertex data | 337 | 30.16 | 11.17 | 10.11 |
 | 480×360, 4×4 pixel transfers | 395 | 26.55 | 14.88 | 13.19 |
 | 480×360, same pixel transfers repeated | 382 | 22.75 | 16.79 | 15.56 |
+| 480×360, defer surface conversion until CPU use | 443 | 25.90 | 17.11 | 14.92 |
+| 480×360, also spread texture checks across frames | 419 | 23.44 | 17.87 | 15.18 |
 
 Reducing the pixel count by 56% softened the picture and gained only 0.37 fps in this comparison. The graphics thread spent 28.97 ms per frame waiting for commands at 480×360 and 30.76 ms at 320×240. A resolution change alone leaves too much of the frame time untouched to reach 30 fps here.
 
@@ -55,9 +57,24 @@ The graphics thread waited for commands for 28.97 ms per frame on the original a
 
 Including the longer fight at the barricade, the first run averaged **20.19 fps** over 179.92 seconds and the repeat averaged **19.74 fps** over 175.34 seconds. The worst five-second rates for the full runs were 13.19 and 13.17 fps. The longest gaps were 517 and 323 ms. These are experimental builds.
 
+### What caused the slowdown every 32 frames?
+
+The renderer compared many cached textures on the same frame. Moving those checks to different frames removed a recurring spike in render-thread CPU time. The renderer still checks dirty pages and changes of address, palette or scope immediately. For a clean texture that misses its scheduled check while invisible, the next eligible use triggers the comparison.
+
+Both runs below kept a 512×256 render surface on the GPU and deferred conversion until the CPU needed its contents. The first run recorded zero CPU reads or writes in the first 3,072 uses. The [full drive samples](docs/texture-checks.csv) include the render thread's own CPU time and the elapsed time between frame presentations. These measure different parts of the work.
+
+| Check schedule | Render CPU on every 32nd frame | Render CPU on other frames | Full drive fps | Lowest rolling 5 s |
+| --- | ---: | ---: | ---: | ---: |
+| Together | 56.93 ms | 38.85 ms | 21.41 | 14.31 |
+| Spread across 32 frames | 39.71 ms | 39.84 ms | 20.42 | 12.73 |
+
+The second tank got past the first barricade and faced different traffic. Use the shorter approach above to compare the same road. The longer drives both missed the 33.33 ms frame budget. Neither experimental build is a stable 30 fps release.
+
 ### Newer source compatibility
 
 The [December 24 e source](https://github.com/kirklandsig/halo2-decompiled/commit/8c36a7f29760b3cbfa7ae12dbe89bf9dc97e07eb) compiled and linked for ARM32 with 1,833 game and 83 platform units. The timing checks passed 1,638,400 cases and 100,000 continuous simulated frames. Gameplay on this revision still needs testing. The bridge numbers above use 6f2a777c.
+
+The [December 24 f source](https://github.com/kirklandsig/halo2-decompiled/commit/aa9a0ca07d4117d1139dc63dccb48f477323b4fe) linked with 1,833 game and 86 platform units. The ARM build now calls the upstream timestamp routine for the console clock. It passed 131,072 synthetic timestamp checks and the same frame timing tests. This revision still needs a handheld gameplay test.
 
 ### How to read the outdoor measurements
 
