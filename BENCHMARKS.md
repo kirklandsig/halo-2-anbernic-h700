@@ -21,6 +21,21 @@ The fight window uses complete reports between simulation ticks 2,000 and 3,950 
 
 Run `python docs/check_renderer.py` to recalculate the frame statistics from [individual intervals](docs/renderer-gaps.csv). The [results](docs/renderer-results.csv) label the rows `previous`, `cache`, `selector` and `opening` under `cairo`. The memory figures come from separate device samples.
 
+## Can the ARM64 build run the menu?
+
+On December 24 we tested a separate 64-bit Linux build against [upstream fce3866](https://github.com/kirklandsig/halo2-decompiled/commit/fce3866ce789297354a493b064fc4124fce19f5e). This used OpenGL ES on the same RG CubeXX with a 480×360 viewport. The campaign measurements above use the 32-bit player.
+
+| ARM64 menu test | Materials prepared at startup | Materials seen by the final report | Failed materials | GL errors |
+| --- | ---: | ---: | ---: | ---: |
+| Initial build | 84 | 115 | 6 | 6 |
+| Smaller heap allocation classes | 84 | 115 | 6 | 5 |
+| Detach shader objects after linking | 84 | 115 | 6 | 6 |
+| Compile on demand | 0 | 31 | 0 | 0 |
+
+All three runs with startup preparation first failed at material 110, reporting `GL_OUT_OF_MEMORY` during program linking. Reducing allocation sizes or detaching the shader objects after linking left the failure in place. These observations do not establish a device limit.
+
+Compiling on demand completed profile selection and a controller exit without any reported graphics errors or software fallback. Its last menu report averaged 4.23 fps. The test only exercised 31 materials. Campaign stability and speed on the 64-bit build remain unverified.
+
 ## How much did combat frame times improve?
 
 On December 24, the **combined** build averaged **22.37 fps** while driving the Scorpion toward the first Metropolis roadblock, up from **17.87 fps**. The slowest five seconds improved from 15.18 to 20.57 fps. The longest pause fell from 469 to 74 ms. Even so, **530 of 539 intervals** ran over budget for 30 fps.
