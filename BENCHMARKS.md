@@ -40,7 +40,16 @@ In the new profile run the graphics thread spent an extra 8.30 ms waiting for co
 
 The current player wakes its transform worker after four jobs accumulate or when the graphics thread asks for a result. In the fresh-profile fight, 13,323 of 393,216 sampled transform jobs had more than 512 vertices. That is 3.39% of the jobs and 33.07% of their vertices. The checkpoint replay had 12,854 such jobs among 458,752, or 2.80% of jobs and 26.57% of vertices. The samples use the first and last complete large-job counter reports inside each fight. They span 1,618 and 1,582 frame intervals respectively.
 
-The [experimental policy](TESTING.md#test-when-the-vertex-worker-wakes) also signals a sleeping worker as soon as a job above that threshold arrives. The standalone queue check passed with GCC, with Clang's address and undefined behavior sanitizers, and under emulated ARM32 and ARM64. Compiling the public helper into the ARM32 transform worker produced a byte-for-byte match with the experimental worker object. That worker and the original each delivered 500,017 ordered synthetic results on the host and on emulated ARM32. Extra wakeups can cost CPU time. We have no handheld frame rate measurement for this change yet.
+The [experimental policy](TESTING.md#test-when-the-vertex-worker-wakes) also signals a sleeping worker as soon as a job above that threshold arrives. The standalone queue check passed with GCC, with Clang's address and undefined behavior sanitizers, and under emulated ARM32 and ARM64. Compiling the public helper into the ARM32 transform worker produced a byte-for-byte match with the experimental worker object. That worker and the original each delivered 500,017 ordered synthetic results on the host and on emulated ARM32. Extra wakeups can cost CPU time.
+
+We replayed the Cairo Station checkpoint on Normal with the same profile, controller sequence, renderer, resolution and sound. The rebuilt A500 executable matched the player byte for byte. We changed only the transform worker object for A504. Times for the two waits are averages across the entire fight.
+
+| Build | Seconds | Mean fps | Low 5 s | P95 ms | Max ms | Command wait ms | Vertex wait ms | Late frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Player (A500) | 65.23 | 31.44 | 23.06 | 46.41 | 123.95 | 0.71 | 3.03 | 631 / 2051 |
+| Earlier wake (A504) | 60.20 | 30.92 | 22.84 | 48.52 | 112.41 | 0.84 | 2.99 | 578 / 1861 |
+
+We kept A500 as the player build. On late frames the average wait for vertices went from 6.91 ms to 7.42 ms. The earlier wakeup had a shorter worst pause, but both its mean and five-second low were slightly lower. A504 averaged 269.30 draws per frame against 262.71 for A500, and the fights reached different checkpoints. One run per build cannot isolate a small scheduling effect. Neither held 30 fps throughout the fight.
 
 ## What has been checked against the latest upstream changes?
 
