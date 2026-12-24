@@ -35,6 +35,31 @@ On 32-bit ARM Linux with NEON, add `-mfpu=neon` to the compile command. On a PC 
 
 Expect 1,060 comparisons covering 295,223,328 bytes. If a check fails, include the compiler version, flags, architecture and first failing assertion in your report. This checks pixel data. Use the [handheld measurements](BENCHMARKS.md) for frame rates.
 
+## Choose a campaign mission
+
+On a CubeXX with the **A500 tester build** and your own game data, use a separate test profile. Starting another mission can replace the active checkpoint on that profile.
+
+1. Create a test profile and open **Campaign → New Campaign → Select Level**.
+2. Pick a mission. Press Up from **The Heretic** to jump to **The Great Journey**. Select it to open **Choose Difficulty**. You can back out here to check the menu without beginning a mission.
+3. To play, choose a difficulty. Record the mission, difficulty, starting point and whether the game had just launched. Selecting a mission does not mark preceding missions as completed.
+
+The fresh-profile hardware check reached difficulty selection for the last of 15 entries. Each mission still needs a play test with its map present. To check the Cairo Station boarding party, try starting from the Armory and, separately, loading the Cairo checkpoint after a restart. Report where motion or sound stopped, whether controls still worked, and whether the game recovered. Keep reports from the two routes separate.
+
+### Enable or disable the tester list
+
+The [menu helper](support/campaign_levels.c) defaults to the full list when `H2_TEST_LEVELS` is unset or exactly `1`. Set `H2_TEST_LEVELS=0` in the player environment before launch to restore normal progression. Other values, including an empty string, also use normal progression. This setting requires a build with the helper linked in.
+
+For maintainers building the ARM player, compile the helper as C and declare `extern "C" int h700_test_levels(void)` on the C++ side. In the campaign list builder, call it once when building the solo list. If it returns true, skip only the comparison against the last unlocked mission. Keep the original checks for valid entries, the original selected mission, and all save and co-op handling. The routine reads the environment and logs the selected mode. It never opens profile files.
+
+On Linux you can check the switch without game files from the repository root.
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror support/campaign_levels.c support/check_campaign_levels.c -o /tmp/h700-level-check
+/tmp/h700-level-check
+```
+
+The last line should read `Campaign settings passed`. This checks the environment setting. The menu and checkpoint checks need a handheld build.
+
 ## Try one check on a handheld
 
 Use normal firmware settings. Leave clock and CPU governor settings alone. Note the model, firmware version, build ID and preset. Back up saves before testing and use a separate test profile. Stop if progress looks wrong or the device overheats.

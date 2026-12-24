@@ -2,6 +2,22 @@
 
 Gameplay measurements use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knulli. The CPU can change frequency during play. We did not overclock it.
 
+## Cairo Station map cache
+
+On December 24, a player reported a freeze near the first boarding party. The last recorded frame report showed **0.04 fps**. The previous build had carried a Metropolis-specific map filter into the campaign. Loading Cairo Station could duplicate most of a map in the handheld's temporary filesystem, which uses RAM. Both scratch slots now compare incoming pages with the original campaign maps and reuse only byte-for-byte matches. Changed data stays in the temporary cache.
+
+All three runs finished from the same Normal checkpoint. The original freeze occurred after a longer session. These runs confirm the memory savings. They cannot establish the cause of that freeze.
+
+| Build | Peak map cache | Lowest available RAM | Fight time | Mean fps | Low 5 s | Longest frame interval | Over 33.33 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous player (A494) | 245.2 MiB | 168.9 MiB | 60.21 s | 31.06 | 23.95 | 94.28 ms | 626 / 1,870 |
+| Cache change (A498) | 11.8 MiB | 398.5 MiB | 65.17 s | 32.38 | 23.54 | 111.45 ms | 569 / 2,110 |
+| Cache and [mission selection](TESTING.md#choose-a-campaign-mission) (A500) | 11.8 MiB | 398.0 MiB | 65.23 s | 31.44 | 23.06 | 123.95 ms | 631 / 2,051 |
+
+Each row covers one process on the same RG CubeXX at 480×360 with reduced detail and effects. We sampled allocated space in the temporary map directory and Linux `MemAvailable` every ten checks across the run, including loading. These are sampled extremes. Frame rates cover the fight alone, measured between returns from the primary display call. The slowest window starts at a frame and ends at the first frame at least five seconds later. A500 still drops below 30 fps.
+
+Run `python docs/check_renderer.py` to recalculate the frame statistics from [individual intervals](docs/renderer-gaps.csv). The [results](docs/renderer-results.csv) label the three rows `previous`, `cache` and `selector` under `cairo`. The memory figures come from separate device samples.
+
 ## How much did combat frame times improve?
 
 On December 24, the **combined** build averaged **22.37 fps** while driving the Scorpion toward the first Metropolis roadblock, up from **17.87 fps**. The slowest five seconds improved from 15.18 to 20.57 fps. The longest pause fell from 469 to 74 ms. Even so, **530 of 539 intervals** ran over budget for 30 fps.

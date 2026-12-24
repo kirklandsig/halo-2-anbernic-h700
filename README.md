@@ -8,7 +8,11 @@
 
 **Help test Halo 2.** [Run the public checks or try a handheld test](TESTING.md) and [send a test report](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml). You can verify the benchmark data without a game build.
 
+**How do I test a later mission?** The December 24 A500 tester build shows all 15 entries in the solo campaign menu on a fresh profile. Follow the [mission selection instructions](TESTING.md#choose-a-campaign-mission) to try a level without risking your usual checkpoint. The [campaign menu helper](support/campaign_levels.c) is available here.
+
 ## How fast is Halo 2 on the RG CubeXX?
+
+In the December 24 A500 build, the first **Cairo Station** firefight averaged **31.44 fps** from a checkpoint. The slowest five seconds averaged **23.06 fps**. Peak sampled space in the temporary map cache fell from **245.2 MiB to 11.8 MiB**. [See the cache comparison and freezing report](BENCHMARKS.md#cairo-station-map-cache).
 
 On December 23, 2026, the longer campaign route averaged **34.72 fps** during scripted control. Its first Cairo Station fight averaged **26.59 fps**. Starting a new process and loading a checkpoint produces a different workload. The standard r1635 build averaged **24.07 fps** in that test.
 
@@ -58,6 +62,7 @@ python3 -B -m unittest discover -s tools
 | [halo2/h2-fb.c](halo2/h2-fb.c) | Optional Linux framebuffer presenter |
 | [halo2/h2-native.c](halo2/h2-native.c) | Standalone ARM64 math and timing helpers used in earlier experiments |
 | [tools/cairo.py](tools/cairo.py) | Recalculate frame rates and compare the checkpoint runs |
+| [support/campaign_levels.c](support/campaign_levels.c) | Choose between the full solo campaign list and normal progression in a tester build |
 | [UPSTREAM_COMMIT](UPSTREAM_COMMIT) | Exact upstream revision used for the r1635 measurement |
 
 See [source and scope](NOTICE.md) for the origin of the device helpers. Please keep game files, private logs and saves out of issues and pull requests.
