@@ -19,6 +19,13 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | prepared | 22.30 | 19.55 | 17.69 | 66.76 | 80.09 | 96.52 | 433 / 436 |
 | combined | 24.10 | 22.37 | 20.57 | 57.72 | 68.39 | 74.47 | 530 / 539 |
 | models | 22.49 | 20.23 | 18.25 | 63.57 | 91.64 | 240.38 | 448 / 455 |
+| lookup | 22.16 | 22.20 | 20.81 | 58.93 | 71.22 | 88.13 | 483 / 492 |
+| lower | 24.21 | 21.40 | 19.65 | 61.97 | 79.52 | 92.94 | 511 / 518 |
+| cooperative | 22.03 | 22.42 | 20.84 | 56.96 | 72.35 | 91.37 | 489 / 494 |
+| decode | 24.05 | 22.33 | 20.85 | 57.48 | 71.47 | 97.09 | 529 / 537 |
+| quads | 48.76 | 20.00 | 16.17 | 66.39 | 88.25 | 239.81 | 966 / 975 |
+| stores | 22.10 | 22.26 | 20.31 | 57.96 | 75.90 | 86.23 | 487 / 492 |
+| indices | 24.09 | 22.66 | 21.35 | 56.39 | 64.95 | 86.86 | 535 / 546 |
 
 ### Full tank test
 
@@ -31,6 +38,13 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | prepared | 176.63 | 18.69 | 15.34 | 68.50 | 80.88 | 191.14 | 3298 / 3302 |
 | combined | 175.41 | 23.28 | 18.24 | 56.04 | 69.63 | 191.56 | 3937 / 4083 |
 | models | 178.68 | 21.87 | 16.09 | 60.23 | 75.68 | 468.05 | 3884 / 3907 |
+| lookup | 175.04 | 22.54 | 17.78 | 58.63 | 70.69 | 133.15 | 3825 / 3946 |
+| lower | 176.91 | 24.31 | 17.79 | 54.42 | 66.10 | 149.51 | 3901 / 4300 |
+| cooperative | 174.77 | 22.65 | 18.25 | 56.56 | 68.46 | 138.58 | 3880 / 3959 |
+| decode | 174.93 | 23.12 | 18.97 | 56.91 | 68.04 | 133.52 | 3846 / 4045 |
+| quads | 163.07 | 24.03 | 16.17 | 58.22 | 73.75 | 239.81 | 3168 / 3918 |
+| stores | 174.61 | 24.17 | 19.66 | 54.12 | 67.48 | 132.53 | 3972 / 4221 |
+| indices | 176.77 | 24.87 | 20.10 | 52.39 | 64.42 | 95.05 | 4105 / 4396 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -40,6 +54,23 @@ The model limit alone retained the original lighting. That version averaged 20.2
 - **profile** uses the same executable with CPU sampling enabled. **weighted** divides vertex work by vertex count across two helpers.
 - **light** selects a lower detail preset for the single campaign view. It reduces model detail and some lighting effects while keeping the full viewport. **models** applies only the model detail limit, leaving the original effects enabled.
 - **prepared** starts with the 66 original materials plus 18 seen in previous combat runs. **combined** uses those 84 materials with the lighter preset. Preparation itself took 7.68 seconds in this test, compared with 5.94 seconds in the reference run. The reference encountered 17 new material descriptions during tank control. The combined build encountered zero.
+- **lookup** adds a two-entry texture cache to the combined build. Full searches fell from 1.72% to 0.03% in complete tank reports. The driving average stayed near 22 fps.
+- **lower** further limits model detail. It averaged 24.31 fps across the full tank test but only 21.40 fps on the drive. The tank stopped farther down the road in this run, so the later firefight differed.
+- **cooperative** lets the graphics thread transform vertices when a draw is waiting for them. The approach averaged 22.42 fps. Time waiting on vertex processing fell from 10.09 to 6.87 ms per frame. Time waiting for commands rose from 1.99 to 5.34 ms.
+- **decode** uses ARM NEON to unpack compatible groups of vertex attributes together. The comparison covers the same 84 prepared materials and the same detail preset as the combined build.
+- **quads** lets a worker transform four corners once and submit two triangles in the original order. The tank stopped farther down the road than in **combined**, so compare the approach first.
+- **stores** uses ARM instructions to write transformed vertices in the layout the renderer needs. It averaged 22.26 fps on the approach and 24.17 fps across the tank test.
+- **indices** reuses one index table to turn four corners into two triangles for synchronous draws. The drive averaged 22.66 fps and the full tank test averaged 24.87 fps.
+
+#### Which thread needs the most time?
+
+During the **combined** drive, the main thread used 42.64 ms of CPU time per frame. The graphics thread used 32.29 ms and the vertex worker used 18.76 ms. These threads overlap. In **stores**, the worker used 17.89 ms while the main thread still needed 42.93 ms. For 30 fps each stage needs to finish a frame every 33.33 ms.
+
+These estimates use the handheld's scheduler counters, sampled at five-second script intervals. We divided the increase in CPU time by the number of display returns between samples. Only complete intervals inside the moving approach count. They covered 515 frames in **combined** and 385 in **stores**.
+
+#### What ran on ARM64?
+
+All campaign measurements here use the 32-bit ARM build. In a separate startup test, the [new upstream ARM64 code](https://github.com/kirklandsig/halo2-decompiled/commit/a1e5795e1eabc57ca33ea8a4fdd561f86cfdffe5) passed 48 calling convention checks and 395 graphics checks under emulation. With an empty game directory and software rendering, the CubeXX and emulator produced identical images of the missing-data screen. Campaign rendering and frame rates on ARM64 remain untested.
 
 We measured the time between returns from the main display call. A late interval exceeds 1/30 second. The five-second low uses each possible start and the first return at least five seconds later within the same control segment. P95 and P99 use nearest ranks. The results describe delivery to the display system. A camera would be needed to measure the panel directly.
 
