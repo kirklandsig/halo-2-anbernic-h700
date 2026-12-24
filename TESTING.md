@@ -20,6 +20,19 @@ Small pull requests are welcome. Include the failing example using synthetic inp
 
 The tools suite also checks [outdoor combat frame times](docs/battles.csv). Each row records the time in nanoseconds between two presentations. For a five-second comparison, keep each continuous segment separate. Joining two lives across a checkpoint can hide a slowdown.
 
+## Test when the vertex worker wakes
+
+The [experimental wake policy](support/transform_wake.h) starts a sleeping worker when four jobs are waiting or one new job has more than 512 vertices. This aims to give a large job a head start before the graphics thread needs it. The current player uses the four-job threshold and can also request a result directly.
+
+Run the [standalone queue check](support/check_transform_wake.c) on Linux with a C11 compiler. It uses synthetic tasks and a POSIX queue.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -pthread support/check_transform_wake.c -o /tmp/h700-wake-check
+/tmp/h700-wake-check
+```
+
+Expect `Passed 393216 wake decisions and 500017 ordered tasks`. The first job has 512 vertices. The next has 513 and must wake the worker before the reader requests a result. The check covers the policy, ordering, queue reuse and shutdown. It cannot measure game performance. If the check fails, include the processor, compiler version and last line of output.
+
 ## Check the ARM pixel conversion without game files
 
 The [NEON routine](tools/morton32/transfer.h) converts 32-bit pixels between rows and Morton order in 4×4 blocks. The [checker](tools/morton32/check.c) builds a reference image one pixel at a time. It compares each worker's output against the reference, converts the result back and checks the bytes outside the image.

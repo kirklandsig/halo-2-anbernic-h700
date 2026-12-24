@@ -36,6 +36,12 @@ We matched each interval in the [Cairo timing data](docs/renderer-gaps.csv) to t
 
 In the new profile run the graphics thread spent an extra 8.30 ms waiting for commands and vertices on late frames. Those frames also had more draws. These differences help prioritize work on command delivery and vertex processing. They cannot tell us how much time changing the scheduling would save.
 
+#### Should the transform worker start large jobs earlier?
+
+The current player wakes its transform worker after four jobs accumulate or when the graphics thread asks for a result. In the fresh-profile fight, 13,323 of 393,216 sampled transform jobs had more than 512 vertices. That is 3.39% of the jobs and 33.07% of their vertices. The checkpoint replay had 12,854 such jobs among 458,752, or 2.80% of jobs and 26.57% of vertices. The samples use the first and last complete large-job counter reports inside each fight. They span 1,618 and 1,582 frame intervals respectively.
+
+The [experimental policy](TESTING.md#test-when-the-vertex-worker-wakes) also signals a sleeping worker as soon as a job above that threshold arrives. The standalone queue check passed with GCC, with Clang's address and undefined behavior sanitizers, and under emulated ARM32 and ARM64. Compiling the public helper into the ARM32 transform worker produced a byte-for-byte match with the experimental worker object. That worker and the original each delivered 500,017 ordered synthetic results on the host and on emulated ARM32. Extra wakeups can cost CPU time. We have no handheld frame rate measurement for this change yet.
+
 ## What has been checked against the latest upstream changes?
 
 On December 24 we tested parts of [upstream badd2e02](https://github.com/kirklandsig/halo2-decompiled/commit/badd2e02be3156860ed131a9d477e40e77f2f325) separately from the A500 player. The [slow-frame diagnostics](https://github.com/kirklandsig/halo2-decompiled/commit/37d2d46a) passed all 16 upstream checks on each of emulated ARM32 and ARM64. The handheld uses a different renderer. Its existing logs use the periodic GPU reports described above.
