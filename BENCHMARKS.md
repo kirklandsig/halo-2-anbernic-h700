@@ -135,6 +135,33 @@ The total weight is 400, with 257.37 draws per frame. Both A536 trials had fewer
 
 The [idle queue counters](docs/cairo-idle.csv) include startup and loading. Use `python -B -m unittest discover -s tools` to check the counter sequences and the draw weighting. Add `--min-draws 280` to narrow the comparison. Matching the draw count leaves differences in vertex count, effects, game logic and enemy behavior. The full fight and the slowest continuous five seconds remain the tests for a steady 30 fps.
 
+### Does waking the graphics thread sooner help in Cairo Station?
+
+The A536 graphics thread can submit a finished list while it waits for another command. If it still has no work, it sleeps. We compared a signal after four queued commands (A540) with the usual twelve (A542). Both builds signal immediately for screen copies, query results and producer waits. Both kept A536's other settings and added the same clocks.
+
+| Trial | Prepare s | New materials | Mean fps | Low 5 s | P95 ms | Longest ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A540 four | 7.899 | 0 | 33.10 | 25.59 | 42.07 | 93.53 | 401 / 1,991 |
+| A542 twelve | 7.654 | 0 | 32.65 | 26.63 | 43.34 | 82.66 | 462 / 1,967 |
+
+The [sleep counters](docs/cairo-wakes.csv) cover the same fight intervals as the table above. Times are milliseconds per frame, including frames with zero waits. **Empty** runs from the start of the wait until the first command arrives. **Batch** runs from there to the signal. **Return** covers the time until the graphics thread reacquires its lock. If the producer requests an immediate wake with no new command, the empty period ends at that signal.
+
+| Commands | Frames | Sleeps | Signals | Empty ms | Batch ms | Return ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 1,991 | 4,069 | 4,069 | 0.829 | 0.537 | 0.072 |
+| 12 | 1,967 | 1,532 | 1,532 | 0.748 | 0.606 | 0.106 |
+
+On late frames, the **CPU over** column counts how often the graphics thread itself used more than 1/30 second of CPU time. The CPU clock also covers work outside the draw calls. The wall clock keeps running during waits, and the thread clock excludes time asleep. These times should be read separately.
+
+| Commands | Late frames | CPU over | Graphics CPU ms | Empty ms | Batch ms | Return ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 401 | 63 | 30.433 | 2.964 | 1.532 | 0.284 |
+| 12 | 462 | 79 | 31.003 | 2.484 | 1.711 | 0.348 |
+
+Run `python tools/cairo_load.py wake_four wake_twelve` to compare both fights at matching draw counts. At 262.24 draws per frame with a total weight of 1148, the four-command trial averaged 31.27 ms with 24.82% late. The twelve-command trial averaged 31.73 ms with 28.97% late. The [counter tests](tools/test_cairo_wakes.py) check the three parts against the original command wait for every interval.
+
+The four-command run needed 2.66 times as many wake-ups in a fight of similar duration. It spent 0.069 ms less per frame waiting for a batch, but the longer wait for the first command offset most of that difference. The slowest five seconds were 1.04 fps slower with four commands. We kept the existing twelve-command setting. Both trials still dropped below 30 fps.
+
 ## What has been checked against the latest upstream changes?
 
 [Four more commits through dee4afab](https://github.com/kirklandsig/halo2-decompiled/compare/7a267f2fc588195c357092d58e8aa8307735ac5b...dee4afab150cc08869e6de0f38d65aa2edd326e1) changed how map writes reach storage. A background thread now flushes unbuffered files. A failed flush can surface on the write that would mark the map complete.
