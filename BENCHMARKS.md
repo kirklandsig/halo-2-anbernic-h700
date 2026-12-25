@@ -238,6 +238,10 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | full_groups | 46.40 | 23.34 | 19.50 | 58.65 | 77.86 | 154.86 | 994 / 1083 |
 | direct_bytes | 48.44 | 22.93 | 20.30 | 62.99 | 79.81 | 104.13 | 1024 / 1111 |
 | direct_inputs | 22.04 | 25.45 | 22.68 | 53.55 | 69.48 | 94.63 | 465 / 561 |
+| both_inputs | 24.29 | 24.42 | 21.76 | 56.93 | 81.34 | 98.86 | 508 / 593 |
+| warm_drive | 24.22 | 23.25 | 21.25 | 61.31 | 75.93 | 98.50 | 525 / 563 |
+| release_queue | 24.16 | 23.01 | 21.08 | 60.61 | 79.94 | 100.19 | 513 / 556 |
+| shader_colors | 48.33 | 23.18 | 19.56 | 59.59 | 75.14 | 94.47 | 1027 / 1120 |
 
 ### Full tank test
 
@@ -272,6 +276,10 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | full_groups | 165.26 | 24.83 | 18.93 | 54.77 | 67.76 | 165.39 | 3492 / 4104 |
 | direct_bytes | 163.10 | 25.05 | 20.30 | 55.09 | 69.15 | 212.22 | 3286 / 4086 |
 | direct_inputs | 176.65 | 26.15 | 20.98 | 50.24 | 60.51 | 122.81 | 3712 / 4619 |
+| both_inputs | 162.94 | 25.14 | 19.67 | 53.14 | 63.84 | 125.52 | 3363 / 4097 |
+| warm_drive | 176.77 | 25.55 | 21.25 | 51.35 | 63.22 | 99.68 | 3964 / 4516 |
+| release_queue | 174.62 | 25.91 | 21.08 | 50.88 | 61.62 | 139.45 | 3581 / 4525 |
+| shader_colors | 164.66 | 24.05 | 19.14 | 56.68 | 69.78 | 94.47 | 3636 / 3960 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -436,6 +444,50 @@ The Scorpion sample starts after boarding. We checked the vehicle position and p
 | Firing from the barricade | 476–3,050 | 137.85 s | 18.68 | 15.75 |
 
 These two rows split the same 3,050 intervals shown above. They add no extra time to the sample.
+
+#### How much do preparation and queue changes save in Metropolis?
+
+Each December 25 test started with the **combat_streams** decoder at 480×360. These are independent changes. They retain the same route, controller inputs, effects and audio settings.
+
+- **both_inputs** checks pixel state before constructing a new record. Both immediate draws and draws sent to the transform worker can use the same immutable record for up to 255 more draws. An ARM test alternated the two paths for 150,000 operations, including cancellations and queue wraparound. A deliberately injected difference disabled reuse.
+- **warm_drive** prepares 11 additional materials from earlier play, including the one first seen during a 212.22 ms frame in **direct_bytes**.
+- **release_queue** publishes each complete command immediately. The producer takes the queue lock every six commands to check progress. Copies, waits, queries and presents still trigger immediate notifications. Host and ARM tests covered full queues and counter wraparound.
+- **shader_colors** converts only the constant colors a shader reads. An unfamiliar layout or dynamic index keeps the full set. We verified the selection against all 163 shader pairs from the test capture on emulated ARM. The device also compares samples to a full conversion with inactive slots cleared.
+
+The [counters](docs/drive-counters.csv) include startup and end at the last complete report. A record can contain 18 constant colors. We count reused records and skipped colors separately.
+
+| Trial | Attempts | Reused records | Skipped colors | Checks | Differences |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| both_inputs | 6,619,136 | 2,427,119 | — | 45,987 | 0 |
+| shader_colors | 3,932,160 | — | 55,925,806 | 16,380 | 0 |
+
+| Trial | Materials prepared | Preparation s | New in tank fight | Vertex checks |
+| --- | ---: | ---: | ---: | ---: |
+| both_inputs | 84 | 7.427 | 0 | 232,714 |
+| warm_drive | 95 | 8.820 | 0 | 236,348 |
+| release_queue | 84 | 7.366 | 0 | 226,900 |
+| shader_colors | 84 | 7.395 | 0 | 244,774 |
+
+The table below weights identical draw counts equally across all six runs. The common weight is 536 frames. This accounts for differences in draw count. Enemy behavior, camera position and effects can still vary. The approach is part of the tank fight.
+
+| Trial | Interval ms | Graphics CPU ms | Queue wait ms | Vertex wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| combat_streams | 40.07 | 33.74 | 0.83 | 4.96 | 84.2% |
+| direct_inputs | 38.74 | 32.94 | 0.52 | 4.50 | 76.9% |
+| both_inputs | 38.57 | 31.71 | 0.87 | 5.51 | 75.9% |
+| warm_drive | 39.89 | 33.77 | 0.69 | 4.62 | 82.9% |
+| release_queue | 38.69 | 32.86 | 0.59 | 4.67 | 79.8% |
+| shader_colors | 43.65 | 34.58 | 1.76 | 6.93 | 91.7% |
+
+**warm_drive** prepared 95 materials in 8.820 seconds. Its longest combat frame was 99.68 ms. Other runs with the original 84 materials also avoided compilation during combat, so we cannot attribute the difference to advance preparation alone.
+
+At matching draw counts **both_inputs** had the shortest interval at 38.57 ms, 1.50 ms below **combat_streams**. Its five-second low for the whole tank run was 19.67 fps. **release_queue** came within 0.12 ms of **both_inputs** in the matched comparison. The two changes have yet to be tested together.
+
+**shader_colors** skipped 55,925,806 conversions. All 16,380 comparisons matched. The drive included two combat stretches separated by a checkpoint reload. We counted both stretches and excluded the reload. During the slowest five seconds, in the second stretch, the graphics thread waited 11.07 ms per frame for vertices. Across the two stretches, that wait averaged 4.87 ms.
+
+All four experiments missed the 30 fps goal. The player download is unchanged.
+
+Run `python tools/cairo_load.py --section tank combat_streams direct_inputs both_inputs warm_drive release_queue shader_colors` to reproduce the comparison.
 
 #### Does reusing pixel state help during the tank fight?
 

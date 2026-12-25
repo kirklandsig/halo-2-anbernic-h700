@@ -284,5 +284,41 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual([round(v["vertex_ms"], 2) for v in runs.values()], [4.92, 5.72, 4.63])
         self.assertEqual([round(v["late_pct"], 2) for v in runs.values()], [83.25, 80.68, 77.05])
 
+    def test_drive_counters(self):
+        rows = list(csv_rows("drive-counters.csv"))
+        self.assertEqual({r["run"] for r in rows}, {"both_inputs", "shader_colors"})
+        for name in ("both_inputs", "shader_colors"):
+            prior = (0, 0, 0, 0, 0)
+            for row in (r for r in rows if r["run"] == name):
+                current = tuple(int(row[key]) for key in
+                                ("frame", "attempts", "reused_records", "skipped_colors", "checked"))
+                elapsed, count, records, colors, checked = [a - b for a, b in zip(current, prior)]
+                self.assertGreater(elapsed, 0)
+                self.assertEqual(count, 65536)
+                self.assertTrue(0 <= records <= count and 0 <= colors <= count * 18)
+                self.assertEqual(colors if name == "both_inputs" else records, 0)
+                self.assertTrue(0 <= checked <= count)
+                self.assertEqual(row["errors"], "0")
+                prior = current
+            self.assertGreater(prior[2] + prior[3], 0)
+            self.assertGreater(prior[4], 0)
+
+    def test_drive_cost_at_shared_draw_counts(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("tank-draws.csv"), "tank")
+        names = ("combat_streams", "direct_inputs", "both_inputs", "warm_drive",
+                 "release_queue", "shader_colors")
+        runs = shared({k: data[k] for k in names})
+        self.assertEqual({v["weight"] for v in runs.values()}, {536})
+        self.assertEqual([round(v["ms"], 2) for v in runs.values()],
+                         [40.07, 38.74, 38.57, 39.89, 38.69, 43.65])
+        self.assertEqual([round(v["cpu_ms"], 2) for v in runs.values()],
+                         [33.74, 32.94, 31.71, 33.77, 32.86, 34.58])
+        self.assertEqual([round(v["queue_ms"], 2) for v in runs.values()],
+                         [0.83, 0.52, 0.87, 0.69, 0.59, 1.76])
+        self.assertEqual([round(v["vertex_ms"], 2) for v in runs.values()],
+                         [4.96, 4.5, 5.51, 4.62, 4.67, 6.93])
+        self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
+                         [84.17, 76.9, 75.94, 82.85, 79.77, 91.65])
+
 if __name__ == "__main__":
     unittest.main()
