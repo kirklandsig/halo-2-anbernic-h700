@@ -164,6 +164,22 @@ The four-command run needed 2.66 times as many wake-ups in a fight of similar du
 
 ## What has been checked against the latest upstream changes?
 
+### Can the CubeXX use the new mobile shaders?
+
+[Upstream PR 2420](https://github.com/kirklandsig/halo2-decompiled/pull/2420) adds a lighter Vulkan shader path. The H700 port uses OpenGL ES and already delegates filtering, blending and much of the depth work to the GPU. To see how the generated work compares, we used 49 ordinary 2D material descriptions out of 94 distinct records from six runs. This excludes cube, volume, shadow and more complex texture modes. The comparison uses standard depth behavior for the original upstream path and hardware depth for the two mobile paths.
+
+| Shader generator | Total SPIR-V instructions | Instructions inside functions | Relaxed precision annotations |
+| --- | ---: | ---: | ---: |
+| Upstream standard | 242,239 | 186,638 | 0 |
+| Upstream mobile | 31,719 | 17,224 | 10,398 |
+| H700 before OpenGL ES translation | 28,239 | 21,732 | 0 |
+
+The counts sum the 49 fragment programs once each. The function column excludes declarations, parameters, labels and function ends. Static counts cannot predict the GPU time or establish equal image quality. Both upstream generators produced identical binaries across emulated ARM32 and ARM64 for each of 98 fragment and two vertex programs. All passed Vulkan 1.1 validation. The H700 generator's optional color setting added 6,815 relaxed precision annotations. Removing those annotations left identical words, and alpha-tested programs were unchanged. The player settings stayed the same.
+
+The [upstream revision](https://github.com/kirklandsig/halo2-decompiled/commit/728c6c848e99f3aad3acb8e2ec29199d81b70ab1) also passed 20 of 20 ARM64 vertex checks. ARM32 passed 16 of 19 by default and 19 of 19 in each of the two controls described below.
+
+### Vertex precision checks
+
 We ran the upstream [vertex program checks at f82f2d49](https://github.com/kirklandsig/halo2-decompiled/commit/f82f2d49d8da1c8342363e94be396f40357b16cb) on December 25. Each run used emulation and a separate graphics test harness. These checks cover vertex math. They do not measure game performance.
 
 | Execution mode | Checks passed | Checks failed |
@@ -297,6 +313,10 @@ Run `python docs/check_renderer.py` to recompute the table from the frame interv
 | scratch_ranges | 22.11 | 24.33 | 23.52 | 53.43 | 64.08 | 87.04 | 516 / 538 |
 | worker_load | 22.01 | 24.94 | 23.44 | 51.28 | 66.05 | 80.09 | 516 / 549 |
 | warm_scratch | 22.13 | 24.90 | 22.89 | 52.95 | 70.83 | 79.98 | 507 / 551 |
+| pad_tail | 22.03 | 25.19 | 23.16 | 49.99 | 68.58 | 81.06 | 508 / 555 |
+| long_copy | 24.35 | 22.92 | 21.09 | 58.54 | 79.58 | 236.74 | 545 / 558 |
+| omit_outside | 46.21 | 23.63 | 19.77 | 56.99 | 67.69 | 98.06 | 1045 / 1092 |
+| ready_poll | 22.11 | 24.02 | 22.91 | 54.19 | 65.42 | 89.64 | 514 / 531 |
 
 ### Full tank test
 
@@ -345,6 +365,10 @@ Run `python docs/check_renderer.py` to recompute the table from the frame interv
 | scratch_ranges | 172.52 | 28.07 | 22.52 | 46.17 | 56.43 | 184.99 | 2897 / 4842 |
 | worker_load | 174.59 | 25.58 | 20.98 | 49.49 | 63.69 | 117.71 | 4026 / 4466 |
 | warm_scratch | 172.26 | 26.12 | 21.70 | 49.87 | 61.62 | 124.55 | 3643 / 4499 |
+| pad_tail | 174.30 | 26.84 | 21.28 | 48.12 | 59.67 | 117.03 | 3461 / 4678 |
+| long_copy | 170.56 | 27.39 | 21.09 | 47.24 | 57.32 | 236.74 | 3138 / 4672 |
+| omit_outside | 160.60 | 26.74 | 19.77 | 50.56 | 63.26 | 115.25 | 2903 / 4294 |
+| ready_poll | 170.44 | 26.27 | 21.54 | 49.37 | 60.65 | 89.64 | 3507 / 4478 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -519,6 +543,46 @@ The Scorpion sample starts after boarding. We checked the vehicle position and p
 | Firing from the barricade | 476–3,050 | 137.85 s | 18.68 | 15.75 |
 
 These two rows split the same 3,050 intervals shown above. They add no extra time to the sample.
+
+#### Can shorter vertex copies prevent late frames in the tank fight?
+
+These trials use **scratch** with one worker, full precision, 84 startup materials and the same 480×360 settings and controller inputs. The approaches are the first part of the tank fights. The two frame tables above count all intervals, including first uses of a material.
+
+- **pad_tail** completes the last group of four vertices in private memory. Only the requested vertices reach the draw buffer.
+- **long_copy** copies long contiguous runs of input data with paired 64-byte ARM vector transfers. Reads and prefetches stay inside the source run.
+- **omit_outside** skips a write after the existing visibility check rules out a draw. Sampled draws still copy all their data for verification.
+- **ready_poll** checks briefly for the worker to finish before sleeping. It retains the completion signal.
+
+| Trial | Preparation s | New materials in tank fight | Vertex checks |
+| --- | ---: | ---: | ---: |
+| pad_tail | 7.582 | 0 | 253,526 |
+| long_copy | 7.509 | 1 | 235,936 |
+| omit_outside | 7.583 | 0 | 236,623 |
+| ready_poll | 7.601 | 0 | 251,054 |
+
+Vertex checks count samples verified against the original calculation through each worker's last complete report, including loading. The comparison below uses the smallest sample count at each draw count shared by all 7 runs. The total weight is 383 frames. Draw counts cannot account for changes in the camera, enemy behavior or effects.
+
+| Trial | Interval ms | Graphics CPU ms | Queue wait ms | Vertex wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| combat_streams | 40.14 | 33.40 | 0.90 | 5.33 | 82.7% |
+| scratch | 39.00 | 29.59 | 2.61 | 6.58 | 82.2% |
+| warm_scratch | 39.58 | 29.65 | 2.72 | 7.12 | 84.8% |
+| pad_tail | 39.63 | 29.71 | 3.50 | 6.49 | 84.3% |
+| long_copy | 38.23 | 29.38 | 2.51 | 6.19 | 71.8% |
+| omit_outside | 38.53 | 29.56 | 2.49 | 6.28 | 76.0% |
+| ready_poll | 40.66 | 30.35 | 3.18 | 7.06 | 88.1% |
+
+In **pad_tail**, 1,285,971 of 2,883,584 jobs used a partial group, with 2,638,907 extra lanes. In **omit_outside**, 63,623 of 2,555,904 jobs avoided the final copy for 5,124,163 vertices. In **ready_poll**, 26,512 of 327,680 waits found the worker ready during the extra checks. These are cumulative counters through the last complete report, including loading.
+
+**The checkpoint restarted in omit_outside.** The two combat sections lasted 36.27 and 124.33 seconds and averaged 24.12 and 27.50 fps. We excluded the transition and included both passes through the opening section.
+
+**One long frame and a sustained slowdown occurred separately.** The 236.74 ms frame in **long_copy** included the first use of a material. The slowest five seconds averaged 21.09 fps and finished before that frame.
+
+**Long copies had the shortest interval in this comparison.** Matching draw counts gave **long_copy** 38.23 ms, compared with 39.00 ms for **scratch**. On the opening approach alone, **long_copy** took 42.89 ms against 41.82 ms for **scratch**. The tank also traveled farther on the bridge in **long_copy**. This single run cannot establish a consistent gain. The short polling loop in **ready_poll** increased the matched interval to 40.66 ms. Every trial still fell below 30 fps.
+
+For the opening comparison, use the **approach** section in the command below. The total weight is 195 frames at 241.06 draws per frame on average.
+
+Run `python tools/cairo_load.py --section tank combat_streams scratch warm_scratch pad_tail long_copy omit_outside ready_poll` to reproduce the matched comparison.
 
 #### How much do vertex transfers and a second worker help in Metropolis?
 
