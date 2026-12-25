@@ -14,6 +14,10 @@
 
 **Can Halo 2 hold 30 fps in Metropolis?** The RG CubeXX still drops below 30 in outdoor combat. Across 21 experimental 480×360 tank runs, the fastest averaged **28.70 fps** over 172.37 seconds. Its slowest five seconds averaged **22.05 fps**, and 2,492 of 4,947 frame intervals exceeded 1/30 second. The tank stopped at a barrier and kept firing. The moving approach averaged **23.68 fps**. These tests use reduced model detail and lighting effects.
 
+[Metropolis bridge tests](BENCHMARKS.md#what-changed-in-the-metropolis-bridge-fight-on-the-rg-cubexx) on the RG CubeXX
+
+**The Metropolis tank fight still falls below 30 fps.** The four new runs averaged 25.03 to 26.10 fps while moving. At comparable draw counts, the fastest average frame took 38.29 ms with the vertex register change. That leaves 4.96 ms to save on average, with longer delays on individual frames.
+
 In the [moving Scorpion tests](BENCHMARKS.md#how-fast-is-the-metropolis-tank-while-it-is-moving), the **bridge_near** run spent 138 seconds moving at **26.12 fps** and 32 seconds at low speed. Its slowest five seconds averaged **21.25 fps**. [Compare queue and shader tests](BENCHMARKS.md#how-do-the-transform-queue-and-shader-precision-affect-the-scorpion-fight) · [Check how far the tank moved](BENCHMARKS.md#do-shorter-copies-and-compiler-profiles-help-the-scorpion-fight)
 
 The [Cairo texture table tests](BENCHMARKS.md#does-a-larger-texture-table-help-the-cairo-boarding-fight) compare the same fight twice with each cache size. **The larger table helped at the door.** With 896 slots the first 100 frames took 3.22 and 3.49 seconds, down from 4.51 and 4.23 seconds with 640 slots. Both larger-table runs also spent fewer frames above 33.33 ms. They encountered fewer busy frames, and the faster build at matched draw counts switched on the repeat. Neither size held 30 fps throughout the fight.

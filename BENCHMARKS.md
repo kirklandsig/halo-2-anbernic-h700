@@ -236,6 +236,40 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### What changed in the Metropolis bridge fight on the RG CubeXX?
+
+**The Metropolis tank fight still falls below 30 fps.** The four new runs averaged 25.03 to 26.10 fps while moving. At comparable draw counts, the fastest average frame took 38.29 ms with the vertex register change. That leaves 4.96 ms to save on average, with longer delays on individual frames.
+
+The Scorpion steers left early to pass traffic. Each trial uses the same controller routine, 96 prepared materials, a 480×360 scene and stereo audio. The route ends when the controller stops advancing or the run ends. Enemies and checkpoint reloads can change the length of the fight. Separate attempts have separate clocks. Each row counts all measured stretches, including slow movement, except for the two columns labeled moving.
+
+| Trial | Stretches | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_early_left | 2 | 144.86 | 24.88 | 25.04 | 19.91 | 169.83 | 3,214 / 3,981 |
+| bridge_texture_table | 1 | 122.36 | 25.91 | 25.90 | 21.76 | 88.28 | 2,512 / 3,221 |
+| bridge_registers | 1 | 120.33 | 26.04 | 26.29 | 22.12 | 97.56 | 2,475 / 3,216 |
+| bridge_indices | 1 | 88.26 | 26.10 | 26.30 | 20.91 | 86.81 | 1,620 / 2,373 |
+| bridge_color | 2 | 160.77 | 25.03 | 25.03 | 19.19 | 95.94 | 3,129 / 4,024 |
+
+- **bridge_early_left** is the earlier run with the same turn. It includes two attempts.
+- **bridge_texture_table** combines the three direct texture decoders, 896 texture slots and a shortcut for packing consecutive vertices. It kept the 128 MiB texture budget.
+- **bridge_registers** adds a loop from [upstream change 2444](https://github.com/kirklandsig/halo2-decompiled/pull/2444) adapted to ARM32. It visits only missing vertex registers when filling defaults.
+- **bridge_indices** starts from **bridge_texture_table** and changes how the CPU checks whether two index lists are identical.
+- **bridge_color** starts from **bridge_texture_table** and stores eligible single-level linear ARGB4444 images in RGBA4. At startup the device checks all 65,536 possible colors. Each eligible texture also has to pass a check of its decoded channels.
+
+The index test had the lowest share of late frames at similar draw counts (70.20%). Its tank ride also ended earlier, after 88.26 seconds of motion. The color test matched all 65,536 colors at startup and packed 9,240,576 pixels across 141 uploads through the last report. The game restored checkpoint 38 between its two stretches. The game recorded zero new materials during all five measured drives. Each variant has just one run, and matching draw counts cannot account for different enemies or effects. The player build is unchanged.
+
+**At comparable draw counts** the effective sample is 1884 frames at 262.38 draws per frame. The graphics thread can wait for another command or for transformed vertices. The GL column includes time in graphics calls that can also count toward graphics CPU time. All time columns are in milliseconds per frame.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_early_left | 39.71 | 29.89 | 3.49 | 6.32 | 16.46 | 80.48% |
+| bridge_texture_table | 38.89 | 28.27 | 5.07 | 5.52 | 15.78 | 79.26% |
+| bridge_registers | 38.29 | 28.19 | 4.11 | 5.90 | 15.94 | 78.76% |
+| bridge_indices | 38.39 | 29.14 | 3.51 | 5.67 | 16.11 | 70.20% |
+| bridge_color | 39.83 | 29.42 | 4.31 | 6.02 | 16.34 | 77.89% |
+
+Run `python tools/drive_motion.py` to separate moving and slow sections. Run `python tools/cairo_load.py --section advance bridge_early_left bridge_texture_table bridge_registers bridge_indices bridge_color` to reproduce the matched comparison.
+
 ### How fast is the Metropolis tank while it is moving?
 
 **The two new detours averaged 26.12 and 24.88 fps while moving.** On the earlier left turn, the Scorpion reached the far side of the trailer before a checkpoint reload. The first attempt lasted 98.73 seconds at 24.35 fps. The second covered 60.27 seconds at 26.17 fps. The five-second low was 19.91 fps. The tank spent less time in slow traffic on this route, but the game still missed 3,214 of 3,981 deadlines.

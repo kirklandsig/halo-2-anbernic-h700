@@ -52,3 +52,12 @@ bridge_early_left,2,1156,1430,slow
 bridge_early_left,2,1431,1484,moving
 bridge_early_left,2,1485,1536,slow
 bridge_early_left,2,1537,1577,moving
+bridge_texture_table,1,1,2358,moving
+bridge_texture_table,1,2359,2409,slow
+bridge_texture_table,1,2410,3221,moving
+bridge_registers,1,1,3133,moving
+bridge_registers,1,3134,3216,slow
+bridge_indices,1,1,2304,moving
+bridge_indices,1,2305,2373,slow
+bridge_color,1,1,2120,moving
+bridge_color,2,1,1904,moving
