@@ -455,6 +455,22 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
 
+#### Does Halo 2 keep 30 fps when the boarding party arrives?
+
+**Both new Cairo Station tests averaged over 34 fps and both dropped below 30.** In all three runs below the player stayed behind a pillar while the fight continued. The camera shows only part of the encounter. These measurements cover the same Normal save with 17 matching settings. Moving into the fight and firing needs a separate test.
+
+| Trial | Seconds | Mean fps | Lowest 1 s | Lowest 5 s | Late / total | Longest streak of late frames | Worst frame ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| scratch_player | 60.23 | 32.08 | 19.49 | 26.22 | 567 / 1,932 | 23 | 83.93 |
+| near_player | 65.18 | 34.60 | 19.77 | 23.32 | 406 / 2,255 | 29 | 108.60 |
+| profile_player | 60.15 | 34.65 | 21.83 | 27.71 | 424 / 2,084 | 27 | 122.42 |
+
+**near_player** reuses nearby transform queue slots. **profile_player** uses longer vertex data copies and compiler profiling from a separate run. The two workers matched the reference on 135,407 and 87,293 sampled vertices respectively, including loading.
+
+Each run began from tick 1,669 and made two new autosaves. The later save ticks were 2,900 and 3,233 for **near_player**, then 2,851 and 3,222 for **profile_player**. No reset or repeat of the reported freeze appeared. The tester download remains unchanged.
+
+Run `python docs/check_renderer.py` from the repository root to reproduce the frame timings. A late interval takes longer than 1/30 second. The low rates use the first completed frame at or beyond each one- or five-second window. Neither the windows nor the streaks cross a break in gameplay.
+
 #### Does a private vertex buffer help at the Cairo Station door?
 
 The **scratch_player** trial used the regular controller and the same Normal save and 17 settings as **stream_player**. One worker computes vertices in its own buffer, then copies the complete results into readable graphics memory. The vertex format, render resolution and mission logic stay the same.

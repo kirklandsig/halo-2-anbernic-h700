@@ -21,6 +21,27 @@ def intervals(rows):
     return grouped
 
 
+def pacing(groups):
+    """Measure one-second lows and consecutive late intervals within each segment."""
+    lowest = None
+    longest = 0
+    for times in groups:
+        streak = 0
+        for i, (start, stop) in enumerate(zip(times, times[1:])):
+            if stop <= start:
+                raise ValueError("Frame timestamps must increase")
+            streak = streak + 1 if (stop - start) * 30 > 1_000_000_000 else 0
+            longest = max(longest, streak)
+            end = bisect_left(times, start + 1_000_000_000, i + 1)
+            if end < len(times):
+                rate = 1e9 * (end - i) / (times[end] - start)
+                if lowest is None or rate < lowest:
+                    lowest = rate
+    if lowest is None:
+        raise ValueError("Need one second of continuous control")
+    return lowest, longest
+
+
 def measure(groups):
     gaps = sorted(b - a for times in groups for a, b in zip(times, times[1:]))
     rates = []
@@ -55,7 +76,10 @@ def check():
     if not actual or actual != summary:
         raise ValueError("Published totals differ from the raw intervals")
     for run, section, n, _, rate, low, _, _, _, late in actual:
-        print(f"{run} {section} averaged {rate} fps, low {low} fps, {late} of {n} over budget")
+        low_one, streak = pacing(groups[run, section])
+        print(f"{run} {section} averaged {rate} fps, low over 5 s {low} fps, "
+              f"low over 1 s {low_one:.2f} fps, {late} of {n} over budget, "
+              f"longest stretch of late frames {streak}")
     if any(section == "flight" for _, section in groups):
         load = read("renderer-load.csv",
                     "run end_s duration_s fps draws_per_frame audio_gaps audio_dropped")
