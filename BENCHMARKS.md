@@ -164,6 +164,8 @@ The four-command run needed 2.66 times as many wake-ups in a fight of similar du
 
 ## What has been checked against the latest upstream changes?
 
+The [33 commits through 44f9be85](https://github.com/kirklandsig/halo2-decompiled/compare/d3421231733fddd9f248253a838fb4910f55ceaf...44f9be852f25e37cdcc32962977a1388136a43a7) include Apple Silicon support, [ARM64 vertex math](https://github.com/kirklandsig/halo2-decompiled/commit/8484ddf9), Vulkan and runtime changes. We reviewed the changed files. These commits have yet to run on the CubeXX. The Metropolis comparisons below keep the same ARM32 campaign revision.
+
 [Four more commits through dee4afab](https://github.com/kirklandsig/halo2-decompiled/compare/7a267f2fc588195c357092d58e8aa8307735ac5b...dee4afab150cc08869e6de0f38d65aa2edd326e1) changed how map writes reach storage. A background thread now flushes unbuffered files. A failed flush can surface on the write that would mark the map complete.
 
 We retested the handheld map cache with this version's file and save code. On the host and under emulated ARM32 and ARM64, each run passed 24 synchronous error cases and six background failures. The background tests covered the original file path and both temporary map paths. They simulated a failed flush using a shared file descriptor and a separate descriptor. In all six cases the next write reported the error and wrote zero bytes. The following retry succeeded. The tests used simulated storage calls. Both ARM targets also passed the slow-frame reporting checks and matched the 38 exported symbols of the unmodified file and save objects.
@@ -223,6 +225,8 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | indices | 24.09 | 22.66 | 21.35 | 56.39 | 64.95 | 86.86 | 535 / 546 |
 | campaign | 22.07 | 21.97 | 20.33 | 59.54 | 82.73 | 93.18 | 480 / 485 |
 | early | 24.09 | 22.17 | 20.43 | 59.49 | 68.60 | 75.50 | 525 / 534 |
+| bounds | 24.11 | 20.94 | 19.84 | 62.76 | 77.04 | 97.42 | 501 / 505 |
+| completed | 22.16 | 21.53 | 20.67 | 58.89 | 76.14 | 88.14 | 476 / 477 |
 
 ### Full tank test
 
@@ -244,6 +248,8 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | indices | 176.77 | 24.87 | 20.10 | 52.39 | 64.42 | 95.05 | 4105 / 4396 |
 | campaign | 185.02 | 22.91 | 19.84 | 57.72 | 68.75 | 124.25 | 4078 / 4238 |
 | early | 186.91 | 23.97 | 19.46 | 55.10 | 67.53 | 120.39 | 4415 / 4481 |
+| bounds | 174.87 | 24.18 | 19.36 | 54.88 | 67.57 | 126.49 | 3782 / 4229 |
+| completed | 174.42 | 25.20 | 19.48 | 51.73 | 62.75 | 91.02 | 3805 / 4396 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -264,6 +270,17 @@ The model limit alone retained the original lighting. That version averaged 20.2
 - **campaign** runs the A500 player renderer with the test driver and 84 prepared materials. **early** uses the Cairo experiment with 88 materials, NEON color conversion, earlier draw submission and a four-command wake threshold. Neither encountered new materials during tank control.
 
 The [drive counters](docs/approach-draws.csv) show why the faster vertex handoff had little impact on the drive. At matching draw counts, average time waiting for vertices fell from 10.49 to 2.28 ms. Waiting for commands rose from 2.84 to 7.99 ms and graphics calls rose from 16.97 to 20.54 ms. The average interval fell from 45.81 to 44.89 ms. Both exceed the 33.33 ms budget. Run `python3 tools/cairo_load.py --section approach campaign early` to reproduce this comparison. It weights 323 observations per drive. Equal draw counts can still involve different work.
+
+#### Did cheaper bounds and memory checks help on the bridge?
+
+Both experiments kept the **campaign** renderer's 84 startup materials. They tested separate changes. Neither improved the driving average or reached a 30 fps floor.
+
+- **bounds** first checks the full address of the attribute. The remaining distance fits in 32 bits, so the CPU can divide it by the stride with a single instruction. The [standalone check](support/check_vertex_limit.c) covers the edge of the buffer, zero stride and invalid offsets.
+- **completed** counts memory checks inside the existing queue lock. The producer can skip locking again when it has already seen the graphics thread finish the relevant command. It still sends every memory change to the renderer. The tank stopped farther along the bridge, making the later firefight different. Use the moving approach to compare these builds.
+
+Between frame reports 6,269 and 6,677 in the **completed** drive, the [counters](docs/completion-checks.csv) recorded 57,344 checks. Of those, 5,078 had no earlier reference, 52,143 had already completed and 123 went through the original lock. The [queue test](support/check_completed.c) verified 1.5 million ordered commands on each of the host, emulated ARM32 and emulated ARM64.
+
+With draw counts weighted equally across the three drives, the mean interval was 46.28 ms for **campaign**, 47.06 ms for **bounds** and 46.45 ms for **completed**. Each distribution has a weight of 249 and averages 241.97 draws. Run `python3 tools/cairo_load.py --section approach campaign bounds completed` to check. These are individual runs. Small differences can come from the fight itself.
 
 #### Which thread needs the most time?
 

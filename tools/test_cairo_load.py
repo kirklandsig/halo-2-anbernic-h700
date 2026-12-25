@@ -46,6 +46,34 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual([round(v["vertex_ms"], 2) for v in (a, b)], [10.49, 2.28])
         self.assertEqual([round(v["queue_ms"], 2) for v in (a, b)], [2.84, 7.99])
 
+    def test_bounds_and_completion_runs(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("approach-draws.csv"), "approach")
+        labels = ("campaign", "bounds", "completed")
+        metrics = shared({name: data[name] for name in labels})
+        self.assertEqual([metrics[name]["samples"] for name in labels], [485, 505, 477])
+        for name in labels:
+            self.assertEqual(metrics[name]["weight"], 249)
+            self.assertEqual(round(metrics[name]["draws"], 2), 241.97)
+        self.assertEqual([round(metrics[name]["ms"], 2) for name in labels], [46.28, 47.06, 46.45])
+
+    def test_memory_checks(self):
+        columns = ("frames", "checks", "drains", "no_reference", "known_complete", "locked")
+        previous = [0] * len(columns)
+        drive = []
+        for row in csv_rows("completion-checks.csv"):
+            sample = [int(row[key]) for key in columns]
+            delta = [b - a for a, b in zip(previous, sample)]
+            self.assertGreaterEqual(min(delta), 0)
+            self.assertEqual(delta[1], 8192)
+            self.assertEqual(sum(delta[2:]), delta[1])
+            if 6268 <= sample[0] <= 6745:
+                drive.append(sample)
+            previous = sample
+        self.assertEqual(previous[1], 688128)
+        self.assertEqual((drive[0][0], drive[-1][0]), (6269, 6677))
+        self.assertEqual([b - a for a, b in zip(drive[0][1:], drive[-1][1:])],
+                         [57344, 0, 5078, 52143, 123])
+
     def test_section_isolation(self):
         gap = dict(run="one", section="approach", interval="1", segment="1", elapsed_ns="40000000")
         draw = dict(run="one", interval="1", draws="220", queue_us="30",

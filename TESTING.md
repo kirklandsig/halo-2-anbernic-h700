@@ -63,9 +63,21 @@ cc -std=c11 -O3 -Wall -Wextra -Werror support/check_vertex_limit.c -o /tmp/h700-
 python3 docs/check_renderer.py
 python3 tools/cairo_load.py --section approach campaign early
 python3 tools/cairo_load.py --section approach indices campaign
+python3 tools/cairo_load.py --section approach campaign bounds completed
 ```
 
 Each comparison weights draw counts that occurred in both drives. The average draw count should match across the two printed rows. Check the [unweighted results](BENCHMARKS.md#moving-approach) for each complete drive and its slowest five seconds. The full tank sample includes the approach, so keep the two sections separate.
+
+## Check memory access after a graphics command finishes
+
+The [standalone check](support/check_completed.c) runs one producer and one consumer over 1,500,000 synthetic commands on Linux. The producer can skip taking the lock for work it already observed as complete. Every read must still see the expected sequence number. The number of lock acquisitions varies with thread scheduling.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -pthread support/check_completed.c -o /tmp/h700-completed
+/tmp/h700-completed
+```
+
+The [hardware counters](docs/completion-checks.csv) are cumulative. Each row covers another 8,192 checks. Subtract two rows for the number of operations between them. The first column counts logged frame reports, so a producer event can precede the frame that eventually displays it.
 
 ## Test when the vertex worker wakes
 
