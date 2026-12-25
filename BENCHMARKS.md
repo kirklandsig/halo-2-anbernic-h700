@@ -233,6 +233,9 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | prefetch | 22.18 | 24.98 | 22.43 | 54.25 | 69.62 | 93.31 | 474 / 554 |
 | borrow | 22.16 | 23.92 | 22.45 | 56.06 | 72.08 | 115.21 | 491 / 530 |
 | repeat_table | 24.12 | 24.87 | 21.64 | 54.96 | 69.03 | 118.04 | 506 / 600 |
+| float_streams | 22.20 | 25.00 | 22.22 | 55.05 | 80.34 | 111.21 | 467 / 555 |
+| combat_streams | 22.25 | 24.63 | 21.86 | 55.63 | 76.75 | 132.86 | 484 / 548 |
+| full_groups | 46.40 | 23.34 | 19.50 | 58.65 | 77.86 | 154.86 | 994 / 1083 |
 
 ### Full tank test
 
@@ -262,6 +265,9 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | prefetch | 175.22 | 22.92 | 15.12 | 59.53 | 70.85 | 130.81 | 3810 / 4016 |
 | borrow | 174.60 | 26.32 | 22.03 | 49.94 | 62.16 | 115.21 | 3491 / 4596 |
 | repeat_table | 174.64 | 24.38 | 19.05 | 54.57 | 64.16 | 118.04 | 3946 / 4257 |
+| float_streams | 174.86 | 24.52 | 19.75 | 53.85 | 65.91 | 235.25 | 3973 / 4288 |
+| combat_streams | 178.36 | 26.84 | 20.37 | 49.70 | 61.17 | 132.86 | 3378 / 4787 |
+| full_groups | 165.26 | 24.83 | 18.93 | 54.77 | 67.76 | 165.39 | 3492 / 4104 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -420,6 +426,44 @@ The Scorpion sample starts after boarding. We checked the vehicle position and p
 | Firing from the barricade | 476–3,050 | 137.85 s | 18.68 | 15.75 |
 
 These two rows split the same 3,050 intervals shown above. They add no extra time to the sample.
+
+#### Which vertex formats matter in Metropolis?
+
+On December 25 we tested three ways to prepare vertices on the RG CubeXX. In a separate diagnostic run, 26 complete samples inside the fight covered 132,205,225 vertices. Many used compressed positions. We kept the same 480×360 viewport, sound, detail settings and 84 prepared materials in all three timed drives. None held 30 fps.
+
+- **float_streams** selects a decoder once per draw for three floating-point layouts. These were common early in the level.
+- **combat_streams** recognizes 16 layouts including compressed positions, texture coordinates and packed normals. Unsupported layouts use the original path.
+- **full_groups** adds a shortcut for writing a complete group of transformed vertices when the program writes all seven vectors and uses neither fog nor point size. Partial groups retain the earlier code.
+
+The [selection counters](docs/stream-selection.csv) start at launch. The table below uses differences between the first and last counters inside each tank segment. This excludes partial samples at both ends. The last column counts the vertices compared with the reference during the entire run. All comparisons matched.
+
+| Build | Frame range in test | Vertices in complete samples | Specialized vertices | Share | Checked vertices |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| float_streams | 6,241–10,528 | 121,260,632 | 178,145 | 0.15% | 236,421 |
+| combat_streams | 6,142–10,928 | 126,883,343 | 125,257,591 | 98.72% | 239,117 |
+| full_groups | 6,293–7,360, 7,659–10,694 | 68,681,069 | 67,286,807 | 97.97% | 236,593 |
+
+The two controls, **larger** and **repeat_table**, ran the same executable. Combat varies between drives. For this comparison we weighted each draw count by its smallest frequency across all five tank runs. The resulting distribution has a total weight of 324 and a mean of 249.33 draws per interval. All late frames remain in the full results above. The [frame counters](docs/tank-draws.csv) mark newly encountered materials, at interval 3,748 in **float_streams** and interval 202 in **full_groups**. CPU time, waits and frame duration can overlap.
+
+The player in **full_groups** died on the bridge and reloaded the checkpoint. Both parts of the drive count toward the totals. The gap across the reload is excluded, and five-second windows start and end within the same segment. Draw counter rows number the retained intervals consecutively. The raw timings retain segment numbers.
+
+**combat_streams** had the shortest weighted interval, 39.50 ms, compared with 41.11 and 40.91 ms for the controls. Only 324 intervals of common weight remained, and the wait for vertices was still 5.19 ms. This is a candidate for another drive. The 26.84 fps overall mean came from a lighter fight.
+
+| Build | Frame ms | Graphics CPU ms | Queue wait ms | Vertex wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| larger | 41.11 | 34.46 | 0.73 | 5.13 | 83.6% |
+| repeat_table | 40.91 | 34.08 | 0.75 | 5.48 | 86.3% |
+| float_streams | 40.51 | 33.69 | 0.76 | 5.55 | 84.3% |
+| combat_streams | 39.50 | 33.02 | 0.81 | 5.19 | 80.4% |
+| full_groups | 40.88 | 33.90 | 1.05 | 5.35 | 83.8% |
+
+To reproduce the comparison, run the following from the repository root.
+
+~~~sh
+python tools/cairo_load.py --section tank larger repeat_table float_streams combat_streams full_groups
+~~~
+
+On emulated ARM the 16-layout decoder matched 6,662,192 output words over 32,768 supported cases. A further 32,768 inputs used the fallback as expected. The output test compared 16,384 full and partial blocks, including clipping flags and untouched bytes. These checks cover the two code changes. The handheld measurements above determine how they affect play.
 
 ### Does lowering resolution help on the bridge?
 

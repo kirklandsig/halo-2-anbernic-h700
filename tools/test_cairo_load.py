@@ -146,7 +146,8 @@ class CairoDraws(unittest.TestCase):
 
     def test_tank_draw_load(self):
         data = frames(csv_rows("renderer-gaps.csv"), csv_rows("tank-draws.csv"), "tank")
-        self.assertEqual(set(data), set(['campaign', 'packed', 'larger', 'pixel_blocks', 'prefetch', 'borrow', 'repeat_table']))
+        expected = {'campaign', 'packed', 'larger', 'pixel_blocks', 'prefetch', 'borrow', 'repeat_table'}
+        self.assertTrue(expected.issubset(data))
         high_draws = {'larger': (4476, 10, 9, 9), 'pixel_blocks': (4006, 1614, 1608, 1601), 'prefetch': (4016, 1954, 1936, 1881), 'borrow': (4596, 0, 0, 0), 'repeat_table': (4257, 82, 82, 81)}
         for name, summary in high_draws.items():
             dense = [s for s in data[name] if s.draws >= 360]
@@ -199,6 +200,62 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual((round(a["ms"], 2), round(b["ms"], 2)), (32.58, 31.35))
         self.assertEqual([r["samples"] for r in shared(pair, 280).values()], [74, 951])
 
+
+    def test_separate_drives(self):
+        first = dict(run="split", segment="1", interval="1", section="tank", elapsed_ns="25000000")
+        second = dict(first, segment="2", elapsed_ns="40000000")
+        draw = dict(run="split", interval="1", draws="250", queue_us="0",
+                    vertex_us="50", gl_us="70", graphics_cpu_us="80")
+        counters = [draw, dict(draw, interval="2")]
+        values = frames([first, second], counters, "tank")["split"]
+        self.assertEqual([v.elapsed_ns for v in values], [25000000, 40000000])
+        for broken in (dict(second, segment="3"), dict(second, interval="2"), first):
+            with self.assertRaises(ValueError):
+                frames([first, broken], counters, "tank")
+
+    def test_decoder_counters(self):
+        expected = {
+            "float_streams": ([(6241, 10528)], 1572864, 121260632, 9517, 178145),
+            "combat_streams": ([(6142, 10928)], 1572864, 126883343, 1529409, 125257591),
+            "full_groups": ([(6293, 7360), (7659, 10694)], 786432, 68681069, 765906, 67286807),
+        }
+        all_rows = list(csv_rows("stream-selection.csv"))
+        self.assertEqual({row["run"] for row in all_rows}, set(expected))
+        for name, (ranges, *delta) in expected.items():
+            previous = [0] * 5
+            inside = [[] for _ in ranges]
+            for row in all_rows:
+                if row["run"] != name:
+                    continue
+                current = [int(row[k]) for k in ("frame", "jobs", "vertices", "selected_jobs", "selected_vertices")]
+                step, jobs, vertices, hits, selected = [b - a for a, b in zip(previous, current)]
+                self.assertGreater(step, 0)
+                self.assertEqual(jobs, 262144)
+                self.assertTrue(0 <= hits <= jobs)
+                self.assertTrue(hits <= selected <= 1536 * hits)
+                self.assertTrue(jobs - hits <= vertices - selected <= 1536 * (jobs - hits))
+                for segment, (lo, hi) in zip(inside, ranges):
+                    if lo <= current[0] < hi:
+                        segment.append(current[1:])
+                previous = current
+            totals = [0] * 4
+            for group in inside:
+                if len(group) >= 2:
+                    for i, (a, b) in enumerate(zip(group[0], group[-1])):
+                        totals[i] += b - a
+            self.assertEqual(totals, delta)
+
+    def test_decoder_delivery(self):
+        counters = list(csv_rows("tank-draws.csv"))
+        data = frames(csv_rows("renderer-gaps.csv"), counters, "tank")
+        names = ("larger", "repeat_table", "float_streams", "combat_streams", "full_groups")
+        runs = shared({k: data[k] for k in names})
+        self.assertEqual([row["interval"] for row in counters
+                          if row["run"] == "float_streams" and int(row["new_materials"])], ["3748"])
+        self.assertEqual({v["weight"] for v in runs.values()}, {324})
+        self.assertEqual([round(v["ms"], 2) for v in runs.values()], [41.11, 40.91, 40.51, 39.5, 40.88])
+        self.assertEqual([round(v["cpu_ms"], 2) for v in runs.values()], [34.46, 34.08, 33.69, 33.02, 33.9])
+        self.assertEqual([round(v["vertex_ms"], 2) for v in runs.values()], [5.13, 5.48, 5.55, 5.19, 5.35])
 
 if __name__ == "__main__":
     unittest.main()

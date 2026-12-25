@@ -26,12 +26,18 @@ def frames(gaps, counters, section="cairo"):
     counters = list(counters)
     selected = {row["run"] for row in counters}
     durations = defaultdict(list)
+    cursors = {}
     for row in gaps:
         if row["section"] != section or row["run"] not in selected:
             continue
         run = row["run"]
         ns = int(row["elapsed_ns"])
-        if ns <= 0 or row["segment"] != "1" or int(row["interval"]) != len(durations[run]) + 1:
+        current = (int(row["segment"]), int(row["interval"]))
+        segment, previous = cursors.get(run, (1, 0))
+        continued = current == (segment, previous + 1)
+        restarted = previous > 0 and current == (segment + 1, 1)
+        cursors[run] = current
+        if ns <= 0 or not (continued or restarted):
             raise ValueError(f"Invalid {section} interval for {run}")
         durations[run].append(ns)
     results = defaultdict(list)
