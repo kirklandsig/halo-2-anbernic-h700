@@ -12,7 +12,7 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-**Outdoor combat still drops below 30 fps.** In a separate 480×360 Metropolis experiment, the Scorpion drive averaged **25.36 fps** over 176.51 seconds. The slowest five seconds averaged **21.86 fps**. The renderer could send larger groups of quads directly to the GPU. This test used reduced detail and lighting effects. [See how the renderer changed](BENCHMARKS.md#why-did-so-many-quads-use-the-cpu-on-the-bridge).
+**Outdoor combat still drops below 30 fps.** The fastest of ten experimental 480×360 Metropolis tank runs averaged **28.58 fps** over 172.42 seconds. Its slowest five seconds averaged **21.62 fps**, and 2,648 of 4,928 frame intervals exceeded 1/30 second. The trials used reduced model detail and lighting effects. [Compare the ten tests and their frame times](BENCHMARKS.md#how-much-do-vertex-transfers-and-a-second-worker-help-in-metropolis).
 
 In the December 24 A500 build, the first **Cairo Station** firefight averaged **33.25 fps** after playing through the Armory on a fresh profile. The slowest five seconds averaged **26.57 fps**. Loading a checkpoint in a new process gave **31.44 fps** with a five-second low of **23.06 fps**. Peak sampled space in the temporary map cache fell from **245.2 MiB to 11.8 MiB** in the checkpoint test. [Compare both routes and the freezing report](BENCHMARKS.md#cairo-station-map-cache).
 
@@ -28,7 +28,7 @@ The first two rows describe the same run on [revision b2a2f901](https://github.c
 
 See [all 76 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. On December 24, the RG CubeXX averaged 26.69 fps at 480×360 in the Cairo Station checkpoint test with game code from 803d34d0. The slowest five-second interval averaged 17.42 fps. Of 1,609 frame intervals, 880 exceeded the 33.33 ms budget for 30 fps.
 
-Four shoreline firefights on Delta Halo averaged 15.37 fps over 48.13 seconds of control. The slowest five seconds averaged 13.76 fps. The Metropolis bridge route on foot averaged 23.08 fps over 86.06 seconds. A test build reduced model detail and lighting effects and prepared 84 materials before play. The Scorpion approach averaged 22.37 fps. Its slowest five seconds averaged 20.57 fps. The full tank test averaged 23.28 fps. [Compare combat builds](BENCHMARKS.md#how-much-did-combat-frame-times-improve) · [Outdoor frame times and test method](BENCHMARKS.md#how-does-the-port-handle-outdoor-battles)
+Four shoreline firefights on Delta Halo averaged 15.37 fps over 48.13 seconds of control. The slowest five seconds averaged 13.76 fps. The Metropolis bridge route on foot averaged 23.08 fps over 86.06 seconds. The **scratch** experiment prepared 84 materials before play. Its Scorpion approach averaged 23.41 fps and fell to 21.62 fps over the slowest five seconds. The approach is part of the longer tank test above. [Compare combat builds](BENCHMARKS.md#how-much-did-combat-frame-times-improve) · [Outdoor frame times and test method](BENCHMARKS.md#how-does-the-port-handle-outdoor-battles)
 
 ## What works today?
 

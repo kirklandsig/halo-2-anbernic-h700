@@ -164,6 +164,17 @@ The four-command run needed 2.66 times as many wake-ups in a fight of similar du
 
 ## What has been checked against the latest upstream changes?
 
+We ran the upstream [vertex program checks at f82f2d49](https://github.com/kirklandsig/halo2-decompiled/commit/f82f2d49d8da1c8342363e94be396f40357b16cb) on December 25. Each run used emulation and a separate graphics test harness. These checks cover vertex math. They do not measure game performance.
+
+| Execution mode | Checks passed | Checks failed |
+| --- | ---: | ---: |
+| ARM64 | 20 | 0 |
+| ARM32 with NEON, default scalar settings | 16 | 3 |
+| ARM32 with NEON and scalar flush to zero | 19 | 0 |
+| ARM32 with scalar VFPv4, default scalar settings | 19 | 0 |
+
+The ARM64 test generated 8,000 programs and processed 51,919 blocks without a vertex difference. In the default ARM32 run, 257 of 389 unequal output words in the row comparison were tiny values or zero. Some other outputs differed by more, including 0 versus 1. Both ARM32 control runs passed. We left the player settings unchanged. [Upstream PR 2409](https://github.com/kirklandsig/halo2-decompiled/pull/2409) also touches ARM rounding in vehicle ground contact. The bridge measurements use the earlier game revision.
+
 We reviewed [the December 25 native port update](https://github.com/kirklandsig/halo2-decompiled/pull/2407) through [73ad9ad8](https://github.com/kirklandsig/halo2-decompiled/commit/73ad9ad86ae74432f4d74e26b71e8624340ae6c2). It separates vertex stream handling from other drawing code, changes the ARM build script and updates Linux gamepad support. The timing comparisons here use the earlier ARM32 campaign code. The new upstream revision has yet to run on this handheld.
 
 The [33 commits through 44f9be85](https://github.com/kirklandsig/halo2-decompiled/compare/d3421231733fddd9f248253a838fb4910f55ceaf...44f9be852f25e37cdcc32962977a1388136a43a7) include Apple Silicon support, [ARM64 vertex math](https://github.com/kirklandsig/halo2-decompiled/commit/8484ddf9), Vulkan and runtime changes. We reviewed the changed files. These commits have yet to run on the CubeXX. The Metropolis comparisons below keep the same ARM32 campaign revision.
@@ -199,7 +210,9 @@ On December 24 we tested a separate 64-bit Linux build against [upstream fce3866
 
 All three runs with startup preparation first failed at material 110, reporting `GL_OUT_OF_MEMORY` during program linking. Reducing allocation sizes or detaching the shader objects after linking left the failure in place. These observations do not establish a device limit.
 
-Compiling on demand completed profile selection and a controller exit without any reported graphics errors or software fallback. Its last menu report averaged 4.23 fps. The test only exercised 31 materials. Campaign stability and speed on the 64-bit build remain unverified.
+Compiling on demand completed profile selection and a controller exit without any reported graphics errors or software fallback. Its last menu report averaged 4.23 fps. The test exercised 31 materials.
+
+On December 25 the same on-demand ARM64 build reached **Cairo Station gameplay** from a private checkpoint. A capture shows the first-person view and HUD. The last complete graphics report counted 100 materials, zero failed materials, zero GL errors and no software fallback. The memory guard stopped the test when available RAM fell below 125,000 KiB. The menu returned normally. We could not verify the full boarding fight, so this run is excluded from the campaign timing tables. The 32-bit build remains the tester version.
 
 ## How much did combat frame times improve?
 
@@ -274,6 +287,16 @@ Run `python docs/check_renderer.py` to recompute the table from the frame interv
 | warm_drive | 24.22 | 23.25 | 21.25 | 61.31 | 75.93 | 98.50 | 525 / 563 |
 | release_queue | 24.16 | 23.01 | 21.08 | 60.61 | 79.94 | 100.19 | 513 / 556 |
 | shader_colors | 48.33 | 23.18 | 19.56 | 59.59 | 75.14 | 94.47 | 1027 / 1120 |
+| scratch | 24.18 | 23.41 | 21.62 | 58.21 | 80.23 | 106.60 | 549 / 566 |
+| reuse_queue | 24.14 | 23.41 | 21.17 | 58.33 | 70.91 | 87.92 | 525 / 565 |
+| sample_ranges | 22.14 | 25.25 | 23.11 | 53.93 | 67.16 | 87.45 | 477 / 559 |
+| two_colors | 24.14 | 23.70 | 21.46 | 59.20 | 78.67 | 85.40 | 516 / 572 |
+| burst_states | 46.41 | 23.64 | 20.17 | 59.53 | 75.91 | 135.64 | 998 / 1097 |
+| burst_scratch | 22.01 | 25.12 | 23.45 | 49.90 | 66.53 | 84.00 | 519 / 553 |
+| scratch_states | 24.07 | 24.55 | 22.80 | 51.92 | 71.24 | 87.22 | 557 / 591 |
+| scratch_ranges | 22.11 | 24.33 | 23.52 | 53.43 | 64.08 | 87.04 | 516 / 538 |
+| worker_load | 22.01 | 24.94 | 23.44 | 51.28 | 66.05 | 80.09 | 516 / 549 |
+| warm_scratch | 22.13 | 24.90 | 22.89 | 52.95 | 70.83 | 79.98 | 507 / 551 |
 
 ### Full tank test
 
@@ -312,6 +335,16 @@ Run `python docs/check_renderer.py` to recompute the table from the frame interv
 | warm_drive | 176.77 | 25.55 | 21.25 | 51.35 | 63.22 | 99.68 | 3964 / 4516 |
 | release_queue | 174.62 | 25.91 | 21.08 | 50.88 | 61.62 | 139.45 | 3581 / 4525 |
 | shader_colors | 164.66 | 24.05 | 19.14 | 56.68 | 69.78 | 94.47 | 3636 / 3960 |
+| scratch | 172.42 | 28.58 | 21.62 | 45.88 | 57.39 | 106.60 | 2648 / 4928 |
+| reuse_queue | 174.65 | 26.02 | 21.17 | 50.60 | 62.02 | 104.24 | 3469 / 4545 |
+| sample_ranges | 174.45 | 26.63 | 20.74 | 49.67 | 59.36 | 89.04 | 3432 / 4645 |
+| two_colors | 175.01 | 23.28 | 17.95 | 56.49 | 67.83 | 244.86 | 3861 / 4075 |
+| burst_states | 162.73 | 25.83 | 20.17 | 51.96 | 66.77 | 135.64 | 3345 / 4204 |
+| burst_scratch | 174.37 | 27.06 | 22.23 | 47.32 | 57.43 | 123.68 | 3517 / 4719 |
+| scratch_states | 172.72 | 27.96 | 22.49 | 47.08 | 57.01 | 211.79 | 2913 / 4829 |
+| scratch_ranges | 172.52 | 28.07 | 22.52 | 46.17 | 56.43 | 184.99 | 2897 / 4842 |
+| worker_load | 174.59 | 25.58 | 20.98 | 49.49 | 63.69 | 117.71 | 4026 / 4466 |
+| warm_scratch | 172.26 | 26.12 | 21.70 | 49.87 | 61.62 | 124.55 | 3643 / 4499 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -487,6 +520,70 @@ The Scorpion sample starts after boarding. We checked the vehicle position and p
 
 These two rows split the same 3,050 intervals shown above. They add no extra time to the sample.
 
+#### How much do vertex transfers and a second worker help in Metropolis?
+
+All ten tests kept the same controller sequence, 480×360 picture, reduced model detail and lighting effects, and stereo sound settings. Nine builds prepared 84 materials. The last prepared 95. The approach is the opening part of the tank fight. The tables above include every controlled interval, including stalls.
+
+A separate diagnostic counted compatible pairs of draws that differed in color. It found an average of 25.60 pairs among 315.06 draws per frame across 4,245 frames in complete measurement windows inside the tank fight. Combining every eligible pair would save about 8% of the submissions. The diagnostic is excluded from the timing results.
+
+- **scratch** uses the **combat_streams** decoder. A worker transforms vertices into a private buffer and copies each finished group to readable graphics memory. The CPU can read the same full-precision data if a draw needs the software path. Host and ARM tests covered 3,072 guarded copies each, including the largest group of 1,536 vertices.
+- **reuse_queue** combines the immutable state records in **both_inputs** with the earlier command publication in **release_queue**.
+- **sample_ranges** builds on **both_inputs**. It checks the shader, first texture, color mask and primitive first. When two sampler states use only a subset of the mip levels, the comparison ignores unused levels.
+- **two_colors** uses **combat_streams** and combines compatible adjacent draws when only their color constants differ. Indices stay in order, with a restart between draws. Both vertex ranges must be disjoint and ordered. Visibility queries, unavailable programs and full buffers keep the original draws. The draw counts used for comparison are recorded before pairing.
+- **burst_states** adds a second transform worker to **both_inputs**. A job needs at least 96 vertices and at least 48 jobs already on the primary queue. Each worker has a separate queue. The graphics thread consumes the results in the original order.
+- **burst_scratch** uses that same policy with **scratch**. Each worker has a private output buffer.
+- **scratch_states** adds the immutable state records from **both_inputs** to **scratch** with a single worker.
+- **scratch_ranges** adds the texture checks from **sample_ranges** to **scratch_states**.
+- **worker_load** changes how **burst_scratch** assigns jobs. The helper can take at least 64 vertices if the primary worker has three or more jobs, at least 1,536 vertices outstanding and over 512 more vertices than the helper.
+- **warm_scratch** adds the 11 materials from **warm_drive** to **scratch**. They include the material first seen on the 244.86 ms frame of **two_colors**. All builds can still prepare missing materials during play.
+
+**Checks before play.** The paired programs matched all 524 off-device image comparisons. Of 131 program pairs tested, 125 produced a nonempty image. Host and emulated ARM tests each exercised 24,000 pairing decisions. We also checked 200,011 ordered jobs on both architectures with the second worker enabled and again with it disabled. A separate check used distinct buffers for 200,011 jobs per architecture.
+
+| Trial | Preparation s | New materials in tank fight | Vertex checks |
+| --- | ---: | ---: | ---: |
+| scratch | 7.378 | 0 | 244,741 |
+| reuse_queue | 7.371 | 0 | 234,469 |
+| sample_ranges | 7.592 | 0 | 255,160 |
+| two_colors | 13.658 | 1 | 235,304 |
+| burst_states | 7.627 | 0 | 238,951 |
+| burst_scratch | 7.610 | 0 | 226,881 |
+| scratch_states | 7.595 | 1 | 243,683 |
+| scratch_ranges | 7.536 | 1 | 251,166 |
+| worker_load | 7.624 | 0 | 243,078 |
+| warm_scratch | 8.935 | 0 | 248,154 |
+
+Vertex checks count samples verified against the original calculation through each worker's last complete report, including loading. The comparison below uses the smallest sample count at each draw count shared by all 13 runs. The total weight is 323 frames. Draw counts cannot account for changes in the camera, enemy behavior or effects.
+
+| Trial | Interval ms | Graphics CPU ms | Queue wait ms | Vertex wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| combat_streams | 39.98 | 33.32 | 0.84 | 5.33 | 82.1% |
+| both_inputs | 39.53 | 32.17 | 1.03 | 5.86 | 79.3% |
+| release_queue | 38.85 | 32.55 | 0.75 | 5.03 | 76.2% |
+| scratch | 38.89 | 29.55 | 2.57 | 6.50 | 80.9% |
+| reuse_queue | 39.13 | 31.79 | 1.10 | 5.91 | 75.5% |
+| sample_ranges | 38.97 | 32.22 | 0.64 | 5.54 | 80.0% |
+| two_colors | 41.28 | 33.44 | 1.42 | 5.91 | 87.2% |
+| burst_states | 39.59 | 32.24 | 1.14 | 5.53 | 82.0% |
+| burst_scratch | 40.15 | 30.15 | 3.26 | 6.54 | 87.9% |
+| scratch_states | 39.02 | 28.32 | 3.46 | 7.27 | 82.2% |
+| scratch_ranges | 39.02 | 28.77 | 3.26 | 6.93 | 81.5% |
+| worker_load | 40.64 | 29.68 | 4.06 | 6.63 | 87.3% |
+| warm_scratch | 40.04 | 29.86 | 2.87 | 7.26 | 85.9% |
+
+The second worker received 144,320 of 2,555,904 jobs and 35,765,865 of 225,628,273 vertices in **burst_states**. These cumulative counts include startup and end at the last complete report.
+
+The second worker received 118,108 of 2,949,120 jobs and 28,038,410 of 244,253,571 vertices in **burst_scratch**. These cumulative counts include startup and end at the last complete report.
+
+The second worker received 358,917 of 2,883,584 jobs and 71,488,310 of 236,433,642 vertices in **worker_load**. These cumulative counts include startup and end at the last complete report.
+
+In **two_colors**, 135,466 pairs shared a submission across 1,565,054 draws in 36,864 batches inspected through the last report. Of the 135,466 eligible pairs, 0 had insufficient buffer space.
+
+**A second worker slowed the longer fight.** With one worker, **scratch** averaged 28.58 fps. Adding a second worker raised the approach average from 23.41 to 25.12 fps in **burst_scratch**, but the full fight averaged 27.06 fps. The more aggressive **worker_load** policy averaged 25.58 fps. Enemy fire and the number of objects in view vary between runs. In **burst_states** the player died and the checkpoint reloaded. Its approach includes both attempts. We excluded the reload and measured the two sections separately.
+
+**The same material appeared on three long frames.** The longest intervals in **two_colors**, **scratch_states** and **scratch_ranges** were 244.86, 211.79 and 184.99 ms. Each included the first compilation of the same material in that run. **warm_scratch** prepared it before play. No additional material compiled in the measured fight. The longest frame took 124.55 ms and 3,643 of 4,499 exceeded 1/30 second. **scratch** also encountered no new material during its own fight, so that pair alone cannot establish the gain from preparation.
+
+Run `python tools/cairo_load.py --section tank combat_streams both_inputs release_queue scratch reuse_queue sample_ranges two_colors burst_states burst_scratch scratch_states scratch_ranges worker_load warm_scratch` to reproduce the weighted comparison.
+
 #### How much do preparation and queue changes save in Metropolis?
 
 Each December 25 test started with the **combat_streams** decoder at 480×360. These are independent changes. They retain the same route, controller inputs, effects and audio settings.
@@ -523,11 +620,11 @@ The table below weights identical draw counts equally across all six runs. The c
 
 **warm_drive** prepared 95 materials in 8.820 seconds. Its longest combat frame was 99.68 ms. Other runs with the original 84 materials also avoided compilation during combat, so we cannot attribute the difference to advance preparation alone.
 
-At matching draw counts **both_inputs** had the shortest interval at 38.57 ms, 1.50 ms below **combat_streams**. Its five-second low for the whole tank run was 19.67 fps. **release_queue** came within 0.12 ms of **both_inputs** in the matched comparison. The two changes have yet to be tested together.
+At matching draw counts **both_inputs** had the shortest interval at 38.57 ms, 1.50 ms below **combat_streams**. Its five-second low for the whole tank run was 19.67 fps. **release_queue** came within 0.12 ms of **both_inputs** in the matched comparison. The **reuse_queue** trial above tested both changes together.
 
 **shader_colors** skipped 55,925,806 conversions. All 16,380 comparisons matched. The drive included two combat stretches separated by a checkpoint reload. We counted both stretches and excluded the reload. During the slowest five seconds, in the second stretch, the graphics thread waited 11.07 ms per frame for vertices. Across the two stretches, that wait averaged 4.87 ms.
 
-All four experiments missed the 30 fps goal. The player download is unchanged.
+All four experiments missed the 30 fps goal. The A500 tester build is unchanged. There is no public installer yet.
 
 Run `python tools/cairo_load.py --section tank combat_streams direct_inputs both_inputs warm_drive release_queue shader_colors` to reproduce the comparison.
 
