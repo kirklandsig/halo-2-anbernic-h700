@@ -236,6 +236,42 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can graphics scheduling keep the Metropolis tank fight at 30 fps?
+
+**None of the four graphics scheduling changes held 30 fps.** The tank averaged 24.75 to 26.16 fps while moving. The fastest run covered only 60.16 seconds of movement, about half the control’s 122.36 seconds.
+
+The RG CubeXX ran each variant once with the same controls, 96 prepared materials, a 480×360 scene and stereo sound. The tank takes the same early left turn to pass traffic. The moving columns count only intervals in which the tank moves faster than 0.5 game units per second. The other columns include slower sections. A checkpoint restart begins a separate stretch, with the gap between attempts excluded.
+
+| Trial | Stretches | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 1 | 122.36 | 25.91 | 25.90 | 21.76 | 88.28 | 2,512 / 3,221 |
+| bridge_overlap | 2 | 124.59 | 24.75 | 25.04 | 18.69 | 93.36 | 2,731 / 3,272 |
+| bridge_wake_four | 1 | 118.31 | 25.76 | 25.76 | 21.08 | 89.73 | 2,421 / 3,048 |
+| bridge_disjoint | 1 | 60.16 | 26.16 | 27.09 | 20.37 | 87.49 | 3,349 / 4,669 |
+| bridge_grouped | 1 | 128.35 | 25.88 | 25.98 | 21.85 | 94.24 | 2,996 / 3,858 |
+
+- **bridge_texture_table** is the earlier control with 896 texture slots and a 128 MiB texture budget.
+- **bridge_overlap** submits completed draws while waiting for vertices or more commands.
+- **bridge_wake_four** adds an earlier wake-up to **bridge_overlap**, after four queued commands instead of twelve.
+- **bridge_disjoint** starts from the control and reorders adjacent draws only when their screen regions are separate and the ordering checks pass.
+- **bridge_grouped** starts from the control and lets the graphics worker acknowledge several completed commands together.
+
+The **bridge_disjoint** run spent another 112.16 seconds at low speed. Its lead narrowed when we compared only moving frames from the first attempt, grouped by ten units of bridge position and ten draw calls. Across 52 shared groups weighted to 794 frames, the control took 38.92 ms per frame and **bridge_disjoint** took 38.57 ms. The full-route draw comparison below includes the low-speed intervals.
+
+**bridge_overlap** reduced vertex wait from 5.54 to 1.11 ms at comparable draw counts. Command wait increased by 3.01 ms and time in graphics calls rose by 2.35 ms. The full frame took longer. No new graphics programs compiled during the five measured runs.
+
+**Frames with comparable draw counts** have an effective sample size of 1935 at 268.62 draws per frame. Times are in milliseconds. Time in graphics calls can overlap the graphics thread's CPU time. Comparing draw counts still leaves differences in enemy positions and effects.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 39.24 | 28.60 | 5.06 | 5.54 | 15.96 | 80.91% |
+| bridge_overlap | 40.00 | 30.10 | 8.07 | 1.11 | 18.31 | 85.59% |
+| bridge_wake_four | 39.37 | 30.15 | 7.27 | 1.21 | 17.85 | 82.95% |
+| bridge_disjoint | 37.36 | 30.38 | 1.62 | 5.16 | 17.35 | 71.23% |
+| bridge_grouped | 38.22 | 28.99 | 3.19 | 6.00 | 16.08 | 78.03% |
+
+Run `python tools/drive_motion.py` for the movement breakdown. Run `python tools/cairo_load.py --section advance bridge_texture_table bridge_overlap bridge_wake_four bridge_disjoint bridge_grouped` to reproduce the comparison.
+
 ### What changed in the Metropolis bridge fight on the RG CubeXX?
 
 **The Metropolis tank fight still falls below 30 fps.** The four new runs averaged 25.03 to 26.10 fps while moving. At comparable draw counts, the fastest average frame took 38.29 ms with the vertex register change. That leaves 4.96 ms to save on average, with longer delays on individual frames.

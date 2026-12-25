@@ -47,6 +47,10 @@ class DriveMotionTests(unittest.TestCase):
             "bridge_repeat": [(2853, 108.24, 26.36, 2035, 89.58), (38, 1.98, 19.15, 38, 94.66)],
             "bridge_long_copy": [(3120, 120.6, 25.87, 2348, 134.7), (917, 38.3, 23.95, 871, 137.09)],
             "bridge_near": [(3613, 138.33, 26.12, 2884, 115.49), (819, 32.11, 25.51, 694, 73.57)],
+            "bridge_overlap": [(3083, 124.59, 24.75, 2641, 93.36), (189, 6.08, 31.07, 90, 82.81)],
+            "bridge_wake_four": [(3048, 118.31, 25.76, 2421, 89.73), (0, 0.0, None, 0, None)],
+            "bridge_disjoint": [(1574, 60.16, 26.16, 1127, 87.49), (3095, 112.16, 27.59, 2222, 78.29)],
+            "bridge_grouped": [(3322, 128.35, 25.88, 2640, 94.24), (536, 20.15, 26.6, 356, 89.52)],
             "bridge_texture_table": [(3170, 122.36, 25.91, 2466, 88.28), (51, 1.99, 25.66, 46, 56.75)],
             "bridge_registers": [(3133, 120.33, 26.04, 2473, 97.56), (83, 1.97, 42.07, 2, 34.84)],
             "bridge_indices": [(2304, 88.26, 26.1, 1606, 86.81), (69, 1.96, 35.23, 14, 48.96)],
@@ -69,6 +73,10 @@ class DriveMotionTests(unittest.TestCase):
                 times[r["run"], r["section"], int(r["segment"])].append(int(r["elapsed_ns"]))
         for name, parts, n, late, cold in [
             ("bridge_near", [4432], 4432, 3578, 0),
+            ("bridge_overlap", [739, 2533], 3272, 2731, 0),
+            ("bridge_wake_four", [3048], 3048, 2421, 0),
+            ("bridge_disjoint", [4669], 4669, 3349, 0),
+            ("bridge_grouped", [3858], 3858, 2996, 0),
             ("bridge_texture_table", [3221], 3221, 2512, 0),
             ("bridge_registers", [3216], 3216, 2475, 0),
             ("bridge_indices", [2373], 2373, 1620, 0),
@@ -102,6 +110,21 @@ class DriveMotionTests(unittest.TestCase):
             self.assertEqual(costs[key]["weight"], 1884)
             self.assertEqual(round(costs[key]["draws"], 2), 262.38)
         self.assertEqual([round(costs[k]["ms"], 2) for k in names], [39.71, 38.89, 38.29, 38.39, 39.83])
+
+    def test_graphics_queue_matched_draws(self):
+        names = (
+            "bridge_texture_table",
+            "bridge_overlap",
+            "bridge_wake_four",
+            "bridge_disjoint",
+            "bridge_grouped",
+        )
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("advance-draws.csv"), "advance")
+        costs = shared({k: data[k] for k in names})
+        for key in names:
+            self.assertEqual(costs[key]["weight"], 1935)
+            self.assertEqual(round(costs[key]["draws"], 2), 268.62)
+        self.assertEqual([round(costs[k]["ms"], 2) for k in names], [39.24, 40.0, 39.37, 37.36, 38.22])
 
 
 if __name__ == "__main__":
