@@ -317,6 +317,10 @@ Run `python docs/check_renderer.py` to recompute the table from the frame interv
 | long_copy | 24.35 | 22.92 | 21.09 | 58.54 | 79.58 | 236.74 | 545 / 558 |
 | omit_outside | 46.21 | 23.63 | 19.77 | 56.99 | 67.69 | 98.06 | 1045 / 1092 |
 | ready_poll | 22.11 | 24.02 | 22.91 | 54.19 | 65.42 | 89.64 | 514 / 531 |
+| index_blocks | 22.06 | 24.70 | 22.92 | 52.03 | 73.44 | 84.26 | 517 / 545 |
+| shared_spans | 24.24 | 23.19 | 21.71 | 59.15 | 78.14 | 112.92 | 544 / 562 |
+| near_slots | 24.12 | 23.68 | 22.05 | 56.43 | 67.04 | 75.86 | 555 / 571 |
+| branch_copy | 22.05 | 24.13 | 22.95 | 55.06 | 64.15 | 80.26 | 513 / 532 |
 
 ### Full tank test
 
@@ -369,6 +373,10 @@ Run `python docs/check_renderer.py` to recompute the table from the frame interv
 | long_copy | 170.56 | 27.39 | 21.09 | 47.24 | 57.32 | 236.74 | 3138 / 4672 |
 | omit_outside | 160.60 | 26.74 | 19.77 | 50.56 | 63.26 | 115.25 | 2903 / 4294 |
 | ready_poll | 170.44 | 26.27 | 21.54 | 49.37 | 60.65 | 89.64 | 3507 / 4478 |
+| index_blocks | 172.50 | 26.20 | 20.29 | 49.38 | 59.42 | 103.36 | 3665 / 4520 |
+| shared_spans | 172.61 | 26.02 | 21.27 | 49.51 | 59.98 | 112.92 | 3696 / 4492 |
+| near_slots | 172.37 | 28.70 | 22.05 | 46.42 | 56.12 | 112.70 | 2492 / 4947 |
+| branch_copy | 172.34 | 27.13 | 22.95 | 47.44 | 56.41 | 81.49 | 3321 / 4676 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -543,6 +551,44 @@ The Scorpion sample starts after boarding. We checked the vehicle position and p
 | Firing from the barricade | 476–3,050 | 137.85 s | 18.68 | 15.75 |
 
 These two rows split the same 3,050 intervals shown above. They add no extra time to the sample.
+
+#### Do shorter copies and compiler profiles help the Scorpion fight?
+
+Four experiments used the same controller inputs, 84 prepared materials, one transform worker, 480×360 rendering and stereo audio. **The tank can get stuck on a barrier while the player keeps firing.** We measure the moving approach separately. Both timing tables include all frame intervals during their respective sections. The approach is part of the full fight.
+
+- **index_blocks** adjusts groups of vertex indices together, checking samples against the original calculation.
+- **shared_spans** reuses packed vertex bytes only after comparing them with the source. If another job is using a slot, it takes the usual copy path.
+- **near_slots** reuses 16 recently accessed slots in the transform queue when possible and keeps all 256 available for a backlog.
+- **branch_copy** uses **long_copy** with compiler profiles for draw preparation, vertex transforms and graphics submission. A separate profiling run recorded 181 displayed frames and four bursts of main gun fire while the tank moved. We removed the profiling counters for timing.
+
+| Trial | Preparation s | New materials in tank fight | Vertex checks |
+| --- | ---: | ---: | ---: |
+| index_blocks | 7.522 | 0 | 262,743 |
+| shared_spans | 7.536 | 0 | 238,017 |
+| near_slots | 7.574 | 0 | 260,080 |
+| branch_copy | 7.568 | 0 | 250,196 |
+
+Vertex checks count samples verified against the original calculation through each worker's last complete report, including loading. The comparison below uses the smallest sample count at each draw count shared by all 7 runs. The total weight is 496 frames. Draw counts cannot account for changes in the camera, enemy behavior or effects.
+
+| Trial | Interval ms | Graphics CPU ms | Queue wait ms | Vertex wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| combat_streams | 39.91 | 33.39 | 0.84 | 5.19 | 82.8% |
+| scratch | 38.15 | 29.40 | 2.27 | 6.23 | 77.5% |
+| long_copy | 37.97 | 29.48 | 2.33 | 5.99 | 71.5% |
+| index_blocks | 39.49 | 29.80 | 2.47 | 7.23 | 82.0% |
+| shared_spans | 39.21 | 29.76 | 2.95 | 6.44 | 79.5% |
+| near_slots | 37.93 | 29.61 | 2.42 | 5.66 | 72.5% |
+| branch_copy | 37.67 | 29.34 | 2.19 | 6.00 | 72.6% |
+
+Through the last complete reports, including loading, **shared_spans** avoided copying 1,970,756,076 bytes across 3,615,452 matches. **near_slots** used the nearby slots for 1,284,048 of 2,818,048 jobs.
+
+The **near_slots** approach averaged 23.68 fps over 24.12 seconds, with 555 of 571 intervals late. The full 172.37 seconds averaged 28.70 fps. The tank stopped at the first barrier and continued firing. The tank did not cross the whole bridge.
+
+The **branch_copy** approach averaged 24.13 fps and the full fight averaged 27.13 fps. The tank passed the first barrier and stopped farther down the bridge. Its slowest five seconds averaged 22.95 fps.
+
+**The comparison depends on which runs are included.** At draw counts shared across all seven rows, the average interval for **branch_copy** was 41.46 ms on approach and 37.67 ms in the fight. The corresponding **long_copy** times were 43.26 and 37.97 ms. The small difference in the full fight reverses if we compare only **combat_streams**, **scratch**, **long_copy** and **branch_copy**. With those four, the weight rises from 496 to 1,368 frames and the average interval for the full fight becomes 36.72 ms for **branch_copy** and 36.55 ms for **long_copy**. Neither build sustains 30 fps. The tester build is unchanged.
+
+The approach comparison has a total weight of 192 frames at an average of 243.28 draws. Run `python tools/cairo_load.py --section approach combat_streams scratch long_copy index_blocks shared_spans near_slots branch_copy` to reproduce it. Use `--section tank` for the table above.
 
 #### Can shorter vertex copies prevent late frames in the tank fight?
 

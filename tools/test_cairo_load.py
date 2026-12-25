@@ -381,5 +381,22 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
                          [82.73, 82.2, 84.8, 84.3, 71.81, 76.01, 88.1])
 
+    def test_vertex_buffers_and_profile_at_shared_draw_counts(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("tank-draws.csv"), "tank")
+        names = ("combat_streams", "scratch", "long_copy", "index_blocks", "shared_spans",
+                 "near_slots", "branch_copy")
+        runs = shared({k: data[k] for k in names})
+        self.assertEqual({v["weight"] for v in runs.values()}, {496})
+        self.assertEqual([round(v["ms"], 2) for v in runs.values()],
+                         [39.91, 38.15, 37.97, 39.49, 39.21, 37.93, 37.67])
+        self.assertEqual([round(v["cpu_ms"], 2) for v in runs.values()],
+                         [33.39, 29.4, 29.48, 29.8, 29.76, 29.61, 29.34])
+        self.assertEqual([round(v["queue_ms"], 2) for v in runs.values()],
+                         [0.84, 2.27, 2.33, 2.47, 2.95, 2.42, 2.19])
+        self.assertEqual([round(v["vertex_ms"], 2) for v in runs.values()],
+                         [5.19, 6.23, 5.99, 7.23, 6.44, 5.66, 6.0])
+        self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
+                         [82.79, 77.47, 71.49, 82.01, 79.47, 72.5, 72.55])
+
 if __name__ == "__main__":
     unittest.main()
