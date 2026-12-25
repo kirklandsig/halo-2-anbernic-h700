@@ -455,6 +455,22 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
 
+#### How much does direct texture decoding help at the Cairo breach?
+
+**The worst measured frame took 80.62 ms with both texture changes.** The first 100 frames took 3.16 seconds, down from 5.07 in the control. The fight still fell below 30 fps. Each of these experimental RG CubeXX runs started from the same Normal checkpoint with the same 96 materials prepared, a 480×360 picture and the same movement and firing routine. Each reached two later checkpoints without a reset. No new materials appeared during the timed intervals.
+
+| Trial | First 100 frames | Worst frame | Mean fps | Lowest 1 s | Lowest 5 s | Late / total | Longest late streak | Frames with 300+ draws |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| boarding_96 | 5.07 s | 370.61 ms | 31.66 | 5.79 | 18.76 | 595 / 1,906 | 77 | 442 |
+| direct_blocks | 3.56 s | 155.36 ms | 35.72 | 13.66 | 28.90 | 390 / 2,149 | 16 | 246 |
+| direct_palette | 3.16 s | 80.62 ms | 38.86 | 18.64 | 28.92 | 248 / 2,336 | 22 | 24 |
+
+The **direct_blocks** build converts supported compressed textures directly to RGBA bytes. **direct_palette** adds direct lookup for indexed textures. Both retain the original path for unsupported inputs. On the device, all 517,416 sampled compressed pixels in the first trial and 505,352 compressed plus 257,773 indexed pixels in the second agreed with the reference through the last counter reports. All 97,872 and 82,607 sampled vertices also matched. These checks include loading.
+
+**The palette run faced much lighter combat.** Camera direction and enemy positions varied. The reserve ammunition counter ended at 60 in the block trial and 120 in the palette trial. Matching all three runs at 300 or more draws leaves an effective weight of just 19 frames. The matched intervals in table order were 42.28, 34.52 and 49.60 ms. The shorter hitch deserves a repeat under heavier load. The higher average alone cannot establish a sustained speedup.
+
+Run `python tools/cairo_load.py --section boarding --min-draws 300 boarding_96 direct_blocks direct_palette` for the busy comparison. The [per-frame load](docs/boarding-draws.csv) and [intervals](docs/renderer-gaps.csv) include the slowest frames. The [public tester](README.md) remains unchanged.
+
 #### Does preparing more materials fix the Cairo Station hitch?
 
 **The worst frame fell from 1,332.01 ms to 370.61 ms. Both runs still dropped below 30 fps.** The second run created no new materials during the timed fight and still paused near the breach. The player reached two later autosaves in each run without a reset.
@@ -470,7 +486,7 @@ Seven materials first appeared on the longest frame of **boarding_84**. **boardi
 
 At 300 draws per frame or more, weighting the runs by their shared draw counts gives **37.22 ms** and **42.54 ms** respectively. The effective sample weight is 346 at 354.79 draws per frame. Enemy positions, camera angles and effect costs vary even at the same draw count. These two runs cannot establish a general speedup. The transform worker matched all 124,597 and 77,564 sampled vertices respectively, including loading.
 
-Use `python tools/cairo_load.py --section boarding --min-draws 300` for the busy frames and `python docs/check_renderer.py` for the full [frame intervals](docs/renderer-gaps.csv). The [boarding counters](docs/boarding-draws.csv) record how many new materials appeared on each frame.
+Use `python tools/cairo_load.py --section boarding --min-draws 300 boarding_84 boarding_96` for the busy frames and `python docs/check_renderer.py` for the full [frame intervals](docs/renderer-gaps.csv). The [boarding counters](docs/boarding-draws.csv) record how many new materials appeared on each frame.
 
 #### Does Halo 2 keep 30 fps when the boarding party arrives?
 

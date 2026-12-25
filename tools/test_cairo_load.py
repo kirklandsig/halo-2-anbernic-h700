@@ -456,15 +456,36 @@ class CairoDraws(unittest.TestCase):
     def test_moving_boarding_replays(self):
         counters = list(csv_rows("boarding-draws.csv"))
         runs = frames(csv_rows("renderer-gaps.csv"), counters, "boarding")
-        self.assertEqual(set(runs), {"boarding_84", "boarding_96"})
-        for name, count, new, peak in [("boarding_84", 2048, 10, 7), ("boarding_96", 1906, 0, 0)]:
+        self.assertEqual(set(runs), {"boarding_84", "boarding_96", "direct_blocks", "direct_palette"})
+        for name, count, new, peak in [
+            ("boarding_84", 2048, 10, 7), ("boarding_96", 1906, 0, 0),
+            ("direct_blocks", 2149, 0, 0), ("direct_palette", 2336, 0, 0),
+        ]:
             materials = [int(row["new_materials"]) for row in counters if row["run"] == name]
             longest = max(range(count), key=lambda i: runs[name][i].elapsed_ns)
             self.assertEqual((len(runs[name]), sum(materials), materials[longest]), (count, new, peak))
-        busy = shared(runs, 300)
+        busy = shared({k: runs[k] for k in ("boarding_84", "boarding_96")}, 300)
         for name, duration in [("boarding_84", 37.22), ("boarding_96", 42.54)]:
             self.assertEqual(busy[name]["weight"], 346)
             self.assertEqual(round(busy[name]["ms"], 2), duration)
+
+
+    def test_boarding_texture_intervals(self):
+        runs = frames(csv_rows("renderer-gaps.csv"), csv_rows("boarding-draws.csv"), "boarding")
+        groups = {name: runs[name] for name in ("boarding_96", "direct_blocks", "direct_palette")}
+        matched = shared(groups, 300)
+        for name, first, peak, late, heavy, duration in [
+            ("boarding_96", 5072.43, 370.61, 595, 442, 42.28),
+            ("direct_blocks", 3557.47, 155.36, 390, 246, 34.52),
+            ("direct_palette", 3164.19, 80.62, 248, 24, 49.60),
+        ]:
+            times = [f.elapsed_ns for f in runs[name]]
+            self.assertEqual(round(sum(times[:100]) / 1e6, 2), first)
+            self.assertEqual(round(max(times) / 1e6, 2), peak)
+            self.assertEqual(sum(t * 30 > 10**9 for t in times), late)
+            self.assertEqual(sum(f.draws >= 300 for f in runs[name]), heavy)
+            self.assertEqual(matched[name]["weight"], 19)
+            self.assertEqual(round(matched[name]["ms"], 2), duration)
 
 
 if __name__ == "__main__":
