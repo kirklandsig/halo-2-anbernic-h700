@@ -56,6 +56,40 @@ class CairoDraws(unittest.TestCase):
             self.assertEqual(round(metrics[name]["draws"], 2), 241.97)
         self.assertEqual([round(metrics[name]["ms"], 2) for name in labels], [46.28, 47.06, 46.45])
 
+    def test_quad_fallback(self):
+        rows = list(csv_rows("quad-fallback.csv"))
+        self.assertEqual([(int(r["first_swap"]), r["reason"]) for r in rows],
+                         [(n, k) for n in range(6120, 6630, 30)
+                          for k in ("primitive", "query", "target")])
+        quad = [r for r in rows if r["reason"] == "primitive"]
+        for r in quad:
+            self.assertEqual(int(r["calls"]) * 5712, int(r["vertices"]))
+            self.assertEqual(r["vertices"], r["quad_vertices"])
+            self.assertEqual([r["indexed_vertices"], r["bias_vertices"]], ["0", "0"])
+        self.assertEqual(sum(int(r["calls"]) for r in quad), 494)
+        self.assertEqual(sum(int(r["elapsed_ns"]) for r in quad), 3_806_725_802)
+        self.assertEqual(sum(int(r["elapsed_ns"]) for r in rows), 4_493_805_082)
+
+    def test_larger_quad_index_table(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("approach-draws.csv"), "approach")
+        runs = shared({k: data[k] for k in ("campaign", "larger")})
+        self.assertEqual([r["samples"] for r in runs.values()], [485, 525])
+        self.assertEqual([r["weight"] for r in runs.values()], [319, 319])
+        self.assertEqual([round(r["ms"], 2) for r in runs.values()], [45.79, 41.28])
+
+    def test_large_batch_reports(self):
+        samples = list(csv_rows("quad-table.csv"))
+        self.assertEqual(len(samples), 11)
+        before = [0, 0, 0, 0]
+        for i, row in enumerate(samples):
+            current = [int(row[k]) for k in ("swap", "attempts", "accepted", "fallback")]
+            self.assertTrue(all(a >= b for a, b in zip(current, before)))
+            self.assertEqual(current[1], 64 * i if i else 1)
+            self.assertEqual(current[1], current[2] + current[3])
+            self.assertIn(int(row["last_vertices"]), range(4100, 6145, 4))
+            before = current
+        self.assertEqual(before[1:], [640, 640, 0])
+
     def test_memory_checks(self):
         columns = ("frames", "checks", "drains", "no_reference", "known_complete", "locked")
         previous = [0] * len(columns)

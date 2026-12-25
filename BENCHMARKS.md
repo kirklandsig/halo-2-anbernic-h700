@@ -227,6 +227,7 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | early | 24.09 | 22.17 | 20.43 | 59.49 | 68.60 | 75.50 | 525 / 534 |
 | bounds | 24.11 | 20.94 | 19.84 | 62.76 | 77.04 | 97.42 | 501 / 505 |
 | completed | 22.16 | 21.53 | 20.67 | 58.89 | 76.14 | 88.14 | 476 / 477 |
+| larger | 22.01 | 23.85 | 22.39 | 58.49 | 67.80 | 87.86 | 463 / 525 |
 
 ### Full tank test
 
@@ -250,6 +251,7 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | early | 186.91 | 23.97 | 19.46 | 55.10 | 67.53 | 120.39 | 4415 / 4481 |
 | bounds | 174.87 | 24.18 | 19.36 | 54.88 | 67.57 | 126.49 | 3782 / 4229 |
 | completed | 174.42 | 25.20 | 19.48 | 51.73 | 62.75 | 91.02 | 3805 / 4396 |
+| larger | 176.51 | 25.36 | 21.86 | 52.26 | 62.44 | 91.52 | 4034 / 4476 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -281,6 +283,18 @@ Both experiments kept the **campaign** renderer's 84 startup materials. They tes
 Between frame reports 6,269 and 6,677 in the **completed** drive, the [counters](docs/completion-checks.csv) recorded 57,344 checks. Of those, 5,078 had no earlier reference, 52,143 had already completed and 123 went through the original lock. The [queue test](support/check_completed.c) verified 1.5 million ordered commands on each of the host, emulated ARM32 and emulated ARM64.
 
 With draw counts weighted equally across the three drives, the mean interval was 46.28 ms for **campaign**, 47.06 ms for **bounds** and 46.45 ms for **completed**. Each distribution has a weight of 249 and averages 241.97 draws. Run `python3 tools/cairo_load.py --section approach campaign bounds completed` to check. These are individual runs. Small differences can come from the fight itself.
+
+#### Why did so many quads use the CPU on the bridge?
+
+In a separate diagnostic drive, **494 oversized quad batches** used CPU triangle processing in 510 approach frames. They contained 2,821,728 quad vertices, averaging 5,712 per batch. The existing table held 4,096 vertices. This group took 7.46 ms per frame out of 8.81 ms spent in the CPU fallback path. These are elapsed times, including any waiting. The [counters](docs/quad-fallback.csv) cover complete 30-swap groups from 6,120 to 6,629. Each row gives the first failing check for primitive type or size, a visibility query, or an unsupported target.
+
+**larger** extends the shared table to 6,144 vertices for complete, non-indexed quad lists. It costs 6 KiB more and keeps both triangles in their original order. The old clipping, depth and visibility checks still apply. The [new counters](docs/quad-table.csv) include loading and stop at the last complete report. All 640 recorded larger batches went through the direct path.
+
+At matching draw counts the mean approach interval was 45.79 ms for **campaign** and 41.28 ms for **larger**. The graphics thread used 32.24 and 34.03 ms of CPU per frame respectively. This still leaves very little room in a 33.33 ms budget. Both distributions have a weight of 319 at 239.15 draws per frame. Run `python3 tools/cairo_load.py --section approach campaign larger` to reproduce this comparison. The runs use the same inputs and camera controls. Combat can vary between runs.
+
+In the full drive, the five-second low rose from 19.84 to 21.86 fps. The bridge approach still had 463 late intervals out of 525. The test build keeps the same internal resolution and visual settings. Screenshots showed smoke, vehicles and the HUD in both runs, with different positions and timing.
+
+The [standalone index check](support/check_quads.c) tested 196,611 requests and 7,082,496 indices on each of the host and emulated 32-bit ARM. Run `cc -O2 -std=c11 support/check_quads.c -o /tmp/check_quads && /tmp/check_quads` on Linux. This checks the index sequence and capacity limits. It does not test final rendered pixels.
 
 #### Which thread needs the most time?
 
