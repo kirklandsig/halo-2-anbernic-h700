@@ -164,6 +164,8 @@ The four-command run needed 2.66 times as many wake-ups in a fight of similar du
 
 ## What has been checked against the latest upstream changes?
 
+We reviewed [the December 25 native port update](https://github.com/kirklandsig/halo2-decompiled/pull/2407) through [73ad9ad8](https://github.com/kirklandsig/halo2-decompiled/commit/73ad9ad86ae74432f4d74e26b71e8624340ae6c2). It separates vertex stream handling from other drawing code, changes the ARM build script and updates Linux gamepad support. The timing comparisons here use the earlier ARM32 campaign code. The new upstream revision has yet to run on this handheld.
+
 The [33 commits through 44f9be85](https://github.com/kirklandsig/halo2-decompiled/compare/d3421231733fddd9f248253a838fb4910f55ceaf...44f9be852f25e37cdcc32962977a1388136a43a7) include Apple Silicon support, [ARM64 vertex math](https://github.com/kirklandsig/halo2-decompiled/commit/8484ddf9), Vulkan and runtime changes. We reviewed the changed files. These commits have yet to run on the CubeXX. The Metropolis comparisons below keep the same ARM32 campaign revision.
 
 [Four more commits through dee4afab](https://github.com/kirklandsig/halo2-decompiled/compare/7a267f2fc588195c357092d58e8aa8307735ac5b...dee4afab150cc08869e6de0f38d65aa2edd326e1) changed how map writes reach storage. A background thread now flushes unbuffered files. A failed flush can surface on the write that would mark the map complete.
@@ -329,6 +331,16 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 [CPU time by thread](docs/quad-cpu.csv) comes from separate profiling runs with matching settings. Across three complete bridge windows, game thread CPU time fell from 43.21 to 37.68 ms per frame. Graphics thread CPU time rose from 32.36 to 33.38 ms. Across 30 windows of the full drive, the game thread fell from 38.21 to 36.91 ms and the graphics thread stayed at 34.65 ms. These threads overlap. Both still exceed the 33.33 ms budget in the full drive.
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
+
+#### Does a private vertex buffer help at the Cairo Station door?
+
+The **scratch_player** trial used the regular controller and the same Normal save and 17 settings as **stream_player**. One worker computes vertices in its own buffer, then copies the complete results into readable graphics memory. The vertex format, render resolution and mission logic stay the same.
+
+The 60.23 seconds of boarding combat averaged **32.08 fps**. The slowest five seconds averaged **26.22 fps**. Of 1,932 intervals, 567 exceeded 1/30 second. The 95th percentile was 44.40 ms and the longest interval was 83.93 ms. The graphics thread waited 4.29 ms for vertices per frame on average and 7.51 ms on late frames.
+
+The mission advanced from the initial checkpoint at tick 1,669 to checkpoints at ticks 2,993 and 3,462. The worker matched the original calculation on all 111,500 sampled vertices through its last complete report.
+
+The freeze reported at the door did not recur on this run. The slowest five seconds improved from 25.30 fps with **stream_player** to 26.22 fps. The earlier **larger_player** trial still led these three tests at 27.86 fps over its slowest five seconds. None held 30 fps throughout. The regular player remains unchanged.
 
 #### How does the combat vertex decoder run on Cairo Station?
 
