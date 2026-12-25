@@ -1,0 +1,85 @@
+"""Exercise motion accounting and the measured bridge data."""
+import unittest
+from collections import defaultdict
+
+from cairo_load import csv_rows, frames, shared
+from drive_motion import measure, stats
+
+
+def interval(segment, index):
+    return {"run": "sample", "segment": str(segment), "interval": str(index),
+            "elapsed_ns": "25000000", "section": "advance"}
+
+
+def span(segment, first, last, motion="moving"):
+    return {"run": "sample", "segment": str(segment), "first": str(first),
+            "last": str(last), "motion": motion}
+
+
+class DriveMotionTests(unittest.TestCase):
+    def test_restart_has_no_intervening_frame(self):
+        gaps = [interval(1, 1), interval(1, 2), interval(2, 1)]
+        ranges = [span(1, 1, 1), span(1, 2, 2, "slow"), span(2, 1, 1)]
+        data = measure(gaps, ranges)["sample"]
+        self.assertEqual(stats(data["moving"]), (2, 0.05, 40.0, 0, 25.0))
+        self.assertEqual(stats(data["slow"]), (1, 0.025, 40.0, 0, 25.0))
+        self.assertEqual(stats([]), (0, 0.0, None, 0, None))
+
+    def test_partial_and_ambiguous_ranges(self):
+        gaps = [interval(1, 1), interval(1, 2), interval(2, 1)]
+        for bad in [
+            [], [span(1, 1, 2)], [span(1, 1, 1), span(2, 1, 1)],
+            [span(1, 1, 2), span(1, 2, 2), span(2, 1, 1)],
+            [span(1, 1, 2), span(2, 1, 1), span(1, 1, 2)],
+            [span(1, 1, 3), span(2, 1, 1)], [span(1, 1, 2, "unknown"), span(2, 1, 1)],
+        ]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                measure(gaps, bad)
+        with self.assertRaises(ValueError):
+            measure([interval(1, 2)], [span(1, 1, 1)])
+
+    def test_motion_totals(self):
+        gaps = list(csv_rows("renderer-gaps.csv"))
+        runs = measure(gaps, csv_rows("advance-motion.csv"))
+        expected = {
+            "bridge_84": [(2767, 111.43, 24.83, 2310, 347.89), (53, 2.01, 26.35, 51, 54.27)],
+            "bridge_96": [(2714, 106.21, 25.55, 2159, 93.28), (1798, 66.19, 27.16, 1292, 88.94)],
+            "bridge_repeat": [(2853, 108.24, 26.36, 2035, 89.58), (38, 1.98, 19.15, 38, 94.66)],
+            "bridge_long_copy": [(3120, 120.6, 25.87, 2348, 134.7), (917, 38.3, 23.95, 871, 137.09)],
+            "bridge_near": [(3613, 138.33, 26.12, 2884, 115.49), (819, 32.11, 25.51, 694, 73.57)],
+            "bridge_early_left": [(3604, 144.86, 24.88, 2939, 169.83), (377, 14.14, 26.67, 275, 118.25)],
+        }
+        self.assertEqual(set(runs), set(expected))
+        for name, values in expected.items():
+            for key, standard in zip(("moving", "slow"), values):
+                result = stats(runs[name][key])
+                self.assertEqual(tuple(round(v, 2) if isinstance(v, float) else v for v in result),
+                                 standard)
+
+    def test_full_detours(self):
+        counters = list(csv_rows("advance-draws.csv"))
+        data = frames(csv_rows("renderer-gaps.csv"), counters, "advance")
+        times = defaultdict(list)
+        for r in csv_rows("renderer-gaps.csv"):
+            if r["section"] in ("barricade", "advance"):
+                times[r["run"], r["section"], int(r["segment"])].append(int(r["elapsed_ns"]))
+        for name, parts, n, late, cold in [
+            ("bridge_near", [4432], 4432, 3578, 0),
+            ("bridge_early_left", [2404, 1577], 3981, 3214, 0),
+        ]:
+            self.assertEqual(len(data[name]), n)
+            self.assertEqual(sum(v.elapsed_ns * 30 > 10**9 for v in data[name]), late)
+            self.assertEqual(sum(int(r["new_materials"]) for r in counters if r["run"] == name), cold)
+            for k, length in enumerate(parts, 1):
+                approach = times[name, "barricade", k]
+                drive = times[name, "advance", k]
+                self.assertTrue(approach)
+                self.assertEqual(len(drive), length)
+                self.assertEqual(approach, drive[:len(approach)])
+        names = ("bridge_96", "bridge_repeat", "bridge_near")
+        costs = shared({k: data[k] for k in names})
+        self.assertEqual([round(costs[k]["ms"], 2) for k in names], [38.84, 38.22, 38.51])
+
+
+if __name__ == "__main__":
+    unittest.main()

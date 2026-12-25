@@ -236,6 +236,29 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How fast is the Metropolis tank while it is moving?
+
+**The two new detours averaged 26.12 and 24.88 fps while moving.** On the earlier left turn, the Scorpion reached the far side of the trailer before a checkpoint reload. The first attempt lasted 98.73 seconds at 24.35 fps. The second covered 60.27 seconds at 26.17 fps. The five-second low was 19.91 fps. The tank spent less time in slow traffic on this route, but the game still missed 3,214 of 3,981 deadlines.
+
+Both new tests use a 480×360 picture on the RG CubeXX, stereo audio, 96 prepared materials, the same Normal save and the same renderer. **bridge_near** keeps frequently used transform jobs close together in memory. It uses the steering of **bridge_96** and **bridge_repeat**. **bridge_early_left** changes only the automated gamepad routine. It moves left earlier to get past a trailer. Traffic and enemy actions can still differ between attempts.
+
+| Trial | Moving seconds | Moving fps | Moving late / total | Slow seconds | Slow fps | Full fps | Lowest 5 s | Worst frame ms | Full late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_84 | 111.43 | 24.83 | 2,310 / 2,767 | 2.01 | 26.35 | 24.86 | 18.69 | 347.89 | 2,361 / 2,820 |
+| bridge_96 | 106.21 | 25.55 | 2,159 / 2,714 | 66.19 | 27.16 | 26.17 | 20.82 | 93.28 | 3,451 / 4,512 |
+| bridge_repeat | 108.24 | 26.36 | 2,035 / 2,853 | 1.98 | 19.15 | 26.23 | 21.38 | 94.66 | 2,073 / 2,891 |
+| bridge_long_copy | 120.60 | 25.87 | 2,348 / 3,120 | 38.30 | 23.95 | 25.41 | 21.37 | 137.09 | 3,219 / 4,037 |
+| bridge_near | 138.33 | 26.12 | 2,884 / 3,613 | 32.11 | 25.51 | 26.00 | 21.25 | 115.49 | 3,578 / 4,432 |
+| bridge_early_left | 144.86 | 24.88 | 2,939 / 3,604 | 14.14 | 26.67 | 25.04 | 19.91 | 169.83 | 3,214 / 3,981 |
+
+A moving stretch covers more than 0.5 game units per second horizontally between position observations. Reversing and turning can count as movement. The remaining intervals count as slow. Both groups contribute to the full run. Intervals across a reload are excluded. The [movement ranges](docs/advance-motion.csv) use inclusive interval numbers within each segment.
+
+**bridge_near** recorded one continuous stretch with 226,444 matching vertex checks. **bridge_early_left** recorded two separate stretches with 209,503 matching vertex checks. Neither timed drive needed a new material.
+
+Matching the three drives with the same steering and 96 materials gives 38.84 ms for **bridge_96**, 38.22 ms for **bridge_repeat** and 38.51 ms for **bridge_near**, with an effective weight of 2,462 frames. Draw count alone does not capture the cost of effects or enemy actions. The earlier turn changes the route, so it is excluded from that comparison.
+
+Run `python tools/drive_motion.py` for all six drives, `python tools/cairo_load.py --section advance bridge_96 bridge_repeat bridge_near` for matched draw counts and `python docs/check_renderer.py` for the timing tables.
+
 ### How does Halo 2 run when the Scorpion passes the barricade?
 
 The Scorpion drives around the first obstruction and fires through traffic on the Metropolis bridge. The **advance** begins on the opening approach and ends before the planned stop or when the test ends, whichever comes first. We keep reversals and time spent blocked. All three trials use the same automated gamepad script on Normal difficulty with stereo sound. Traffic, camera angles and effects vary between drives.
