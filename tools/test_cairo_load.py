@@ -37,6 +37,26 @@ class CairoDraws(unittest.TestCase):
             with self.assertRaises(ValueError):
                 frames(gaps, counters)
 
+    def test_approach_frames(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("approach-draws.csv"), "approach")
+        self.assertEqual(len(data["indices"]), 546)
+        a, b = shared({k: data[k] for k in ("campaign", "early")}).values()
+        self.assertEqual([a["samples"], b["samples"], a["weight"]], [485, 534, 323])
+        self.assertAlmostEqual(a["draws"], b["draws"])
+        self.assertEqual([round(v["vertex_ms"], 2) for v in (a, b)], [10.49, 2.28])
+        self.assertEqual([round(v["queue_ms"], 2) for v in (a, b)], [2.84, 7.99])
+
+    def test_section_isolation(self):
+        gap = dict(run="one", section="approach", interval="1", segment="1", elapsed_ns="40000000")
+        draw = dict(run="one", interval="1", draws="220", queue_us="30",
+                    vertex_us="20", gl_us="10", graphics_cpu_us="29000")
+        second = dict(gap, section="cairo", elapsed_ns="30000000")
+        first = frames([gap, second], [draw], "approach")
+        self.assertEqual(first["one"][0].elapsed_ns, 40000000)
+        self.assertEqual(frames([gap, second], [draw])["one"][0].elapsed_ns, 30000000)
+        with self.assertRaises(ValueError):
+            frames([gap], [draw], "cairo")
+
     def test_texture_comparison(self):
         data = frames(csv_rows("renderer-gaps.csv"), csv_rows("cairo-draws.csv"))
         pair = {k: data[k] for k in ("rgba", "blocks")}

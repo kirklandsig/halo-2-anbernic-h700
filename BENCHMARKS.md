@@ -221,6 +221,8 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | quads | 48.76 | 20.00 | 16.17 | 66.39 | 88.25 | 239.81 | 966 / 975 |
 | stores | 22.10 | 22.26 | 20.31 | 57.96 | 75.90 | 86.23 | 487 / 492 |
 | indices | 24.09 | 22.66 | 21.35 | 56.39 | 64.95 | 86.86 | 535 / 546 |
+| campaign | 22.07 | 21.97 | 20.33 | 59.54 | 82.73 | 93.18 | 480 / 485 |
+| early | 24.09 | 22.17 | 20.43 | 59.49 | 68.60 | 75.50 | 525 / 534 |
 
 ### Full tank test
 
@@ -240,6 +242,8 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | quads | 163.07 | 24.03 | 16.17 | 58.22 | 73.75 | 239.81 | 3168 / 3918 |
 | stores | 174.61 | 24.17 | 19.66 | 54.12 | 67.48 | 132.53 | 3972 / 4221 |
 | indices | 176.77 | 24.87 | 20.10 | 52.39 | 64.42 | 95.05 | 4105 / 4396 |
+| campaign | 185.02 | 22.91 | 19.84 | 57.72 | 68.75 | 124.25 | 4078 / 4238 |
+| early | 186.91 | 23.97 | 19.46 | 55.10 | 67.53 | 120.39 | 4415 / 4481 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -256,6 +260,10 @@ The model limit alone retained the original lighting. That version averaged 20.2
 - **quads** lets a worker transform four corners once and submit two triangles in the original order. The tank stopped farther down the road than in **combined**, so compare the approach first.
 - **stores** uses ARM instructions to write transformed vertices in the layout the renderer needs. It averaged 22.26 fps on the approach and 24.17 fps across the tank test.
 - **indices** reuses one index table to turn four corners into two triangles for synchronous draws. The drive averaged 22.66 fps and the full tank test averaged 24.87 fps.
+
+- **campaign** runs the A500 player renderer with the test driver and 84 prepared materials. **early** uses the Cairo experiment with 88 materials, NEON color conversion, earlier draw submission and a four-command wake threshold. Neither encountered new materials during tank control.
+
+The [drive counters](docs/approach-draws.csv) show why the faster vertex handoff had little impact on the drive. At matching draw counts, average time waiting for vertices fell from 10.49 to 2.28 ms. Waiting for commands rose from 2.84 to 7.99 ms and graphics calls rose from 16.97 to 20.54 ms. The average interval fell from 45.81 to 44.89 ms. Both exceed the 33.33 ms budget. Run `python3 tools/cairo_load.py --section approach campaign early` to reproduce this comparison. It weights 323 observations per drive. Equal draw counts can still involve different work.
 
 #### Which thread needs the most time?
 

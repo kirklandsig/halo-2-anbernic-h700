@@ -53,6 +53,20 @@ cc -std=c11 -O3 -ffp-contract=off -Wall -Wextra -Werror support/check_rgba8.c -o
 
 The expected result is 14,807,296 matching channels across 4,096 cases. Both programs use synthetic input. The [counter check](tools/test_texture_counters.py) reads the separately recorded device samples.
 
+## Check vertex bounds and compare the Metropolis drive
+
+The [vertex range helper](support/vertex_limit.h) finds the last usable element of a stream. The [test](support/check_vertex_limit.c) verifies that the element fits and that one more would cross the allocation boundary. It also checks zero stride, invalid widths and offsets above 4 GiB. You can run it on Linux without game files.
+
+```sh
+cc -std=c11 -O3 -Wall -Wextra -Werror support/check_vertex_limit.c -o /tmp/h700-vertex-limit
+/tmp/h700-vertex-limit
+python3 docs/check_renderer.py
+python3 tools/cairo_load.py --section approach campaign early
+python3 tools/cairo_load.py --section approach indices campaign
+```
+
+Each comparison weights draw counts that occurred in both drives. The average draw count should match across the two printed rows. Check the [unweighted results](BENCHMARKS.md#moving-approach) for each complete drive and its slowest five seconds. The full tank sample includes the approach, so keep the two sections separate.
+
 ## Test when the vertex worker wakes
 
 The [experimental wake policy](support/transform_wake.h) starts a sleeping worker when four jobs are waiting or one new job has more than 512 vertices. This aims to give a large job a head start before the graphics thread needs it. The current player uses the four-job threshold and can also request a result directly.

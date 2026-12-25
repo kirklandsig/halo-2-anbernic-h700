@@ -1,4 +1,4 @@
-"""Compare Cairo Station frame costs at a shared distribution of draw counts."""
+"""Compare Halo 2 frame costs at a shared distribution of draw counts."""
 import argparse
 import csv
 from collections import defaultdict
@@ -22,15 +22,17 @@ def csv_rows(name):
         yield from csv.DictReader(stream)
 
 
-def frames(gaps, counters):
+def frames(gaps, counters, section="cairo"):
+    counters = list(counters)
+    selected = {row["run"] for row in counters}
     durations = defaultdict(list)
     for row in gaps:
-        if row["section"] != "cairo":
+        if row["section"] != section or row["run"] not in selected:
             continue
         run = row["run"]
         ns = int(row["elapsed_ns"])
         if ns <= 0 or row["segment"] != "1" or int(row["interval"]) != len(durations[run]) + 1:
-            raise ValueError(f"Invalid Cairo interval for {run}")
+            raise ValueError(f"Invalid {section} interval for {run}")
         durations[run].append(ns)
     results = defaultdict(list)
     for row in counters:
@@ -86,10 +88,11 @@ def shared(runs, minimum=0):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runs", nargs="*", help="Labels in cairo-draws.csv (default all)")
+    parser.add_argument("runs", nargs="*", help="Run labels for the selected section (default all)")
+    parser.add_argument("--section", choices=("cairo", "approach"), default="cairo")
     parser.add_argument("--min-draws", type=int, default=0)
     args = parser.parse_args()
-    runs = frames(csv_rows("renderer-gaps.csv"), csv_rows("cairo-draws.csv"))
+    runs = frames(csv_rows("renderer-gaps.csv"), csv_rows(args.section + "-draws.csv"), args.section)
     if args.runs:
         if len(set(args.runs)) != len(args.runs) or set(args.runs) - runs.keys():
             parser.error("Use unique run names from " + ", ".join(runs))
