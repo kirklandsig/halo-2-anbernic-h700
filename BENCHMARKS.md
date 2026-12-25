@@ -455,9 +455,26 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
 
+#### Does preparing more materials fix the Cairo Station hitch?
+
+**The worst frame fell from 1,332.01 ms to 370.61 ms. Both runs still dropped below 30 fps.** The second run created no new materials during the timed fight and still paused near the breach. The player reached two later autosaves in each run without a reset.
+
+These are two experimental RG CubeXX runs at 480×360. Both start at tick 1,669 of the same Normal save. The test controller steps out from cover, aims at nearby enemies and pulls the trigger in bursts. The player sometimes faces the pillar. The HUD showed reserve ammunition falling from 180 to 120 in each run. The separate magazine probe in the second build returned no valid readings. The controller is confined to the experiment. The public tester is unchanged.
+
+| Trial | Startup preparation | Fight duration | Mean fps | Lowest 1 s | Lowest 5 s | Late / total | Longest late streak | New materials in fight |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| boarding_84 | 7.54 s | 65.16 s | 31.43 | 0.75 | 16.40 | 656 / 2,048 | 117 | 10 |
+| boarding_96 | 8.82 s | 60.20 s | 31.66 | 5.79 | 18.76 | 595 / 1,906 | 77 | 0 |
+
+Seven materials first appeared on the longest frame of **boarding_84**. **boarding_96** prepares 12 additional material variants seen in earlier Cairo runs, including that first replay. It took 1.27 seconds longer to prepare them, measured before rounding. This repeats a known encounter. Other viewpoints can still introduce new materials.
+
+At 300 draws per frame or more, weighting the runs by their shared draw counts gives **37.22 ms** and **42.54 ms** respectively. The effective sample weight is 346 at 354.79 draws per frame. Enemy positions, camera angles and effect costs vary even at the same draw count. These two runs cannot establish a general speedup. The transform worker matched all 124,597 and 77,564 sampled vertices respectively, including loading.
+
+Use `python tools/cairo_load.py --section boarding --min-draws 300` for the busy frames and `python docs/check_renderer.py` for the full [frame intervals](docs/renderer-gaps.csv). The [boarding counters](docs/boarding-draws.csv) record how many new materials appeared on each frame.
+
 #### Does Halo 2 keep 30 fps when the boarding party arrives?
 
-**Both new Cairo Station tests averaged over 34 fps and both dropped below 30.** In all three runs below the player stayed behind a pillar while the fight continued. The camera shows only part of the encounter. These measurements cover the same Normal save with 17 matching settings. Moving into the fight and firing needs a separate test.
+**Both new Cairo Station tests averaged over 34 fps and both dropped below 30.** In all three runs below the player stayed behind a pillar while the fight continued. The camera shows only part of the encounter. These measurements cover the same Normal save with 17 matching settings. The moving runs above measure a different view of this battle.
 
 | Trial | Seconds | Mean fps | Lowest 1 s | Lowest 5 s | Late / total | Longest streak of late frames | Worst frame ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

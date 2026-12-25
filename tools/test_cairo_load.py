@@ -453,5 +453,19 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
                          [84.92, 78.31, 72.03, 79.28])
 
+    def test_moving_boarding_replays(self):
+        counters = list(csv_rows("boarding-draws.csv"))
+        runs = frames(csv_rows("renderer-gaps.csv"), counters, "boarding")
+        self.assertEqual(set(runs), {"boarding_84", "boarding_96"})
+        for name, count, new, peak in [("boarding_84", 2048, 10, 7), ("boarding_96", 1906, 0, 0)]:
+            materials = [int(row["new_materials"]) for row in counters if row["run"] == name]
+            longest = max(range(count), key=lambda i: runs[name][i].elapsed_ns)
+            self.assertEqual((len(runs[name]), sum(materials), materials[longest]), (count, new, peak))
+        busy = shared(runs, 300)
+        for name, duration in [("boarding_84", 37.22), ("boarding_96", 42.54)]:
+            self.assertEqual(busy[name]["weight"], 346)
+            self.assertEqual(round(busy[name]["ms"], 2), duration)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,8 @@
 
 [Compare frame times and the latest three queue and shader tests](BENCHMARKS.md#how-do-the-transform-queue-and-shader-precision-affect-the-scorpion-fight) · [Check how far the tank moved](BENCHMARKS.md#do-shorter-copies-and-compiler-profiles-help-the-scorpion-fight)
 
+In two experimental [moving Cairo Station tests](BENCHMARKS.md#does-preparing-more-materials-fix-the-cairo-station-hitch), the worst frame took **1.33 seconds** with 84 startup materials and **0.37 seconds** with 96. Both runs reached two later autosaves. The fight still drops below 30 fps. These measurements are separate from the tester results below.
+
 In the December 24 A500 build, the first **Cairo Station** firefight averaged **33.25 fps** after playing through the Armory on a fresh profile. The slowest five seconds averaged **26.57 fps**. Loading a checkpoint in a new process gave **31.44 fps** with a five-second low of **23.06 fps**. Peak sampled space in the temporary map cache fell from **245.2 MiB to 11.8 MiB** in the checkpoint test. [Compare both routes and the freezing report](BENCHMARKS.md#cairo-station-map-cache).
 
 On December 23, 2026, the longer campaign route averaged **34.72 fps** during scripted control. Its first Cairo Station fight averaged **26.59 fps**. Starting a new process and loading a checkpoint produces a different workload. The standard r1635 build averaged **24.07 fps** in that test.
