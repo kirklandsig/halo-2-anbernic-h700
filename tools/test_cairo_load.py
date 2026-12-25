@@ -456,7 +456,10 @@ class CairoDraws(unittest.TestCase):
     def test_moving_boarding_replays(self):
         counters = list(csv_rows("boarding-draws.csv"))
         runs = frames(csv_rows("renderer-gaps.csv"), counters, "boarding")
-        self.assertEqual(set(runs), {"boarding_84", "boarding_96", "direct_blocks", "direct_palette"})
+        self.assertEqual(set(runs), {
+            "boarding_84", "boarding_96", "direct_blocks", "direct_palette",
+            "linear_640", "linear_896", "repeat_640", "repeat_896",
+        })
         for name, count, new, peak in [
             ("boarding_84", 2048, 10, 7), ("boarding_96", 1906, 0, 0),
             ("direct_blocks", 2149, 0, 0), ("direct_palette", 2336, 0, 0),
@@ -485,6 +488,31 @@ class CairoDraws(unittest.TestCase):
             self.assertEqual(sum(t * 30 > 10**9 for t in times), late)
             self.assertEqual(sum(f.draws >= 300 for f in runs[name]), heavy)
             self.assertEqual(matched[name]["weight"], 19)
+            self.assertEqual(round(matched[name]["ms"], 2), duration)
+
+
+    def test_texture_table_repeats(self):
+        import itertools
+
+        runs = frames(csv_rows("renderer-gaps.csv"), csv_rows("boarding-draws.csv"), "boarding")
+        names = ("linear_640", "linear_896", "repeat_640", "repeat_896")
+        matched = shared({name: runs[name] for name in names}, 300)
+        for name, count, first, peak, late, streak, heavy, duration in [
+            ("linear_640", 1949, 4507.73, 122.19, 588, 34, 435, 41.48),
+            ("linear_896", 2112, 3215.98, 83.99, 456, 66, 249, 37.26),
+            ("repeat_640", 1914, 4232.71, 115.66, 637, 64, 816, 38.41),
+            ("repeat_896", 2098, 3489.52, 100.62, 424, 26, 135, 42.69),
+        ]:
+            sample = runs[name]
+            times = [frame.elapsed_ns for frame in sample]
+            misses = [t * 30 > 10**9 for t in times]
+            self.assertEqual(len(times), count)
+            self.assertEqual(round(sum(times[:100]) / 1e6, 2), first)
+            self.assertEqual(round(max(times) / 1e6, 2), peak)
+            self.assertEqual(sum(misses), late)
+            self.assertEqual(max(len(list(g)) for k, g in itertools.groupby(misses) if k), streak)
+            self.assertEqual(sum(frame.draws >= 300 for frame in sample), heavy)
+            self.assertEqual(matched[name]["weight"], 50)
             self.assertEqual(round(matched[name]["ms"], 2), duration)
 
 

@@ -478,6 +478,25 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
 
+#### Does a larger texture table help the Cairo boarding fight?
+
+**The larger table helped at the door.** With 896 slots the first 100 frames took 3.22 and 3.49 seconds, down from 4.51 and 4.23 seconds with 640 slots. Both larger-table runs also spent fewer frames above 33.33 ms. They encountered fewer busy frames, and the faster build at matched draw counts switched on the repeat. Neither size held 30 fps throughout the fight.
+
+All four recordings start at the same Cairo Station checkpoint on the RG CubeXX with stereo audio and a 480×360 scene. Each build prepares the same 96 materials. It converts compressed blocks, indexed palettes and linear ARGB4444 textures directly into upload bytes. Both builds keep the 128 MiB texture replacement threshold, the same picture settings and the same checks for changes to source bytes. The larger table reserves 256 additional records, at most 32 KiB of bookkeeping. It can keep more textures resident before crossing the byte threshold.
+
+| Test | Slots | First 100 frames (s) | Mean fps | Low 1 s | Low 5 s | Worst ms | Late / total | Longest late streak | Frames at 300+ draws | Matched ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| linear_640 | 640 | 4.51 | 32.40 | 10.50 | 22.48 | 122.19 | 588 / 1949 | 34 | 435 | 41.48 |
+| linear_896 | 896 | 3.22 | 35.10 | 20.60 | 22.92 | 83.99 | 456 / 2112 | 66 | 249 | 37.26 |
+| repeat_640 | 640 | 4.23 | 31.79 | 11.40 | 23.72 | 115.66 | 637 / 1914 | 64 | 816 | 38.41 |
+| repeat_896 | 896 | 3.49 | 34.87 | 19.74 | 26.63 | 100.62 | 424 / 2098 | 26 | 135 | 42.69 |
+
+The repeat tests use the same two executables. All four recordings reached at least two later autosaves with no new material compilations in the measured minute. Sampled texture and vertex checks reported no differences. The same gamepad routine can point at different enemies. Compare the heavy frame counts before interpreting the averages.
+
+The last column compares frames with at least 300 draws. Each shared draw count is weighted by the smallest number of times it appears in any of the four recordings. The effective sample weight is 50 frames at 349.36 draws per frame. Use `python tools/cairo_load.py --section boarding --min-draws 300 linear_640 linear_896 repeat_640 repeat_896` to reproduce it.
+
+A separate diagnostic run recorded 145 replacements in 324 uploads, including 16 updates to changed textures. The recorded texture footprint before each upload stayed below the byte threshold. Time spent discarding old entries included the cost of submitting queued graphics work. The table above excludes this instrumented run.
+
 #### How much does direct texture decoding help at the Cairo breach?
 
 **The worst measured frame took 80.62 ms with both texture changes.** The first 100 frames took 3.16 seconds, down from 5.07 in the control. The fight still fell below 30 fps. Each of these experimental RG CubeXX runs started from the same Normal checkpoint with the same 96 materials prepared, a 480×360 picture and the same movement and firing routine. Each reached two later checkpoints without a reset. No new materials appeared during the timed intervals.

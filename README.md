@@ -16,7 +16,9 @@
 
 In the [moving Scorpion tests](BENCHMARKS.md#how-fast-is-the-metropolis-tank-while-it-is-moving), the **bridge_near** run spent 138 seconds moving at **26.12 fps** and 32 seconds at low speed. Its slowest five seconds averaged **21.25 fps**. [Compare queue and shader tests](BENCHMARKS.md#how-do-the-transform-queue-and-shader-precision-affect-the-scorpion-fight) · [Check how far the tank moved](BENCHMARKS.md#do-shorter-copies-and-compiler-profiles-help-the-scorpion-fight)
 
-The latest [Cairo texture tests](BENCHMARKS.md#how-much-does-direct-texture-decoding-help-at-the-cairo-breach) recorded worst frames of **155 ms** and **81 ms** at the breach. The second run had fewer heavy combat frames. Both still missed the 30 fps target and reached two later checkpoints. These are development builds.
+The [Cairo texture table tests](BENCHMARKS.md#does-a-larger-texture-table-help-the-cairo-boarding-fight) compare the same fight twice with each cache size. **The larger table helped at the door.** With 896 slots the first 100 frames took 3.22 and 3.49 seconds, down from 4.51 and 4.23 seconds with 640 slots. Both larger-table runs also spent fewer frames above 33.33 ms. They encountered fewer busy frames, and the faster build at matched draw counts switched on the repeat. Neither size held 30 fps throughout the fight.
+
+Earlier [Cairo texture tests](BENCHMARKS.md#how-much-does-direct-texture-decoding-help-at-the-cairo-breach) recorded worst frames of **155 ms** and **81 ms** at the breach. The second run had fewer heavy combat frames. Both still missed the 30 fps target and reached two later checkpoints. These are development builds.
 
 In two experimental [moving Cairo Station tests](BENCHMARKS.md#does-preparing-more-materials-fix-the-cairo-station-hitch), the worst frame took **1.33 seconds** with 84 startup materials and **0.37 seconds** with 96. Both runs reached two later autosaves. The fight still drops below 30 fps. These measurements are separate from the tester results below.
 
