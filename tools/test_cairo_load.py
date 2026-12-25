@@ -320,5 +320,31 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
                          [84.17, 76.9, 75.94, 82.85, 79.77, 91.65])
 
+    def test_advance_past_barrier(self):
+        counters = list(csv_rows("advance-draws.csv"))
+        data = frames(csv_rows("renderer-gaps.csv"), counters, "advance")
+        names = ("bridge_84", "bridge_96", "bridge_repeat")
+        for name in names:
+            elapsed = [int(row["elapsed_ns"]) for row in csv_rows("renderer-gaps.csv")
+                       if row["run"] == name and row["section"] == "barricade"]
+            self.assertGreater(len(elapsed), 0)
+            self.assertEqual(elapsed, [frame.elapsed_ns for frame in data[name][:len(elapsed)]])
+        self.assertEqual([len(data[k]) for k in names], [2820, 4512, 2891])
+        compiled = [sum(int(row["new_materials"]) for row in counters if row["run"] == k)
+                    for k in names]
+        self.assertEqual(compiled, [7, 0, 0])
+        runs = shared({k: data[k] for k in names})
+        self.assertEqual({v["weight"] for v in runs.values()}, {2198})
+        self.assertEqual([round(v["ms"], 2) for v in runs.values()],
+                         [40.51, 38.66, 38.03])
+        self.assertEqual([round(v["cpu_ms"], 2) for v in runs.values()],
+                         [29.69, 29.36, 28.8])
+        self.assertEqual([round(v["queue_ms"], 2) for v in runs.values()],
+                         [4.63, 3.06, 3.55])
+        self.assertEqual([round(v["vertex_ms"], 2) for v in runs.values()],
+                         [6.0, 6.24, 5.59])
+        self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
+                         [85.1, 78.9, 72.41])
+
 if __name__ == "__main__":
     unittest.main()

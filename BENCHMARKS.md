@@ -207,6 +207,36 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How does Halo 2 run when the Scorpion passes the barricade?
+
+The Scorpion drives around the first obstruction and fires through traffic on the Metropolis bridge. The **advance** begins on the opening approach and ends before the planned stop or when the test ends, whichever comes first. We keep reversals and time spent blocked. All three trials use the same automated gamepad script on Normal difficulty with stereo sound. Traffic, camera angles and effects vary between drives.
+
+All three use the same 480×360 renderer with reduced model detail and lighting effects. The transform worker uses a private buffer, then copies full precision vertices to readable graphics memory. **bridge_84** prepares 84 materials before play. **bridge_96** prepares 12 more, including the seven encountered during the first drive. **bridge_repeat** repeats the 96-material build with identical inputs. All three can compile unfamiliar materials during play.
+
+| Trial | Preparation s | Driving s | Mean fps | Lowest 5s fps | P95 ms | P99 ms | Maximum ms | Late at 30 fps | New materials |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_84 | 7.224 | 113.44 | 24.86 | 18.69 | 54.39 | 68.76 | 347.89 | 2,361 / 2,820 | 7 |
+| bridge_96 | 9.064 | 172.41 | 26.17 | 20.82 | 50.74 | 61.94 | 93.28 | 3,451 / 4,512 | 0 |
+| bridge_repeat | 9.023 | 110.22 | 26.23 | 21.38 | 52.02 | 64.49 | 94.66 | 2,073 / 2,891 | 0 |
+
+The **barricade** section covers the shared approach until just past the first obstruction, before later traffic changes the route. These intervals also appear in the advance above. Count the sections separately.
+
+| Trial | Seconds | Mean fps | Lowest 5s fps | Maximum ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| bridge_84 | 38.30 | 23.81 | 18.69 | 137.05 | 848 / 912 |
+| bridge_96 | 40.10 | 24.88 | 22.04 | 85.53 | 860 / 998 |
+| bridge_repeat | 36.06 | 24.87 | 21.38 | 89.58 | 707 / 897 |
+
+Two materials compiled during the longest frame of **bridge_84**. Preparing 96 materials added about 1.8 seconds before play. Both 96-material drives avoided in-game compilation and kept their longest frames under 95 ms. Both still missed the 33.33 ms budget on most frames, even on the shared approach.
+
+The first 96-material drive spent time reversing through traffic and ran out of test time before the planned stop. The other two drives reached the end of the measured route. The barricade section gives a closer comparison of the same stretch of road.
+
+The three drives recorded 167, 268, 176 firing samples in table order. The last complete reports covered 205,453, 216,936, 209,112 vertex checks since startup, with no differences.
+
+At matching draw counts the average interval was 40.51 ms for **bridge_84**, 38.66 ms for **bridge_96** and 38.03 ms for **bridge_repeat**. The comparison uses the smallest sample count at each shared draw count, a total weight of 2,198 frames. Matching draw counts cannot account for differences in combat or camera position.
+
+Run `python docs/check_renderer.py` to recompute the table from the frame intervals. Use `python tools/cairo_load.py --section advance` to compare the [frame costs](docs/advance-draws.csv) at matching draw counts.
+
 ### Moving approach
 
 | Build | Seconds | Mean fps | Low 5 s | P95 ms | P99 ms | Max ms | Late at 30 fps |
