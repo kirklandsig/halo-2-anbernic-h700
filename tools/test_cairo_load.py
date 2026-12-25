@@ -425,5 +425,33 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
                          [82.1, 77.2, 70.44, 72.66, 72.43, 81.26, 80.73, 73.45])
 
+    def test_bridge_long_copy(self):
+        counters = list(csv_rows("advance-draws.csv"))
+        data = frames(csv_rows("renderer-gaps.csv"), counters, "advance")
+        names = ("bridge_84", "bridge_96", "bridge_repeat", "bridge_long_copy")
+        name = names[-1]
+        self.assertEqual(len(data[name]), 4037)
+        times = [r for r in csv_rows("renderer-gaps.csv") if r["run"] == name]
+        for segment, length, prefix, fps in [("1", 3007, 984, 25.32), ("2", 1030, 1030, 25.65)]:
+            part = [r for r in times if r["segment"] == segment]
+            full = [int(r["elapsed_ns"]) for r in part if r["section"] == "advance"]
+            start = [int(r["elapsed_ns"]) for r in part if r["section"] == "barricade"]
+            self.assertEqual(len(full), length)
+            self.assertEqual(len(start), prefix)
+            self.assertEqual(start, full[:prefix])
+            self.assertEqual(round(1e9 * len(full) / sum(full), 2), fps)
+        runs = shared({k: data[k] for k in names})
+        self.assertEqual({v["weight"] for v in runs.values()}, {2001})
+        self.assertEqual([round(v["ms"], 2) for v in runs.values()],
+                         [40.37, 38.57, 38.09, 39.23])
+        self.assertEqual([round(v["cpu_ms"], 2) for v in runs.values()],
+                         [29.59, 29.31, 28.82, 29.68])
+        self.assertEqual([round(v["queue_ms"], 2) for v in runs.values()],
+                         [4.56, 2.99, 3.58, 3.09])
+        self.assertEqual([round(v["vertex_ms"], 2) for v in runs.values()],
+                         [6.06, 6.26, 5.61, 6.43])
+        self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
+                         [84.92, 78.31, 72.03, 79.28])
+
 if __name__ == "__main__":
     unittest.main()

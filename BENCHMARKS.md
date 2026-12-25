@@ -264,7 +264,29 @@ The three drives recorded 167, 268, 176 firing samples in table order. The last 
 
 At matching draw counts the average interval was 40.51 ms for **bridge_84**, 38.66 ms for **bridge_96** and 38.03 ms for **bridge_repeat**. The comparison uses the smallest sample count at each shared draw count, a total weight of 2,198 frames. Matching draw counts cannot account for differences in combat or camera position.
 
-Run `python docs/check_renderer.py` to recompute the table from the frame intervals. Use `python tools/cairo_load.py --section advance` to compare the [frame costs](docs/advance-draws.csv) at matching draw counts.
+Run `python docs/check_renderer.py` to recompute the table from the frame intervals. Use `python tools/cairo_load.py --section advance bridge_84 bridge_96 bridge_repeat` to compare the [frame costs](docs/advance-draws.csv) at matching draw counts.
+
+#### Does copying longer blocks help while driving through traffic?
+
+The **bridge_long_copy** trial used the same steering script as the three detours above, with 96 prepared materials, one transform worker and full precision. This version copied long vertex streams in blocks of 128 bytes. Preparation took 9.147 seconds. The worker matched 215,601 reference vertices through its last complete report, including loading.
+
+**This run contained a checkpoint restart.** The first attempt passed the first barricade and spent time reversing in traffic. It averaged 25.32 fps over 3,007 intervals. The checkpoint reload separated that attempt from another 1,030 intervals at 25.65 fps. Neither attempt reached the planned stopping area. The averages below include both attempts and exclude the gap between them. We recorded 245 firing samples.
+
+| Section | Seconds | Mean fps | Low 5 s | P95 ms | P99 ms | Maximum ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| barricade | 78.30 | 25.72 | 21.37 | 52.70 | 66.21 | 95.75 | 1,565 / 2,014 |
+| advance | 158.90 | 25.41 | 21.37 | 52.90 | 67.85 | 137.09 | 3,219 / 4,037 |
+
+Each attempt starts with the barricade section. It covers 984 intervals on the first attempt and the entire retry. The game compiled no new materials during these two attempts. The table below uses draw counts shared by all four drives, with a total weight of 2,001 frames. The restart, traffic and differences in distance limit comparisons between runs.
+
+| Trial | Frame ms | Graphics CPU ms | Queue wait ms | Vertex wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| bridge_84 | 40.37 | 29.59 | 4.56 | 6.06 | 84.92% |
+| bridge_96 | 38.57 | 29.31 | 2.99 | 6.26 | 78.31% |
+| bridge_repeat | 38.09 | 28.82 | 3.58 | 5.61 | 72.03% |
+| bridge_long_copy | 39.23 | 29.68 | 3.09 | 6.43 | 79.28% |
+
+Use `python tools/cairo_load.py --section advance bridge_84 bridge_96 bridge_repeat bridge_long_copy` to reproduce this comparison. These drives use a different steering sequence from the tank tests below.
 
 ### Moving approach
 
