@@ -1,0 +1,51 @@
+import unittest
+
+from cairo_load import Frame, csv_rows, frames, shared
+
+
+def sample(draws, ns):
+    return Frame(draws, ns, 0, 0, 0, 0)
+
+
+class CairoDraws(unittest.TestCase):
+    def test_all_observations_at_a_shared_count(self):
+        runs = {"a": [sample(100, 10_000_000), sample(100, 50_000_000),
+                      sample(200, 33_333_333), sample(300, 100_000_000)],
+                "b": [sample(100, 20_000_000), sample(200, 33_333_334)]}
+        a, b = shared(runs).values()
+        self.assertEqual((a["samples"], a["weight"], a["draws"]), (4, 2, 150))
+        self.assertAlmostEqual(a["ms"], (30 + 33.333333) / 2)
+        self.assertEqual((a["late_pct"], b["late_pct"]), (25, 50))
+        self.assertEqual(shared(runs, 200)["a"]["late_pct"], 0)
+        self.assertEqual(shared(runs, 200)["b"]["late_pct"], 100)
+        self.assertEqual(shared(runs), shared({k: list(reversed(v)) for k, v in runs.items()}))
+        with self.assertRaises(ValueError):
+            shared(runs, 201)
+        with self.assertRaises(ValueError):
+            shared({"a": runs["a"]})
+
+    def test_counters_have_to_match(self):
+        gap = dict(run="abc", section="cairo", interval="1", segment="1", elapsed_ns="2000000")
+        draw = dict(run="abc", interval="1", queue_us="100", vertex_us="200",
+                    gl_us="700", graphics_cpu_us="1200", draws="50")
+        self.assertEqual(frames([gap], [draw])["abc"][0].draws, 50)
+        for gaps, counters in (([gap], [draw, draw]), ([gap, gap], [draw]),
+                               ([gap, dict(gap, interval="2")], [draw]),
+                               ([gap], [dict(draw, vertex_us="-1")]),
+                               ([gap], [dict(draw, gl_us="2000")]),
+                               ([gap], [dict(draw, interval="2")])):
+            with self.assertRaises(ValueError):
+                frames(gaps, counters)
+
+    def test_texture_comparison(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("cairo-draws.csv"))
+        pair = {k: data[k] for k in ("rgba", "blocks")}
+        a, b = shared(pair).values()
+        self.assertEqual(a["weight"], 525)
+        self.assertAlmostEqual(a["draws"], b["draws"])
+        self.assertEqual((round(a["ms"], 2), round(b["ms"], 2)), (32.58, 31.35))
+        self.assertEqual([r["samples"] for r in shared(pair, 280).values()], [74, 951])
+
+
+if __name__ == "__main__":
+    unittest.main()

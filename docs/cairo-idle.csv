@@ -1,0 +1,11 @@
+run,next_present,lists,draws,ready,submit_us
+overlap_idle,266,256,5713,105,539946
+overlap_idle,507,512,13262,177,1187843
+overlap_idle,727,768,21395,249,1869557
+overlap_idle,1093,1024,26538,339,2393424
+overlap_idle,3031,1280,33210,461,2878445
+overlap_idle_repeat,282,256,5688,93,507506
+overlap_idle_repeat,514,512,12565,154,1135945
+overlap_idle_repeat,748,768,21613,212,1761772
+overlap_idle_repeat,1108,1024,26752,301,2266840
+overlap_idle_repeat,4190,1280,34575,438,2788621

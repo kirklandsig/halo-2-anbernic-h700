@@ -7,3 +7,7 @@ uniforms,88,7654,2387,4549
 uniforms_repeat,88,7670,2661,4560
 rgba,88,8012,3049,5135
 blocks,88,7645,3048,4906
+overlap,88,7987,3032,5094
+rgba_repeat,88,7654,2411,4283
+overlap_idle,88,7637,2383,4289
+overlap_idle_repeat,88,7682,2458,4326

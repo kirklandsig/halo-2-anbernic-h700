@@ -104,7 +104,44 @@ Both experiments compared samples to the previous implementation on the handheld
 
 The [standalone tests](TESTING.md#test-texture-conversion) cover color rounding, partial blocks, transparent pixels and buffer lengths. A separate comparison with the port's decoder matched 3,737,910 pixels across 12,288 synthetic images on the host and emulated ARM32 and ARM64. Run `python docs/check_renderer.py` to recalculate the `rgba` and `blocks` rows.
 
+### Can the graphics thread use time spent waiting for vertices?
+
+We tested two changes to A524 at the same Cairo checkpoint. **A532** hands off a finished list of six or more draws when the next native draw is still waiting for its vertices. **A536** also hands off a finished list when the command queue empties. Both leave open visibility queries alone. They keep the same 480×360 image settings, controller inputs, sound, startup materials and save. We repeated A524 between these trials and ran A536 twice.
+
+| Trial | Prepare s | New materials | Mean fps | Low 5 s | P95 ms | Longest ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A532 early lists | 7.987 | 0 | 34.25 | 26.72 | 41.18 | 88.57 | 419 / 2,062 |
+| A524 repeat | 7.654 | 0 | 31.10 | 24.84 | 45.67 | 68.81 | 635 / 1,872 |
+| A536 plus idle queue | 7.637 | 0 | 31.67 | 25.90 | 43.70 | 73.98 | 530 / 1,906 |
+| A536 repeat | 7.682 | 0 | 31.04 | 25.32 | 45.26 | 95.92 | 571 / 1,868 |
+
+During 1,553 intervals between complete [A532 counter samples](docs/cairo-overlap.csv), the renderer found 12,288 draws waiting for vertices. It submitted 7,297 earlier lists, covering 186,955 draws. In 7,061 of those cases the vertices were ready when submission returned. That tells us how often the tasks overlapped. The cost of splitting a list still counts toward the frame.
+
+#### Comparing fights with similar draw counts
+
+The two A524 runs had 74 and 1,041 frames with at least 280 draws. Comparing their averages alone can make the same binary look faster or slower. Run `python tools/cairo_load.py rgba overlap rgba_repeat overlap_idle overlap_idle_repeat` from the repository root to compare their [frame times](docs/renderer-gaps.csv) and [graphics counters](docs/cairo-draws.csv) at the same mix of draw counts.
+
+For each exact draw count shared by all five runs, the tool takes the mean of **all** matching frames in each run. It weights those means by the smallest number of frames at that count across the runs. A count that occurs 8, 12, 6, 10 and 9 times gets a weight of 6 in each run. The table reports milliseconds per frame. The CPU column overlaps the graphics work. A late frame takes longer than 1/30 second.
+
+| Trial | Interval | Command wait | Vertex wait | Graphics calls and setup | Graphics CPU | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A524 | 32.55 | 1.08 | 4.63 | 15.58 | 26.19 | 38.88% |
+| A532 | 32.58 | 3.31 | 1.24 | 16.87 | 26.95 | 39.52% |
+| A524 repeat | 32.55 | 1.11 | 4.03 | 15.75 | 26.82 | 37.28% |
+| A536 | 32.20 | 2.74 | 1.06 | 17.25 | 27.30 | 29.78% |
+| A536 repeat | 32.46 | 2.11 | 1.18 | 17.54 | 27.88 | 29.02% |
+
+The total weight is 400, with 257.37 draws per frame. Both A536 trials had fewer late frames at this mix. Vertex waits dropped by about 3 ms while time in graphics calls and setup rose. At 280 or more draws the total weight shrinks to 66 and A536 varies from 27.26% to 48.54% late. Both full A536 runs still fell below 26 fps for five seconds. **We kept the existing player build.**
+
+The [idle queue counters](docs/cairo-idle.csv) include startup and loading. Use `python -B -m unittest discover -s tools` to check the counter sequences and the draw weighting. Add `--min-draws 280` to narrow the comparison. Matching the draw count leaves differences in vertex count, effects, game logic and enemy behavior. The full fight and the slowest continuous five seconds remain the tests for a steady 30 fps.
+
 ## What has been checked against the latest upstream changes?
+
+[Four more commits through dee4afab](https://github.com/kirklandsig/halo2-decompiled/compare/7a267f2fc588195c357092d58e8aa8307735ac5b...dee4afab150cc08869e6de0f38d65aa2edd326e1) changed how map writes reach storage. A background thread now flushes unbuffered files. A failed flush can surface on the write that would mark the map complete.
+
+We retested the handheld map cache with this version's file and save code. On the host and under emulated ARM32 and ARM64, each run passed 24 synchronous error cases and six background failures. The background tests covered the original file path and both temporary map paths. They simulated a failed flush using a shared file descriptor and a separate descriptor. In all six cases the next write reported the error and wrote zero bytes. The following retry succeeded. The tests used simulated storage calls. Both ARM targets also passed the slow-frame reporting checks and matched the 38 exported symbols of the unmodified file and save objects.
+
+The on-device Cairo measurements above still use A500's runtime. These component tests leave full integration and a campaign save and reload on hardware open.
 
 [Four upstream commits through 7a267f2f](https://github.com/kirklandsig/halo2-decompiled/compare/b5f5d91cb0f9f81162a5413e2671110b141c86b1...7a267f2fc588195c357092d58e8aa8307735ac5b) moved save operations into a separate source file. We adapted the map cache to share the extended file record with both modules and keep save paths out of the map cache. The original and adapted file and save objects exported the same 38 symbols on both Linux ARM targets. We left the upstream save implementation unchanged.
 
