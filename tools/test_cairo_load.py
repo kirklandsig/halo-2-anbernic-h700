@@ -90,6 +90,28 @@ class CairoDraws(unittest.TestCase):
             before = current
         self.assertEqual(before[1:], [640, 640, 0])
 
+    def test_large_list_profiles(self):
+        rows = list(csv_rows("quad-cpu.csv"))
+        self.assertEqual(len(rows), 66)
+        for name, section, n, expected, game, graphics in (
+                ("original", "approach", 3, 384, 43.21, 32.36),
+                ("larger", "approach", 3, 434, 37.68, 33.38),
+                ("original", "tank", 30, 4236, 38.21, 34.65),
+                ("larger", "tank", 30, 4399, 36.91, 34.65)):
+            part = [r for r in rows if (r["profile"], r["section"]) == (name, section)]
+            self.assertEqual([int(r["window"]) for r in part], list(range(1, n + 1)))
+            count = sum(int(r["frames"]) for r in part)
+            self.assertEqual(count, expected)
+            for field, value in (("game_cpu_ns", game), ("graphics_cpu_ns", graphics)):
+                self.assertEqual(round(sum(int(r[field]) for r in part) / count / 1e6, 2), value)
+
+    def test_large_copy_groups(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("approach-draws.csv"), "approach")
+        runs = shared({k: data[k] for k in ("larger", "packed")})
+        self.assertEqual([r["samples"] for r in runs.values()], [525, 560])
+        self.assertEqual([r["weight"] for r in runs.values()], [371, 371])
+        self.assertEqual([round(r["ms"], 2) for r in runs.values()], [42.30, 43.34])
+
     def test_memory_checks(self):
         columns = ("frames", "checks", "drains", "no_reference", "known_complete", "locked")
         previous = [0] * len(columns)

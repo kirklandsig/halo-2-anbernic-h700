@@ -228,6 +228,7 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | bounds | 24.11 | 20.94 | 19.84 | 62.76 | 77.04 | 97.42 | 501 / 505 |
 | completed | 22.16 | 21.53 | 20.67 | 58.89 | 76.14 | 88.14 | 476 / 477 |
 | larger | 22.01 | 23.85 | 22.39 | 58.49 | 67.80 | 87.86 | 463 / 525 |
+| packed | 24.19 | 23.15 | 21.52 | 58.35 | 80.83 | 110.95 | 528 / 560 |
 
 ### Full tank test
 
@@ -252,6 +253,7 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | bounds | 174.87 | 24.18 | 19.36 | 54.88 | 67.57 | 126.49 | 3782 / 4229 |
 | completed | 174.42 | 25.20 | 19.48 | 51.73 | 62.75 | 91.02 | 3805 / 4396 |
 | larger | 176.51 | 25.36 | 21.86 | 52.26 | 62.44 | 91.52 | 4034 / 4476 |
+| packed | 176.79 | 24.85 | 20.66 | 53.88 | 64.26 | 128.99 | 3810 / 4393 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -295,6 +297,16 @@ At matching draw counts the mean approach interval was 45.79 ms for **campaign**
 In the full drive, the five-second low rose from 19.84 to 21.86 fps. The bridge approach still had 463 late intervals out of 525. The test build keeps the same internal resolution and visual settings. Screenshots showed smoke, vehicles and the HUD in both runs, with different positions and timing.
 
 The [standalone index check](support/check_quads.c) tested 196,611 requests and 7,082,496 indices on each of the host and emulated 32-bit ARM. Run `cc -O2 -std=c11 support/check_quads.c -o /tmp/check_quads && /tmp/check_quads` on Linux. This checks the index sequence and capacity limits. It does not test final rendered pixels.
+
+#### Where did the larger table save time?
+
+[CPU time by thread](docs/quad-cpu.csv) comes from separate profiling runs with matching settings. Across three complete bridge windows, game thread CPU time fell from 43.21 to 37.68 ms per frame. Graphics thread CPU time rose from 32.36 to 33.38 ms. Across 30 windows of the full drive, the game thread fell from 38.21 to 36.91 ms and the graphics thread stayed at 34.65 ms. These threads overlap. Both still exceed the 33.33 ms budget in the full drive.
+
+The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
+
+#### Does the larger table still play through the Cairo boarding fight?
+
+The regular controller build (**larger_player**) reached two later checkpoints and recorded 101,282 vertex comparisons with zero differences. The 60.18-second sample averaged 32.58 fps, with a 27.86 fps five-second low. Of 1,961 frame intervals, 519 exceeded the 30 fps budget. The longest took 112.01 ms. No large batch triggered here, so this checks progression only. This one test cannot rule out a later freeze.
 
 #### Which thread needs the most time?
 
