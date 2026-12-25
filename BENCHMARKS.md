@@ -236,6 +236,8 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | float_streams | 22.20 | 25.00 | 22.22 | 55.05 | 80.34 | 111.21 | 467 / 555 |
 | combat_streams | 22.25 | 24.63 | 21.86 | 55.63 | 76.75 | 132.86 | 484 / 548 |
 | full_groups | 46.40 | 23.34 | 19.50 | 58.65 | 77.86 | 154.86 | 994 / 1083 |
+| direct_bytes | 48.44 | 22.93 | 20.30 | 62.99 | 79.81 | 104.13 | 1024 / 1111 |
+| direct_inputs | 22.04 | 25.45 | 22.68 | 53.55 | 69.48 | 94.63 | 465 / 561 |
 
 ### Full tank test
 
@@ -268,6 +270,8 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | float_streams | 174.86 | 24.52 | 19.75 | 53.85 | 65.91 | 235.25 | 3973 / 4288 |
 | combat_streams | 178.36 | 26.84 | 20.37 | 49.70 | 61.17 | 132.86 | 3378 / 4787 |
 | full_groups | 165.26 | 24.83 | 18.93 | 54.77 | 67.76 | 165.39 | 3492 / 4104 |
+| direct_bytes | 163.10 | 25.05 | 20.30 | 55.09 | 69.15 | 212.22 | 3286 / 4086 |
+| direct_inputs | 176.65 | 26.15 | 20.98 | 50.24 | 60.51 | 122.81 | 3712 / 4619 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -317,6 +321,12 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 [CPU time by thread](docs/quad-cpu.csv) comes from separate profiling runs with matching settings. Across three complete bridge windows, game thread CPU time fell from 43.21 to 37.68 ms per frame. Graphics thread CPU time rose from 32.36 to 33.38 ms. Across 30 windows of the full drive, the game thread fell from 38.21 to 36.91 ms and the graphics thread stayed at 34.65 ms. These threads overlap. Both still exceed the 33.33 ms budget in the full drive.
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
+
+#### How does the combat vertex decoder run on Cairo Station?
+
+The **stream_player** trial on December 25 uses the regular controller build with the 16 layouts from **combat_streams**. We replayed the same Normal checkpoint with the same 17 settings as **larger_player**. The boarding fight advanced through two later checkpoints. All 112,859 sampled vertex comparisons matched. The reported freeze did not recur during this test.
+
+The 60.18-second fight averaged **31.94 fps**, with a **25.30 fps** five-second low. Of 1,922 intervals, 566 exceeded the 30 fps budget. The longest took 94.47 ms. The graphics thread waited an average of 2.90 ms for vertices, rising to 7.15 ms during the slowest five seconds. This trial had a lower average and a lower five-second minimum than the previous player replay.
 
 #### Does the larger table still play through the Cairo boarding fight?
 
@@ -426,6 +436,36 @@ The Scorpion sample starts after boarding. We checked the vehicle position and p
 | Firing from the barricade | 476–3,050 | 137.85 s | 18.68 | 15.75 |
 
 These two rows split the same 3,050 intervals shown above. They add no extra time to the sample.
+
+#### Does reusing pixel state help during the tank fight?
+
+The December 25 trials below use the **combat_streams** decoder, 480×360 viewport and 84 prepared materials. They test draws that arrive with their vertices ready. The earlier **borrow** experiment tested draws sent to the transform worker.
+
+- **direct_bytes** builds a pixel state record for each draw. A byte comparison lets it reuse a matching 2,956-byte record for up to 255 further draws. We checked sampled comparisons against a second byte comparison.
+- **direct_inputs** checks the render and texture inputs before building the record. A matching draw can reuse the previous record for up to 31 successors. We rebuilt a sample in full to check the result. A mismatch disables reuse.
+
+Both keep records in the queue until the graphics thread has finished reading them. ARM tests covered changes in the input bytes, queue wraparound and cancelled draws. We deliberately introduced a difference to verify that **direct_inputs** reverted to a full record.
+
+The [counters](docs/immediate-state.csv) below run from launch to the last complete report, including menus. Vertex comparisons have a separate counter. The performance figures in the tables above cover driving and combat only.
+
+| Trial | Attempts | Reused | Checks | Differences | Vertex checks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| direct_bytes | 3,801,088 | 3,258,193 | 66,000 | 0 | 218,421 |
+| direct_inputs | 3,801,088 | 1,660,866 | 34,015 | 0 | 247,433 |
+
+With equal weights at matching draw counts, the three tank runs have a common weight of 738 frames. The approach is part of the tank run. Counts alone do not match the camera, enemies or effects.
+
+| Trial | Interval ms | Graphics CPU ms | Vertex wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: |
+| combat_streams | 39.92 | 33.62 | 4.92 | 83.2% |
+| direct_bytes | 40.05 | 32.43 | 5.72 | 80.7% |
+| direct_inputs | 38.74 | 32.79 | 4.63 | 77.1% |
+
+At comparable draw counts, **direct_inputs** spent 1.18 ms less per frame than **combat_streams**. In the full run its slowest five seconds averaged 20.98 fps. During that window the graphics thread waited 9.07 ms per frame for vertices. Neither change held 30 fps.
+
+**direct_bytes** includes two stretches separated by a checkpoint reload. The longest frame, 212.22 ms, coincided with a new material at interval 1,535 in the first stretch. The slowest five seconds came earlier. The **direct_inputs** trial ran continuously and introduced no new materials during the fight.
+
+Run `python tools/cairo_load.py --section tank combat_streams direct_bytes direct_inputs` to compare the frame costs.
 
 #### Which vertex formats matter in Metropolis?
 

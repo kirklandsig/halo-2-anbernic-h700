@@ -257,5 +257,32 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual([round(v["cpu_ms"], 2) for v in runs.values()], [34.46, 34.08, 33.69, 33.02, 33.9])
         self.assertEqual([round(v["vertex_ms"], 2) for v in runs.values()], [5.13, 5.48, 5.55, 5.19, 5.35])
 
+    def test_immediate_records(self):
+        rows = list(csv_rows("immediate-state.csv"))
+        runs = {"direct_bytes": 131072, "direct_inputs": 65536}
+        self.assertEqual({r["run"] for r in rows}, set(runs))
+        for name, step in runs.items():
+            prior = (0, 0, 0, 0)
+            for row in (r for r in rows if r["run"] == name):
+                current = tuple(int(row[k]) for k in ("frame", "attempts", "reused", "checked"))
+                frames_seen, attempted, reused, checked = [a - b for a, b in zip(current, prior)]
+                self.assertGreater(frames_seen, 0)
+                self.assertEqual(attempted, step)
+                self.assertTrue(0 <= reused <= attempted)
+                self.assertTrue(0 <= checked <= attempted)
+                self.assertEqual(row["errors"], "0")
+                prior = current
+            self.assertGreater(prior[3], 0)
+
+    def test_immediate_delivery(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("tank-draws.csv"), "tank")
+        names = ("combat_streams", "direct_bytes", "direct_inputs")
+        runs = shared({k: data[k] for k in names})
+        self.assertEqual({v["weight"] for v in runs.values()}, {738})
+        self.assertEqual([round(v["ms"], 2) for v in runs.values()], [39.92, 40.05, 38.74])
+        self.assertEqual([round(v["cpu_ms"], 2) for v in runs.values()], [33.62, 32.43, 32.79])
+        self.assertEqual([round(v["vertex_ms"], 2) for v in runs.values()], [4.92, 5.72, 4.63])
+        self.assertEqual([round(v["late_pct"], 2) for v in runs.values()], [83.25, 80.68, 77.05])
+
 if __name__ == "__main__":
     unittest.main()
