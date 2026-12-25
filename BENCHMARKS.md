@@ -89,6 +89,21 @@ The [draw measurements](docs/cairo-draws.csv) record counts between primary disp
 
 All three runs with 88 prepared materials recorded zero new materials during the fight. The two A520 runs omitted about a quarter of the uniform uploads in the measured spans. Their five-second lows were both below A516. The battles reached different checkpoints and the draw counts varied. We kept A500 as the player build. Sustained 30 fps remains open.
 
+### How fast is texture conversion during the Cairo fight?
+
+Two experimental builds kept A516's 88 startup materials, A500's worker and the original 480×360 rendering settings. The **A524** build converts groups of 16 color channels into bytes with NEON. **A528** also decodes eligible DXT1, DXT3 and DXT5 blocks directly into RGBA bytes. It uses the original path for volume textures and unsupported layouts. Neither build uses A520's uniform compaction.
+
+| Trial | Prepare s | New materials | Mean fps | Low 5 s | P95 ms | Longest ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A524 conversion | 8.012 | 0 | 34.67 | 26.78 | 41.53 | 78.57 | 406 / 2,086 |
+| A528 blocks | 7.645 | 0 | 30.86 | 23.87 | 47.63 | 80.04 | 597 / 1,858 |
+
+The first run averaged 242.75 submitted draws per frame during combat and the second averaged 277.61. The second run averaged 319.44 draws per frame in its slowest five seconds. The frame data covers entire fights, including time when no new texture needed conversion. It cannot isolate the cost of decoding. Neither build sustained 30 fps.
+
+Both experiments compared samples to the previous implementation on the handheld. The last [A524 counter](docs/cairo-rgba.csv) recorded 3,006 channel comparisons through 113,259,148 converted channels. A528 sampled the first 12 compressed levels and then every 37th. Its last [block counter](docs/cairo-blocks.csv) recorded 342,024 pixels across 62 checked levels out of 1,856 levels. All samples matched. The counters include loading and stop at the last reported threshold. They cover different units.
+
+The [standalone tests](TESTING.md#test-texture-conversion) cover color rounding, partial blocks, transparent pixels and buffer lengths. A separate comparison with the port's decoder matched 3,737,910 pixels across 12,288 synthetic images on the host and emulated ARM32 and ARM64. Run `python docs/check_renderer.py` to recalculate the `rgba` and `blocks` rows.
+
 ## What has been checked against the latest upstream changes?
 
 [Four upstream commits through 7a267f2f](https://github.com/kirklandsig/halo2-decompiled/compare/b5f5d91cb0f9f81162a5413e2671110b141c86b1...7a267f2fc588195c357092d58e8aa8307735ac5b) moved save operations into a separate source file. We adapted the map cache to share the extended file record with both modules and keep save paths out of the map cache. The original and adapted file and save objects exported the same 38 symbols on both Linux ARM targets. We left the upstream save implementation unchanged.

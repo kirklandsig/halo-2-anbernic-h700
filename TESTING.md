@@ -34,6 +34,25 @@ The C test checks 1,536 batches covering 587,830 draw ranges. Each row has a 1,0
 
 The Python check matches [Cairo draw measurements](docs/cairo-draws.csv) to the [display intervals](docs/renderer-gaps.csv). It counts new materials between consecutive display returns and measures the change in the [upload counters](docs/cairo-uniforms.csv) inside the fight. Run `python3 docs/check_renderer.py` to recalculate the frame rates.
 
+## Test texture conversion
+
+Run the [block checks](support/check_blocks.c) on a little-endian Linux machine with a C11 compiler. The [decoder](support/blocks.h) accepts the compressed format number 1, 3 or 5, row pitch, dimensions and both buffer lengths. The tests cover transparency, interpolated colors, both DXT5 alpha modes, image edges and invalid inputs.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror support/check_blocks.c -o /tmp/h700-blocks
+/tmp/h700-blocks
+python3 tools/test_texture_counters.py
+```
+
+On an ARM64 Linux machine, also run the [NEON checks](support/check_rgba8.c). Keep floating-point contraction disabled so the multiplication in the [converter](support/rgba8.h) rounds before the half-unit offset is added.
+
+```sh
+cc -std=c11 -O3 -ffp-contract=off -Wall -Wextra -Werror support/check_rgba8.c -o /tmp/h700-rgba
+/tmp/h700-rgba
+```
+
+The expected result is 14,807,296 matching channels across 4,096 cases. Both programs use synthetic input. The [counter check](tools/test_texture_counters.py) reads the separately recorded device samples.
+
 ## Test when the vertex worker wakes
 
 The [experimental wake policy](support/transform_wake.h) starts a sleeping worker when four jobs are waiting or one new job has more than 512 vertices. This aims to give a large job a head start before the graphics thread needs it. The current player uses the four-job threshold and can also request a result directly.
