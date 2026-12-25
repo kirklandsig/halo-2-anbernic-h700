@@ -398,5 +398,32 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
                          [82.79, 77.47, 71.49, 82.01, 79.47, 72.5, 72.55])
 
+    def test_shader_pair_has_more_common_draws(self):
+        for section, weight, intervals in [
+            ("tank", 1951, [37.76, 38.63]),
+            ("approach", 419, [40.07, 40.57]),
+        ]:
+            data = frames(csv_rows("renderer-gaps.csv"), csv_rows(section + "-draws.csv"), section)
+            runs = shared({k: data[k] for k in ("warm_copy", "warm_color")})
+            self.assertEqual({v["weight"] for v in runs.values()}, {weight})
+            self.assertEqual([round(v["ms"], 2) for v in runs.values()], intervals)
+
+    def test_queue_and_shader_options_at_shared_draw_counts(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("tank-draws.csv"), "tank")
+        names = ("combat_streams", "scratch", "long_copy", "near_slots", "branch_copy",
+                 "warm_copy", "warm_color", "queue_space")
+        runs = shared({k: data[k] for k in names})
+        self.assertEqual({v["weight"] for v in runs.values()}, {424})
+        self.assertEqual([round(v["ms"], 2) for v in runs.values()],
+                         [39.89, 38.25, 37.95, 37.82, 37.77, 39.24, 39.07, 38.53])
+        self.assertEqual([round(v["cpu_ms"], 2) for v in runs.values()],
+                         [33.41, 29.46, 29.35, 29.39, 29.41, 29.63, 29.64, 29.3])
+        self.assertEqual([round(v["queue_ms"], 2) for v in runs.values()],
+                         [0.85, 2.27, 2.35, 2.42, 2.28, 2.55, 2.59, 2.52])
+        self.assertEqual([round(v["vertex_ms"], 2) for v in runs.values()],
+                         [5.11, 6.25, 6.05, 5.82, 5.98, 7.03, 6.74, 6.55])
+        self.assertEqual([round(v["late_pct"], 2) for v in runs.values()],
+                         [82.1, 77.2, 70.44, 72.66, 72.43, 81.26, 80.73, 73.45])
+
 if __name__ == "__main__":
     unittest.main()

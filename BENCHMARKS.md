@@ -321,6 +321,9 @@ Run `python docs/check_renderer.py` to recompute the table from the frame interv
 | shared_spans | 24.24 | 23.19 | 21.71 | 59.15 | 78.14 | 112.92 | 544 / 562 |
 | near_slots | 24.12 | 23.68 | 22.05 | 56.43 | 67.04 | 75.86 | 555 / 571 |
 | branch_copy | 22.05 | 24.13 | 22.95 | 55.06 | 64.15 | 80.26 | 513 / 532 |
+| warm_copy | 22.10 | 24.88 | 22.69 | 50.61 | 69.05 | 86.60 | 512 / 550 |
+| warm_color | 21.97 | 24.80 | 23.35 | 52.41 | 68.03 | 94.45 | 514 / 545 |
+| queue_space | 24.12 | 24.25 | 21.84 | 54.03 | 73.86 | 86.22 | 547 / 585 |
 
 ### Full tank test
 
@@ -377,6 +380,9 @@ Run `python docs/check_renderer.py` to recompute the table from the frame interv
 | shared_spans | 172.61 | 26.02 | 21.27 | 49.51 | 59.98 | 112.92 | 3696 / 4492 |
 | near_slots | 172.37 | 28.70 | 22.05 | 46.42 | 56.12 | 112.70 | 2492 / 4947 |
 | branch_copy | 172.34 | 27.13 | 22.95 | 47.44 | 56.41 | 81.49 | 3321 / 4676 |
+| warm_copy | 170.57 | 26.13 | 17.50 | 51.85 | 62.51 | 91.66 | 3453 / 4457 |
+| warm_color | 172.05 | 27.02 | 22.29 | 47.80 | 57.21 | 117.06 | 3355 / 4649 |
+| queue_space | 170.94 | 25.75 | 17.54 | 52.70 | 65.79 | 211.91 | 3419 / 4401 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -551,6 +557,49 @@ The Scorpion sample starts after boarding. We checked the vehicle position and p
 | Firing from the barricade | 476–3,050 | 137.85 s | 18.68 | 15.75 |
 
 These two rows split the same 3,050 intervals shown above. They add no extra time to the sample.
+
+#### How do the transform queue and shader precision affect the Scorpion fight?
+
+These three trials used the same controller inputs, one transform worker, 480×360 rendering and stereo audio. We measured the moving approach and the full fight separately. The approach is included in the full fight. The tank can stop against a barrier while firing.
+
+- **warm_copy** uses the long vertex copies described below and prepares 96 materials before play.
+- **warm_color** uses the same executable and 96 materials as **warm_copy**, with an option that allows reduced precision in selected color calculations. Programs with alpha tests keep their precision. A shader hint cannot establish how the GPU executed it or whether images match.
+- **queue_space** allows up to 767 pending commands after the previous display copy completes. It keeps the 511 limit while a copy is outstanding and prepares 84 materials.
+
+| Trial | Preparation s | New materials in tank fight | Vertex checks |
+| --- | ---: | ---: | ---: |
+| warm_copy | 9.078 | 0 | 250,522 |
+| warm_color | 10.155 | 0 | 245,014 |
+| queue_space | 7.578 | 1 | 242,901 |
+
+Vertex checks count samples verified against the original calculation through each worker's last complete report, including loading. The comparison below uses the smallest sample count at each draw count shared by all 8 runs. The total weight is 424 frames. Draw counts cannot account for changes in the camera, enemy behavior or effects.
+
+| Trial | Interval ms | Graphics CPU ms | Queue wait ms | Vertex wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| combat_streams | 39.89 | 33.41 | 0.85 | 5.11 | 82.1% |
+| scratch | 38.25 | 29.46 | 2.27 | 6.25 | 77.2% |
+| long_copy | 37.95 | 29.35 | 2.35 | 6.05 | 70.4% |
+| near_slots | 37.82 | 29.39 | 2.42 | 5.82 | 72.7% |
+| branch_copy | 37.77 | 29.41 | 2.28 | 5.98 | 72.4% |
+| warm_copy | 39.24 | 29.63 | 2.55 | 7.03 | 81.3% |
+| warm_color | 39.07 | 29.64 | 2.59 | 6.74 | 80.7% |
+| queue_space | 38.53 | 29.30 | 2.52 | 6.55 | 73.4% |
+
+Through the last complete reports, including loading, **warm_color** marked color operations in 144 of 160 programs for reduced precision. **queue_space** published 142,647 of 7,857,079 commands with more than 511 pending.
+
+The **warm_copy** approach averaged 24.88 fps. The full fight averaged 26.13 fps with 3,453 of 4,457 frames late. The slowest five seconds averaged 17.50 fps.
+
+The **warm_color** approach averaged 24.80 fps. The full fight averaged 27.02 fps with 3,355 of 4,649 frames late. The slowest five seconds averaged 22.29 fps.
+
+The **queue_space** approach averaged 24.25 fps. The full fight averaged 25.75 fps with 3,419 of 4,401 frames late. The slowest five seconds averaged 17.54 fps.
+
+**The larger queue still missed the frame budget.** Its one new combat material appeared at tank interval 2,668, the longest interval of the run at 211.91 ms. The 120 frames before it averaged 37.05 ms and the next 120 averaged 36.70 ms. Both exceed the 33.33 ms budget.
+
+**The color hint did not give a consistent speedup.** Compare just the two runs of the same executable with `python tools/cairo_load.py --section tank warm_copy warm_color`. At the draw counts these runs shared, the mean interval rose from 37.76 to 38.63 ms and the share of late frames rose from 71.09% to 82.90%. This comparison has a weight of 1,951 frames. For the moving approach, the same comparison uses 419 frames and the interval rose from 40.07 to 40.57 ms. Enemy behavior and effects varied between runs.
+
+The tester build is unchanged.
+
+The approach comparison has a total weight of 181 frames at an average of 243.78 draws. Run `python tools/cairo_load.py --section approach combat_streams scratch long_copy near_slots branch_copy warm_copy warm_color queue_space` to reproduce it. Use `--section tank` for the table above.
 
 #### Do shorter copies and compiler profiles help the Scorpion fight?
 
