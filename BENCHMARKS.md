@@ -236,6 +236,30 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does changing code layout improve Halo 2 on the RG CubeXX?
+
+The fastest layout averaged **26.50 fps** over 122.30 seconds of driving the Scorpion through Metropolis. Its slowest five seconds averaged **21.55 fps**, and 2,388 of 3,241 frame intervals exceeded 33.33 ms. This test falls short of a steady 30 fps. The player build is unchanged.
+
+The two experimental builds use the same game functions as **bridge_texture_table**. Only their placement in the executable changes. **bridge_density** puts frequently used code first, giving priority to smaller functions. **bridge_neighbors** also keeps functions that often run together close in memory. Both use a separate sample of the same mission to choose the order.
+
+| Trial | Stretches | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 1 | 122.36 | 25.91 | 25.90 | 21.76 | 88.28 | 2,512 / 3,221 |
+| bridge_density | 2 | 160.60 | 26.11 | 26.11 | 20.47 | 96.07 | 3,084 / 4,194 |
+| bridge_neighbors | 1 | 122.30 | 26.50 | 26.50 | 21.55 | 89.65 | 2,388 / 3,241 |
+
+Each build ran once with the same controller input routine, 480×360 scene, stereo sound and 96 prepared materials. None compiled new materials during the measured drive. The two **bridge_density** stretches are separate attempts. The time between attempts is excluded. Its last movement marker extended one frame past the final complete timing block. All columns use only recorded intervals. The moving columns use sections faster than 0.5 game units per second.
+
+The table below compares similar draw counts across the three runs. The shared groups have an effective sample size of 2,575 at 257.41 draws per frame. **bridge_neighbors** saved 0.70 ms per frame relative to the control. The graphics worker spent less time waiting for commands, while its own CPU time increased slightly. Different enemy behavior and effects can change these results. Times are in milliseconds and can overlap.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 38.54 | 27.96 | 4.98 | 5.58 | 15.65 | 78.34% |
+| bridge_density | 38.93 | 29.31 | 3.57 | 5.91 | 16.27 | 77.42% |
+| bridge_neighbors | 37.84 | 28.20 | 3.84 | 5.74 | 15.75 | 74.80% |
+
+Run `python tools/drive_motion.py` to check the movement totals and `python tools/cairo_load.py --section advance bridge_texture_table bridge_density bridge_neighbors` to reproduce the comparison.
+
 ### Can graphics scheduling keep the Metropolis tank fight at 30 fps?
 
 **None of the four graphics scheduling changes held 30 fps.** The tank averaged 24.75 to 26.16 fps while moving. The fastest run covered only 60.16 seconds of movement, about half the control’s 122.36 seconds.

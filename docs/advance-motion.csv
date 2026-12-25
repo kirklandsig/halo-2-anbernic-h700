@@ -102,3 +102,6 @@ bridge_grouped,1,1822,1872,slow
 bridge_grouped,1,1873,3198,moving
 bridge_grouped,1,3199,3274,slow
 bridge_grouped,1,3275,3858,moving
+bridge_density,1,1,2862,moving
+bridge_density,2,1,1332,moving
+bridge_neighbors,1,1,3241,moving
