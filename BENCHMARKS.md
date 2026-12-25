@@ -229,6 +229,10 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | completed | 22.16 | 21.53 | 20.67 | 58.89 | 76.14 | 88.14 | 476 / 477 |
 | larger | 22.01 | 23.85 | 22.39 | 58.49 | 67.80 | 87.86 | 463 / 525 |
 | packed | 24.19 | 23.15 | 21.52 | 58.35 | 80.83 | 110.95 | 528 / 560 |
+| pixel_blocks | 22.09 | 24.94 | 22.53 | 54.03 | 69.50 | 93.31 | 465 / 551 |
+| prefetch | 22.18 | 24.98 | 22.43 | 54.25 | 69.62 | 93.31 | 474 / 554 |
+| borrow | 22.16 | 23.92 | 22.45 | 56.06 | 72.08 | 115.21 | 491 / 530 |
+| repeat_table | 24.12 | 24.87 | 21.64 | 54.96 | 69.03 | 118.04 | 506 / 600 |
 
 ### Full tank test
 
@@ -254,6 +258,10 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | completed | 174.42 | 25.20 | 19.48 | 51.73 | 62.75 | 91.02 | 3805 / 4396 |
 | larger | 176.51 | 25.36 | 21.86 | 52.26 | 62.44 | 91.52 | 4034 / 4476 |
 | packed | 176.79 | 24.85 | 20.66 | 53.88 | 64.26 | 128.99 | 3810 / 4393 |
+| pixel_blocks | 173.45 | 23.10 | 15.76 | 61.05 | 73.82 | 137.99 | 3854 / 4006 |
+| prefetch | 175.22 | 22.92 | 15.12 | 59.53 | 70.85 | 130.81 | 3810 / 4016 |
+| borrow | 174.60 | 26.32 | 22.03 | 49.94 | 62.16 | 115.21 | 3491 / 4596 |
+| repeat_table | 174.64 | 24.38 | 19.05 | 54.57 | 64.16 | 118.04 | 3946 / 4257 |
 
 The model limit alone retained the original lighting. That version averaged 20.23 fps while moving, between the original 17.87 and the lighter preset's 22.10 fps. Both preset tests started with the same 66 materials. More repeats would be needed to isolate lighting cost from changes in the action.
 
@@ -307,6 +315,68 @@ The **packed** trial checked four positions at once and copied eligible vertices
 #### Does the larger table still play through the Cairo boarding fight?
 
 The regular controller build (**larger_player**) reached two later checkpoints and recorded 101,282 vertex comparisons with zero differences. The 60.18-second sample averaged 32.58 fps, with a 27.86 fps five-second low. Of 1,961 frame intervals, 519 exceeded the 30 fps budget. The longest took 112.01 ms. No large batch triggered here, so this checks progression only. This one test cannot rule out a later freeze.
+
+#### Can the game avoid repeated work on the bridge?
+
+Each trial starts with the **larger** table. The counters below include loading and end at the last complete report. The timing tables use the same sections of the drive as before.
+
+* [pixel_blocks](docs/bridge-pixel_blocks.csv) compared 2,956 bytes of graphics settings in blocks, stopping at the first difference. Of 3,801,088 comparisons, 2,669,386 matched. The original routine agreed on all 33,760 sampled checks.
+* [prefetch](docs/bridge-prefetch.csv) asked the CPU to cache the start of long, contiguous vertex streams before copying. There were 1,679,424 requests across 2,621,440 batches. One batch can have several streams.
+* [borrow](docs/bridge-borrow.csv) kept the previous settings for up to 31 consecutive draws when the relevant inputs matched. It reused 622,197 of 2,752,512 requests. Rebuilding the settings independently agreed on 17,785 checks.
+
+This table compares the bridge approach at draw counts shared by all five runs. This changes the weights compared with a two-run comparison. Graphics CPU time covers the graphics thread alone. It overlaps the game thread.
+
+| Trial | Frame interval (ms) | Graphics CPU (ms) | Late at 30 fps |
+| --- | ---: | ---: | ---: |
+| larger | 41.32 | 34.11 | 86.8% |
+| pixel_blocks | 40.32 | 34.03 | 85.9% |
+| prefetch | 40.13 | 33.55 | 86.9% |
+| borrow | 41.42 | 33.87 | 91.6% |
+| repeat_table | 40.38 | 33.73 | 87.7% |
+
+#### How much does the fight change the result?
+
+The [tank draw counts](docs/tank-draws.csv) cover the full drive, including the approach. For the original **campaign** and **larger** trials, matching the distribution of draw counts changed the gap between them. At 312.08 draws per frame, the mean interval fell from 41.63 to 40.11 ms. Comparing only frames at the same draw count still leaves differences in what is visible, the amount of geometry and the game simulation.
+
+The five trials below share a different distribution averaging 283.97 draws per frame. For each count present in all five, the comparison uses every observation at that count and weights the group by the smallest number of observations across runs.
+
+| Full drive | Frame interval (ms) | Graphics CPU (ms) | Queue wait (ms) | Vertex wait (ms) | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| larger | 40.23 | 34.85 | 0.43 | 4.14 | 89.0% |
+| pixel_blocks | 41.77 | 35.13 | 0.79 | 5.23 | 89.6% |
+| prefetch | 41.05 | 34.38 | 0.63 | 5.36 | 87.6% |
+| borrow | 40.97 | 33.90 | 0.64 | 5.84 | 88.2% |
+| repeat_table | 40.51 | 34.51 | 0.61 | 4.70 | 89.4% |
+
+Run `python tools/cairo_load.py --section tank larger pixel_blocks prefetch borrow repeat_table` to reproduce the comparison. The five-second lows in the main table include every interval from the actual route.
+
+We used the same executable, checkpoint and input script twice (**larger** and **repeat_table**). The mix of frames changes even with identical inputs. To show the scale of the difference, this table counts frames with 360 or more draws. That cutoff describes the observed upper range. It is not a rendering limit.
+
+| Trial | Full drive frames | At least 360 draws | Of those, late | Of those, graphics CPU over 33.33 ms |
+| --- | ---: | ---: | ---: | ---: |
+| larger | 4,476 | 10 | 9 | 9 |
+| pixel_blocks | 4,006 | 1,614 | 1,608 | 1,601 |
+| prefetch | 4,016 | 1,954 | 1,936 | 1,881 |
+| borrow | 4,596 | 0 | 0 | 0 |
+| repeat_table | 4,257 | 82 | 82 | 81 |
+
+That build averaged 25.36 and 24.38 fps, with five-second lows of 21.86 and 19.05 fps. Comparing just those two drives at the same mix of draw counts gives 39.79 and 40.71 ms per frame. Battle timing and visibility can move a result even before a code change.
+
+**borrow** had the highest full-drive average at 26.32 fps. Its slowest five seconds averaged 22.03 fps, and 3,491 of 4,596 intervals exceeded the 30 fps budget. There were no frames in this run with 360 or more draws. Across the five matched trials, graphics CPU time fell to 33.90 ms with reuse, but waiting for vertices took 5.84 ms and the frame interval remained 40.97 ms. There is no clear full-drive improvement over the larger table alone. The player build is unchanged.
+
+#### Does the upstream ARM64 vertex code work on this test bench?
+
+The [Linux ARM64 change](https://github.com/kirklandsig/halo2-decompiled/pull/2391) passed the [standalone vertex test at 9c2f2d3](https://github.com/kirklandsig/halo2-decompiled/blob/9c2f2d3f7b31adf31be4137967f0014a5b913ebb/port/graphics/host/program_test.c) under QEMU with a Cortex-A53 CPU model. Across 4,000 randomized programs, the generated ARM64 instructions handled 51,919 blocks with zero vertex differences from the loop implementation. The test used the upstream program and code memory modules with a local graphics state and logging adapter.
+
+The 32-bit ARM build has a separate arithmetic issue in this isolated test. With NEON and the default floating-point mode, three checks failed. The row test alone reported 337 vertices that differed from running one vertex at a time. Two independent rebuilds passed the same 4,000 programs under QEMU's ARM32 max CPU model.
+
+| ARM32 arithmetic in the test | Flush tiny inputs and results to zero | Failed checks |
+| --- | --- | ---: |
+| NEON | Off | 3 |
+| NEON | On | 0 |
+| Scalar VFPv4 | Off | 0 |
+
+These are comparisons within each build. They do not establish that either workaround preserves the intended values between builds. The handheld player still uses its existing 32-bit engine and unchanged arithmetic settings. We have no campaign frame rate for this upstream ARM64 code.
 
 #### Which thread needs the most time?
 

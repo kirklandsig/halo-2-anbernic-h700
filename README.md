@@ -12,6 +12,8 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
+**Outdoor combat still drops below 30 fps.** In a separate 480×360 Metropolis experiment, the Scorpion drive averaged **25.36 fps** over 176.51 seconds. The slowest five seconds averaged **21.86 fps**. The renderer could send larger groups of quads directly to the GPU. This test used reduced detail and lighting effects. [See how the renderer changed](BENCHMARKS.md#why-did-so-many-quads-use-the-cpu-on-the-bridge).
+
 In the December 24 A500 build, the first **Cairo Station** firefight averaged **33.25 fps** after playing through the Armory on a fresh profile. The slowest five seconds averaged **26.57 fps**. Loading a checkpoint in a new process gave **31.44 fps** with a five-second low of **23.06 fps**. Peak sampled space in the temporary map cache fell from **245.2 MiB to 11.8 MiB** in the checkpoint test. [Compare both routes and the freezing report](BENCHMARKS.md#cairo-station-map-cache).
 
 On December 23, 2026, the longer campaign route averaged **34.72 fps** during scripted control. Its first Cairo Station fight averaged **26.59 fps**. Starting a new process and loading a checkpoint produces a different workload. The standard r1635 build averaged **24.07 fps** in that test.

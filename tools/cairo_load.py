@@ -89,7 +89,7 @@ def shared(runs, minimum=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runs", nargs="*", help="Run labels for the selected section (default all)")
-    parser.add_argument("--section", choices=("cairo", "approach"), default="cairo")
+    parser.add_argument("--section", choices=("cairo", "approach", "tank"), default="cairo")
     parser.add_argument("--min-draws", type=int, default=0)
     args = parser.parse_args()
     runs = frames(csv_rows("renderer-gaps.csv"), csv_rows(args.section + "-draws.csv"), args.section)

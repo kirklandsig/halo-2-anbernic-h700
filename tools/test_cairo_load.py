@@ -112,6 +112,55 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual([r["weight"] for r in runs.values()], [371, 371])
         self.assertEqual([round(r["ms"], 2) for r in runs.values()], [42.30, 43.34])
 
+    def test_bridge_counters(self):
+        cases = [('pixel_blocks', 3801088), ('prefetch', 2621440), ('borrow', 2752512)]
+        for trial, stop in cases:
+            rows = list(csv_rows("bridge-" + trial + ".csv"))
+            prior = [0] * len(rows[0])
+            for i, row in enumerate(rows):
+                current = list(map(int, row.values()))
+                step = [x - y for x, y in zip(current, prior)]
+                self.assertGreaterEqual(min(step), 0)
+                if trial == "pixel_blocks":
+                    self.assertEqual(current[1], 65536 * i if i else 4096)
+                    self.assertLessEqual(sum(step[2:5]), step[1])
+                    self.assertEqual(current[5], 4096 + (current[1] - 4096) // 128)
+                    self.assertEqual(current[6], 0)
+                elif trial == "prefetch":
+                    self.assertEqual(step[1], 262144)
+                    self.assertLessEqual(step[2], step[1] * 16)
+                else:
+                    self.assertEqual(step[1], 65536)
+                    self.assertEqual(sum(step[2:4]), step[1])
+                    self.assertLessEqual(step[4], step[3])
+                    self.assertEqual(current[5], 0)
+                prior = current
+            self.assertEqual(prior[1], stop)
+
+    def test_bridge_draw_load(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("approach-draws.csv"), "approach")
+        runs = shared({k: data[k] for k in ['larger', 'pixel_blocks', 'prefetch', 'borrow', 'repeat_table']})
+        self.assertEqual([r["weight"] for r in runs.values()], [229, 229, 229, 229, 229])
+        self.assertEqual([round(r["ms"], 2) for r in runs.values()], [41.32, 40.32, 40.13, 41.42, 40.38])
+        self.assertEqual([round(r["cpu_ms"], 2) for r in runs.values()], [34.11, 34.03, 33.55, 33.87, 33.73])
+
+    def test_tank_draw_load(self):
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("tank-draws.csv"), "tank")
+        self.assertEqual(set(data), set(['campaign', 'packed', 'larger', 'pixel_blocks', 'prefetch', 'borrow', 'repeat_table']))
+        high_draws = {'larger': (4476, 10, 9, 9), 'pixel_blocks': (4006, 1614, 1608, 1601), 'prefetch': (4016, 1954, 1936, 1881), 'borrow': (4596, 0, 0, 0), 'repeat_table': (4257, 82, 82, 81)}
+        for name, summary in high_draws.items():
+            dense = [s for s in data[name] if s.draws >= 360]
+            late = sum(s.elapsed_ns * 30 > 1_000_000_000 for s in dense)
+            cost = sum(s.graphics_cpu_us * 30 > 1_000_000 for s in dense)
+            self.assertEqual((len(data[name]), len(dense), late, cost), summary)
+        original = shared({k: data[k] for k in ("campaign", "larger")})
+        self.assertEqual([r["weight"] for r in original.values()], [1891, 1891])
+        self.assertEqual([round(r["ms"], 2) for r in original.values()], [41.63, 40.11])
+        runs = shared({k: data[k] for k in ['larger', 'pixel_blocks', 'prefetch', 'borrow', 'repeat_table']})
+        self.assertEqual([r["weight"] for r in runs.values()], [550, 550, 550, 550, 550])
+        self.assertEqual([round(r["ms"], 2) for r in runs.values()], [40.23, 41.77, 41.05, 40.97, 40.51])
+        self.assertEqual([round(r["late_pct"], 2) for r in runs.values()], [89.04, 89.59, 87.55, 88.24, 89.42])
+
     def test_memory_checks(self):
         columns = ("frames", "checks", "drains", "no_reference", "known_complete", "locked")
         previous = [0] * len(columns)
