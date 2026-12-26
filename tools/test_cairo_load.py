@@ -459,10 +459,12 @@ class CairoDraws(unittest.TestCase):
         self.assertEqual(set(runs), {
             "boarding_84", "boarding_96", "direct_blocks", "direct_palette",
             "linear_640", "linear_896", "repeat_640", "repeat_896",
+            "single_worker", "second_worker",
         })
         for name, count, new, peak in [
             ("boarding_84", 2048, 10, 7), ("boarding_96", 1906, 0, 0),
             ("direct_blocks", 2149, 0, 0), ("direct_palette", 2336, 0, 0),
+            ("single_worker", 1588, 0, 0), ("second_worker", 1727, 0, 0),
         ]:
             materials = [int(row["new_materials"]) for row in counters if row["run"] == name]
             longest = max(range(count), key=lambda i: runs[name][i].elapsed_ns)
@@ -514,6 +516,26 @@ class CairoDraws(unittest.TestCase):
             self.assertEqual(sum(frame.draws >= 300 for frame in sample), heavy)
             self.assertEqual(matched[name]["weight"], 50)
             self.assertEqual(round(matched[name]["ms"], 2), duration)
+
+
+    def test_second_vertex_worker(self):
+        import itertools
+
+        runs = frames(csv_rows("renderer-gaps.csv"), csv_rows("boarding-draws.csv"), "boarding")
+        names = ("single_worker", "second_worker")
+        matched = shared({name: runs[name] for name in names}, 300)
+        for name, count, late, streak, peak, expected in [
+            ("single_worker", 1588, 962, 129, 81.56, [942, 486, 338.61, 42.96, 84.95, 2.81, 6.77, 33.30]),
+            ("second_worker", 1727, 871, 119, 87.93, [570, 486, 338.61, 41.89, 86.28, 3.95, 4.70, 32.39]),
+        ]:
+            gaps = [r.elapsed_ns for r in runs[name]]
+            misses = [ns * 30 > 10**9 for ns in gaps]
+            self.assertEqual(len(gaps), count)
+            self.assertEqual(sum(misses), late)
+            self.assertEqual(max(len(list(g)) for k, g in itertools.groupby(misses) if k), streak)
+            self.assertEqual(round(max(gaps) / 1e6, 2), peak)
+            keys = ("samples", "weight", "draws", "ms", "late_pct", "queue_ms", "vertex_ms", "cpu_ms")
+            self.assertEqual([round(matched[name][k], 2) for k in keys], expected)
 
 
 if __name__ == "__main__":

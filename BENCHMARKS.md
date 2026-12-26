@@ -572,6 +572,30 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
 
+#### Can a second vertex worker smooth out Cairo Station?
+
+**The extra worker shortened vertex waits by 2.07 ms, but more busy frames missed 30 fps.** At the same draw counts, the average frame interval fell by 1.07 ms. The slowest frame also got longer. These two runs give us a reason to investigate queue delays before changing the default.
+
+Both tests start at the boarding checkpoint on the RG CubeXX. They use the same controller routine, 480×360 scene, stereo sound, 896 texture slots and 97 prepared materials. The second build sends some larger vertex jobs to a helper when the first worker has a backlog. Both runs fired the rifle, spent all reserve ammunition and reached two later checkpoints. The camera faced cover for part of the second run, reducing the number of busy frames.
+
+| Boarding fight | Mean fps | Low 1 s | Low 5 s | Worst ms | Late / total | Longest late streak | Frames at 300+ draws |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| One worker | 26.36 | 15.32 | 16.79 | 81.56 | 962 / 1,588 | 129 | 942 |
+| Two workers | 28.66 | 16.13 | 18.76 | 87.93 | 871 / 1,727 | 119 | 570 |
+
+The comparison below includes draw counts of 300 or more that occurred in both runs. Each count gets the smaller of its two frequencies as its weight. That gives a total weight of 486 and a mean of 338.61 draws. Enemy positions and effects can still differ. The wait and CPU columns measure portions of overlapping work, so adding them would overstate frame time.
+
+| Same draw counts | Frame ms | Vertex wait ms | Queue wait ms | Graphics CPU ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One worker | 42.96 | 6.77 | 2.81 | 33.30 | 84.95% |
+| Two workers | 41.89 | 4.70 | 3.95 | 32.39 | 86.28% |
+
+All 100,477 sampled vertices in the first trial agreed with the reference. The second trial checked 72,517 on the primary worker and 26,949 on the helper with zero differences. These counters include loading. Reproduce the timing comparison from the repository root with the following command.
+
+```sh
+python -B tools/cairo_load.py --section boarding --min-draws 300 single_worker second_worker
+```
+
 #### Does a larger texture table help the Cairo boarding fight?
 
 **The larger table helped at the door.** With 896 slots the first 100 frames took 3.22 and 3.49 seconds, down from 4.51 and 4.23 seconds with 640 slots. Both larger-table runs also spent fewer frames above 33.33 ms. They encountered fewer busy frames, and the faster build at matched draw counts switched on the repeat. Neither size held 30 fps throughout the fight.
