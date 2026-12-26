@@ -241,3 +241,7 @@ bridge_seed_table,1,4559,4612,slow
 bridge_seed_math,1,1,2368,moving
 bridge_seed_math,1,2369,2470,slow
 bridge_seed_math,1,2471,2991,moving
+bridge_tail_math,1,1,2642,moving
+bridge_tail_math,1,2643,2707,slow
+bridge_tail_math,1,2708,3212,moving
+bridge_tail_table,1,1,2863,moving

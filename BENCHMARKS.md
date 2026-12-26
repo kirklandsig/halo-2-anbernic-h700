@@ -236,6 +236,34 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does combining more Halo 2 draws keep Metropolis at 30 fps?
+
+**No. The two new builds averaged 26.27 and 25.04 fps on the RG CubeXX.** Their slowest five seconds averaged 21.23 and 19.54 fps. The player download is unchanged.
+
+Each material has space for 32 vertex shader constants. The two **tail** builds clear the slots the shader never reads. This lets the renderer combine more adjacent draws after comparing the full set of constants and checking the other render state. **math** computes the initial estimates in the shader. **table** reads them from a lookup table.
+
+| Trial | Stretches | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_seed_math | 1 | 120.34 | 24.01 | 24.05 | 18.34 | 80.13 | 2,475 / 2,991 |
+| bridge_seed_table | 1 | 70.10 | 26.36 | 26.77 | 19.58 | 112.72 | 3,304 / 4,612 |
+| bridge_tail_math | 1 | 120.24 | 26.17 | 26.27 | 21.23 | 94.48 | 2,357 / 3,212 |
+| bridge_tail_table | 1 | 114.32 | 25.04 | 25.04 | 19.54 | 97.98 | 2,429 / 2,863 |
+
+Both new runs kept the 480 × 360 scene, stereo audio and CPU clipping. All 109 materials were ready before combat. Independent CPU checks agreed on 235,193 and 216,705 sampled vertices. Through the last counter report, including loading, the share of eligible operations combined rose from 9,878 of 548,864 to 72,595 of 589,824 with shader math. With the table it rose from 12,983 of 737,280 to 63,637 of 573,440.
+
+Matching draw counts across all four combat stretches gives an effective sample of 1,455 frames at 335.20 draws per frame. Times are in milliseconds and may overlap. With the table, the GL time saved was smaller than the extra time waiting for commands and vertices.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_seed_math | 40.91 | 31.61 | 5.54 | 3.53 | 18.42 | 82.59% |
+| bridge_seed_table | 38.47 | 32.51 | 2.59 | 3.01 | 19.31 | 74.09% |
+| bridge_tail_math | 39.56 | 31.27 | 4.30 | 3.70 | 18.27 | 81.62% |
+| bridge_tail_table | 40.91 | 31.77 | 4.69 | 4.23 | 18.40 | 90.72% |
+
+The table reference spent 102.20 seconds at low speed. For a closer comparison, we paired moving frames above 0.5 game units per second in 10-unit bridge segments and groups of ten draws. With shader math, the interval fell from 40.88 to 40.01 ms, but the late share rose from 78.42% to 81.45% at an effective weight of 1,031 frames. With the table, the interval rose from 37.93 to 40.88 ms at a weight of 547. Neither pair shows a consistent pacing gain.
+
+Run `python tools/drive_motion.py` for movement and `python tools/cairo_load.py --section advance bridge_seed_math bridge_seed_table bridge_tail_math bridge_tail_table` to reproduce the four-way draw comparison.
+
 ### Do GPU reciprocal estimates improve Metropolis frame pacing?
 
 **The lookup table reduced the wait for vertex work. The RG CubeXX still missed the 30 fps deadline in 3,304 of 4,612 combat frames with this build.** The player download is unchanged.

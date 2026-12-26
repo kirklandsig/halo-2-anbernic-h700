@@ -14,7 +14,7 @@
 
 **Can Halo 2 hold 30 fps in Metropolis?** The RG CubeXX still drops below 30 in outdoor combat. Across 21 experimental 480×360 tank runs, the fastest averaged **28.70 fps** over 172.37 seconds. Its slowest five seconds averaged **22.05 fps**, and 2,492 of 4,947 frame intervals exceeded 1/30 second. The tank stopped at a barrier and kept firing. The moving approach averaged **23.68 fps**. These tests use reduced model detail and lighting effects.
 
-The [latest Metropolis tank tests](BENCHMARKS.md#do-gpu-reciprocal-estimates-improve-metropolis-frame-pacing) averaged **26.77 fps** with a GPU lookup table and **24.05 fps** with shader calculations. The slowest five seconds averaged **19.58 and 18.34 fps**. Neither sustained 30 fps.
+The latest [Metropolis tank tests](BENCHMARKS.md#does-combining-more-halo-2-draws-keep-metropolis-at-30-fps) averaged **26.27 and 25.04 fps** on the RG CubeXX. The slowest five seconds averaged **21.23 and 19.54 fps**. Combining more draws did not keep frame times below 33.33 ms.
 
 In the [Metropolis work sharing tests](BENCHMARKS.md#can-halo-2-use-waiting-time-to-speed-up-the-metropolis-tank-fight), the fastest experimental run averaged **27.36 fps** while driving the Scorpion. Its slowest five seconds averaged **23.60 fps**. That run missed 2,975 of 4,290 deadlines across the fight.
 
