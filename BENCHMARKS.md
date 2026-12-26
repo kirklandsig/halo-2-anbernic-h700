@@ -236,6 +236,28 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does sharing draw data get the Metropolis tank fight to 30 fps?
+
+**The RG CubeXX still drops below 30 fps.** A918 reused the same triangle indices for rectangular effects. It avoided 47.1 MB of copying through the last counter report, with 6,911 index checks and 212,225 sampled vertices matching the original path.
+
+| Tank test | Mean fps | Lowest 1 s | Lowest 5 s | Longest frame | Late / total | Matched frame time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A894 baseline | 27.54 | 19.58 | 23.37 | 87.53 ms | 2,040 / 3,315 | 37.34 ms |
+| A918 shared indices | 26.69 | 17.69 | 21.73 | 120.80 ms | 2,953 / 4,284 | 37.21 ms |
+
+Each test ran once. The last column compares moving and firing sections in 85 shared groups by bridge position and draw count, weighted by the smaller sample in each group (total weight 930). A difference of 0.13 ms is too small to establish a speedup from these runs.
+
+### How much does handing off draw work cost on the CubeXX?
+
+A944 kept the original renderer in charge. A separate thread inspected copies while the game ran. The test rotated the three modes in blocks of 16 frames and compared 88 complete sets in combat, giving 1,408 frames per mode.
+
+| Recording mode | Extra game CPU per frame | Mean wait at frame boundary | Longest wait |
+| --- | ---: | ---: | ---: |
+| Copy draw data only | 0.88 ms | 0.10 ms | 12.83 ms |
+| Also copy graphics settings | 1.60 ms | 0.11 ms | 5.25 ms |
+
+The reference mode recorded counts without sending copies. Both transfers exclude vertex data. A946 separately sampled 142 combat frames. Indexed draws read about 848 KiB of vertex attributes per frame across 271 memory pages on average. Of those pages, 99.14% also appeared 32 frames earlier. Matching addresses alone cannot prove the bytes stayed the same. The renderer still takes fresh vertex data for each draw. These were diagnostic builds. The player download is unchanged.
+
 ### Does Halo 2 hold 30 fps during Cairo Station boarding?
 
 **All four RG CubeXX runs averaged over 30 fps, and all four dipped below it in combat.** A936 reached two checkpoints with the HUD visible and ammunition counting down. It combined 843,039 quad submissions with earlier draws in the same queue by the last counter report. All 104,022 sampled vertex checks agreed.
