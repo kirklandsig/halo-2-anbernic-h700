@@ -236,6 +236,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does keeping CPU work in local memory help on the Metropolis bridge?
+
+**It helps in the opening fight, but the bridge still drops below 30 fps.** The two tests with CPU buffers took 39.94 and 39.15 ms per frame in matching parts of the opening. The same control build took 40.56 and 42.36 ms on two runs. The variation between runs makes it hard to rank the smaller differences.
+
+The game draws part of the scene on the CPU. In two diagnostic runs, eight recurring triangle strips took 4.52 ms of CPU time per frame when read back from shared graphics memory and 0.58 ms in the existing CPU buffer. Those figures cover 608 and 672 frames with the same draw sizes. Both used the same geometry and effects settings. The timing probes were removed for the four runs below.
+
+| RG CubeXX run | Fight fps | Lowest 5 s | Late frames | Worst frame | Matched opening | Matched combat |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A894 control | 27.54 | 23.37 | 2,040 / 3,315 | 87.53 ms | 40.56 ms | 38.79 ms |
+| A958 repeat | 25.48 | 20.14 | 2,813 / 3,680 | 84.60 ms | 42.36 ms | 41.09 ms |
+| A966 CPU buffer for nonlinear targets | 25.95 | 21.10 | 2,598 / 3,380 | 92.95 ms | 39.94 ms | 39.75 ms |
+| A968 all synchronous stream draws, partial route | 26.77 | 21.71 | 3,572 / 4,615 | 113.95 ms | 39.15 ms | 38.32 ms |
+
+The first four metrics cover the entire recorded fight, including stops. A968 covered only part of the bridge. The tank spent 104.25 seconds near a blockage and averaged 25.92 fps during its 68.14 seconds of movement. The last two columns compare moving and firing within the same 10-unit stretch and 10-draw band. Each group is weighted by its smallest count across all four runs. The opening had 21 shared groups (weight 128). The overlap across all four runs had 30 (weight 191). A steady 30 fps requires every frame to finish within 33.33 ms.
+
 ### How much does the Metropolis tank fight vary between runs?
 
 **The same build averaged 27.54 fps and 25.48 fps on two trips across the bridge.** Its slowest five seconds fell from 23.37 to 20.14 fps. Even in sections with similar draw counts, the repeat took 2.11 ms longer per frame. Both runs fell short of a steady 30 fps. A956 used compact Thumb-2 instructions in 410 game functions. Its result fell between the two runs, so these tests cannot establish a speedup.
