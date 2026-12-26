@@ -600,6 +600,30 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
 
+#### Does skipping empty command buffers help Halo 2 on the CubeXX?
+
+**Both runs averaged over 30 fps on Cairo Station. Both fell below 16 fps for their slowest second.** The early return skipped 23,068,672 empty command buffers through the last full counter report, including loading. It gave a better five-second low. In the busiest parts of this test the original renderer was faster.
+
+These runs use a revised route around the pillar near the boarding door, with the same controller routine, 480×360 scene, stereo audio and 97 prepared materials in both. Both runs fired the rifle, reached two more checkpoints and compiled no new materials during the measured fight. Enemy positions and ammunition use varied. Compare these two runs to each other since the earlier vertex tests used different movement.
+
+| Boarding fight | Mean fps | Low 1 s | Low 5 s | Worst ms | Late / total | Longest late streak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 33.44 | 15.82 | 18.77 | 89.65 | 573 / 2,015 | 102 |
+| Skip empty buffers | 32.41 | 15.31 | 20.08 | 102.19 | 619 / 1,952 | 90 |
+
+At 300 draws or more, the runs share 60 distinct draw counts. Weighting each count by the smaller frequency gives a total weight of 189 and a mean of 323.56 draws. A late frame takes longer than 1/30 second.
+
+| Same draw counts | All frames at 300+ draws | Frame ms | Vertex wait ms | Queue wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 357 | 41.85 | 5.14 | 2.85 | 78.99% |
+| Skip empty buffers | 280 | 45.52 | 7.06 | 4.42 | 86.70% |
+
+All 87,167 and 94,053 sampled vertices agreed with the reference. The early return remains experimental. Reproduce the comparison from the repository root.
+
+~~~sh
+python -B tools/cairo_load.py --section boarding --min-draws 300 boarding_aim empty_commands
+~~~
+
 #### Can vertex reuse or fewer output copies improve Cairo Station?
 
 **The original single worker had the lowest frame times in heavy combat.** Reusing decoded inputs saved work on 61.92% of observed vertices. Writing final outputs in the transform routine gave the best five-second low. Both experiments took longer per frame at the same busy draw counts.
