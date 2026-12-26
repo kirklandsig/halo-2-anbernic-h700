@@ -572,6 +572,32 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
 
+#### Does keeping unrelated draws together help Cairo Station?
+
+**The full route improved by 2.12 fps, but busy frames at the same draw counts improved by just 0.24 ms.** In that comparison, the share of frames over the 33.33 ms budget increased by 2.86 percentage points. The player setting stays unchanged.
+
+When a texture is deleted, the first build submits any pending draws immediately. The second can keep the batch open if none of those draws needs the texture. It still submits the batch for active queries, render targets and any uncertain cases. Through the last sample, it kept draws together on 21 of 128 texture deletions.
+
+Both runs started at the boarding checkpoint on the RG CubeXX with the same controller routine, 480×360 scene, stereo audio, 896 texture slots and 97 prepared materials. Both spent all reserve ammunition and reached two more checkpoints. The second run had fewer heavy frames. No additional material compiled during either fight.
+
+| Submission rule | Mean fps | Low 1 s | Low 5 s | Worst ms | Late / total | Longest late streak | Frames at 300+ draws |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Always flush | 26.65 | 15.69 | 17.93 | 90.86 | 927 / 1,605 | 109 | 927 |
+| Check texture use | 28.77 | 20.36 | 22.83 | 80.31 | 855 / 1,734 | 93 | 626 |
+
+Each shared draw count of 300 or more gets the smaller of its two frequencies as its weight. The total weight is 493 frames, with 344.40 draws on average. Enemy positions and effects can still vary. The CPU and wait times overlap.
+
+| Same draw counts | Frame ms | Vertex wait ms | Queue wait ms | Graphics CPU ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Always flush | 40.90 | 5.16 | 2.01 | 33.32 | 79.56% |
+| Check texture use | 40.66 | 4.80 | 1.87 | 33.64 | 82.42% |
+
+The vertex checks found zero differences across 98,950 and 99,450 sampled vertices, including loading. Run this comparison from the repository root.
+
+```sh
+python -B tools/cairo_load.py --section boarding --min-draws 300 flush_before_delete flush_if_used
+```
+
 #### Can a second vertex worker smooth out Cairo Station?
 
 **The extra worker shortened vertex waits by 2.07 ms, but more busy frames missed 30 fps.** At the same draw counts, the average frame interval fell by 1.07 ms. The slowest frame also got longer. These two runs give us a reason to investigate queue delays before changing the default.
