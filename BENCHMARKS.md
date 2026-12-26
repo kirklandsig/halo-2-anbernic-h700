@@ -236,6 +236,36 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does reusing draw settings keep Halo 2 at 30 fps in the Metropolis tank fight?
+
+**No. The four experiments averaged 24.34 to 25.96 fps while the tank was moving.** All missed the 33.33 ms frame deadline in combat on the RG CubeXX. The player download is unchanged.
+
+The first row is the reference. **bridge_cpu_vertices** keeps vertex data for synchronous draws in CPU memory until submission. **bridge_shared_state** lets both drawing paths share identical pixel settings. **bridge_sampler_ranges** tracks the memory ranges of active textures to avoid revisiting individual pages. **bridge_index_upload** gives the graphics driver a new index buffer store for each batch. All five runs used the same controller, 480 × 360 scene, stereo sound and 109 prepared materials.
+
+| Trial | Tank rides | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_tail_math | 1 | 120.24 | 26.17 | 26.27 | 21.23 | 94.48 | 2,357 / 3,212 |
+| bridge_cpu_vertices | 1 | 128.37 | 25.63 | 25.50 | 18.73 | 90.99 | 2,902 / 3,683 |
+| bridge_shared_state | 2 | 136.41 | 25.77 | 25.73 | 20.50 | 97.81 | 2,902 / 3,716 |
+| bridge_sampler_ranges | 1 | 76.44 | 25.96 | 26.55 | 20.66 | 113.94 | 3,637 / 4,582 |
+| bridge_index_upload | 1 | 120.40 | 24.34 | 23.99 | 18.31 | 88.38 | 3,729 / 4,095 |
+
+The shared settings run includes both rides, with 229 intervals after a reload. It reused 2,489,365 settings through the last report. All 46,960 sampled comparisons matched. The texture range trial spent 96.12 seconds at low speed. That trial had the highest overall average, and its moving average was below the reference.
+
+We matched moving frames within 10-unit sections of the bridge and groups of ten draws. The 35 groups common to all five builds had an effective weight of 361 frames. Mean intervals were 40.21, 37.84, 39.90, 41.56 and 39.89 ms in table order. Late shares were 88.74%, 76.60%, 84.73%, 92.96% and 86.01%. The sample is small, and the enemies and effects can differ even at similar locations.
+
+Matching only draw counts across the full rides gives a different ranking. This comparison has an effective weight of 1,668 frames at 328.57 draws per frame. Times are in milliseconds and can overlap.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_tail_math | 39.06 | 30.92 | 4.15 | 3.68 | 18.11 | 79.61% |
+| bridge_cpu_vertices | 40.77 | 31.51 | 5.12 | 3.83 | 18.27 | 85.20% |
+| bridge_shared_state | 39.59 | 29.62 | 5.84 | 4.01 | 17.78 | 81.43% |
+| bridge_sampler_ranges | 37.60 | 32.13 | 2.13 | 2.82 | 19.16 | 76.91% |
+| bridge_index_upload | 39.34 | 31.64 | 3.58 | 3.78 | 18.83 | 83.85% |
+
+Use `python tools/drive_motion.py` to check moving time and `python tools/cairo_load.py --section advance bridge_tail_math bridge_cpu_vertices bridge_shared_state bridge_sampler_ranges bridge_index_upload` for the comparison by draw count.
+
 ### Do faster clip checks and fewer copies help Halo 2 on the Metropolis bridge?
 
 **The two trials averaged 25.09 and 26.02 fps on the RG CubeXX.** Both missed more deadlines than the reference when we compared similar parts of the drive. The player download is unchanged.
