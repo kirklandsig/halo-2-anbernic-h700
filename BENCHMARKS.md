@@ -236,6 +236,23 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did reusing index data speed up the Halo 2 tank fight?
+
+**The tank fight still dropped below 30 fps.** On December 26 we ran three builds of Metropolis on the same RG CubeXX. The third shared an existing index list with the renderer while that list remained unchanged. Across that run it avoided 604 MB of copies through the last report. All 3,711 sampled index checks and 199,282 sampled vertex checks matched. The download is unchanged.
+
+| Run | Mean fps | Lowest 1 s | Lowest 5 s | Longest frame | Late / total | Longest late streak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Metropolis reference (A840) | 26.27 | 19.09 | 21.23 | 94.48 ms | 2,357 / 3,212 | 188 |
+| Extra shader prepared at startup (A884) | 25.31 | 13.75 | 21.94 | 110.10 ms | 3,151 / 3,755 | 225 |
+| Same preparation and shared indices (A888) | 25.17 | 17.49 | 19.29 | 89.75 ms | 2,409 / 3,126 | 559 |
+| Cairo boarding with shared indices (A890) | 31.47 | 20.96 | 23.76 | 93.05 ms | 785 / 2,053 | 43 |
+
+The reference is the same **bridge_tail_math** drive used below. In a separate comparison we kept moving sections of the first ride with at least one fire input between observations. We matched 85 groups by bridge position and draw count in steps of ten, weighting each group by its smallest sample. The resulting 741-frame comparison gave **39.23, 39.42 and 41.13 ms** per frame in table order. Each build ran once. The route and enemy activity varied.
+
+We found a recurring shader setup delay in five earlier runs. The first use of the same shader coincided with a 204 to 234 ms frame. One occurred during the measured drive and four outside it. Preparing the shader at startup took about 155 ms in A884 and A888. Neither drive requested it later, so we still need a replay that does.
+
+Cairo is a separate checkpoint test. It advanced through three save events and recorded 171,987 matching vertex checks. Its longest streak of 43 frames above 33.33 ms illustrates why an average above 30 fps is insufficient.
+
 ### Does reusing draw settings keep Halo 2 at 30 fps in the Metropolis tank fight?
 
 **No. The four experiments averaged 24.34 to 25.96 fps while the tank was moving.** All missed the 33.33 ms frame deadline in combat on the RG CubeXX. The player download is unchanged.
