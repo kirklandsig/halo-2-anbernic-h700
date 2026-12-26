@@ -236,6 +236,30 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Do faster clip checks and fewer copies help Halo 2 on the Metropolis bridge?
+
+**The two trials averaged 25.09 and 26.02 fps on the RG CubeXX.** Both missed more deadlines than the reference when we compared similar parts of the drive. The player download is unchanged.
+
+The **bridge_clip_groups** build tests four vertices at once against the clip plane. **bridge_pixel_slot** adds a second change. It writes the 2,956 bytes of pixel state directly into a reserved queue slot before handing it to the renderer. The original shader math, 480 × 360 scene, stereo sound and 109 prepared materials stayed the same. Through the last report, 350,845 and 516,958 clip decisions agreed with the original checks. The second build avoided 3,801,088 state copies across startup and play.
+
+| Trial | Tank rides | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_tail_math | 1 | 120.24 | 26.17 | 26.27 | 21.23 | 94.48 | 2,357 / 3,212 |
+| bridge_clip_groups | 1 | 72.34 | 25.10 | 25.09 | 18.79 | 115.04 | 3,900 / 4,332 |
+| bridge_pixel_slot | 1 | 76.33 | 25.58 | 26.02 | 20.53 | 88.21 | 1,478 / 2,038 |
+
+The tank spent 100.30 seconds at low speed in **bridge_clip_groups**, compared with about two seconds in each of the other drives. To account for that, we compared moving frames in the same 10-unit sections of the bridge, grouping similar workloads in bands of ten draws. The 45 common groups had an effective weight of 645 frames. Mean intervals were 38.94, 40.33 and 40.15 ms in table order. The shares of frames over 33.33 ms were 82.67%, 88.69% and 90.28%. Enemy movement and effects still varied between runs.
+
+Matching draw counts alone across the full tank rides gives an effective weight of 1,238 frames at 314.83 draws per frame. Times are in milliseconds and can overlap.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_tail_math | 38.28 | 30.08 | 4.22 | 3.71 | 17.68 | 75.87% |
+| bridge_clip_groups | 38.96 | 31.69 | 2.89 | 4.01 | 18.74 | 83.59% |
+| bridge_pixel_slot | 39.98 | 31.66 | 4.09 | 3.92 | 18.45 | 79.09% |
+
+Run `python tools/drive_motion.py` for movement and `python tools/cairo_load.py --section advance bridge_tail_math bridge_clip_groups bridge_pixel_slot` to reproduce the comparison by draw count.
+
 ### Does combining more Halo 2 draws keep Metropolis at 30 fps?
 
 **No. The two new builds averaged 26.27 and 25.04 fps on the RG CubeXX.** Their slowest five seconds averaged 21.23 and 19.54 fps. The player download is unchanged.

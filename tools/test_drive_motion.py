@@ -62,6 +62,8 @@ class DriveMotionTests(unittest.TestCase):
             "bridge_uv_join": [(3012, 116.21, 25.92, 2329, 88.42), (165, 6.01, 27.48, 100, 66.44)],
             "bridge_material_108": [(3672, 146.47, 25.07, 3075, 86.63), (353, 12.01, 29.4, 124, 119.84)],
             "bridge_seed_table": [(1848, 70.1, 26.36, 1336, 79.96), (2764, 102.2, 27.05, 1968, 112.72)],
+            "bridge_clip_groups": [(1816, 72.34, 25.1, 1579, 105.71), (2516, 100.3, 25.08, 2321, 115.04)],
+            "bridge_pixel_slot": [(1953, 76.33, 25.58, 1476, 88.21), (85, 1.99, 42.78, 2, 35.29)],
             "bridge_tail_math": [(3147, 120.24, 26.17, 2344, 94.48), (65, 2.02, 32.24, 13, 40.92)],
             "bridge_tail_table": [(2863, 114.32, 25.04, 2429, 97.98), (0, 0.0, None, 0, None)],
             "bridge_seed_math": [(2889, 120.34, 24.01, 2386, 80.13), (102, 4.02, 25.35, 89, 57.74)],
@@ -103,6 +105,8 @@ class DriveMotionTests(unittest.TestCase):
             ("bridge_uv_join", [3177], 3177, 2429, 0),
             ("bridge_material_108", [1152, 2873], 4025, 3199, 0),
             ("bridge_seed_table", [4612], 4612, 3304, 0),
+            ("bridge_clip_groups", [4332], 4332, 3900, 0),
+            ("bridge_pixel_slot", [2038], 2038, 1478, 0),
             ("bridge_tail_math", [3212], 3212, 2357, 0),
             ("bridge_tail_table", [2863], 2863, 2429, 0),
             ("bridge_seed_math", [2991], 2991, 2475, 0),
@@ -248,6 +252,19 @@ class DriveMotionTests(unittest.TestCase):
             self.assertEqual(costs[key]["weight"], 1455)
             self.assertEqual(round(costs[key]["draws"], 2), 335.20)
         self.assertEqual([round(costs[k]["ms"], 2) for k in names], [40.91, 38.47, 39.56, 40.91])
+
+    def test_clip_and_slot_matched_draws(self):
+        names = (
+            "bridge_tail_math",
+            "bridge_clip_groups",
+            "bridge_pixel_slot",
+        )
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("advance-draws.csv"), "advance")
+        costs = shared({k: data[k] for k in names})
+        for key in names:
+            self.assertEqual(costs[key]["weight"], 1238)
+            self.assertEqual(round(costs[key]["draws"], 2), 314.83)
+        self.assertEqual([round(costs[k]["ms"], 2) for k in names], [38.28, 38.96, 39.98])
 
 
 if __name__ == "__main__":
