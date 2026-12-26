@@ -236,6 +236,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did caching Halo 2 geometry help the Metropolis tank fight?
+
+**The geometry cache reused 91.95% of eligible input bytes. The tank still dipped below 30 fps.** A930 compared the source bytes before using a retained copy. By the last counter report it had reused 2,412,328 blocks and passed 5,222 additional copy checks. It still transformed each vertex for the current view.
+
+| CubeXX test | Combat | Mean fps | Lowest 5 s | Longest frame | Late / total | Matched frame time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Draw setup (A894) | 120.37 s | 27.54 | 23.37 | 87.53 ms | 2,040 / 3,315 | 38.67 ms |
+| Quad batching (A920) | 170.34 s | 27.17 | 22.00 | 120.29 ms | 3,313 / 4,628 | 39.14 ms |
+| Both changes (A928) | 172.48 s | 27.31 | 21.96 | 109.04 ms | 3,266 / 4,710 | 37.89 ms |
+| Draw setup and geometry cache (A930) | 132.52 s | 25.01 | 19.16 | 81.10 ms | 2,611 / 3,314 | 39.30 ms |
+
+The automated tank spent 34.14 seconds without advancing one map unit in A928. Its longest such stretch in A930 was 6.02 seconds. To account for the different routes, the last column compares only frames while moving and firing on the first ride. It uses 31 common groups of 10 map units and 10 draws, each weighted by the smallest group count across these runs. Total weight was 229.
+
+Comparing just A894 and A930 gave a larger sample with weight 608. Adding the geometry cache changed the matched frame time from 38.50 to 38.58 ms. A928 was quickest in the smaller four-way comparison. It still missed the 33.33 ms deadline on most combat frames. No player build changed.
+
 ### Can batching and sharing work keep the Metropolis tank fight at 30 fps?
 
 **The fastest continuous ride averaged 27.54 fps. Every ride had frames over 33.33 ms.** We tested on an RG CubeXX on December 26. Each row covers one stretch of combat, split at checkpoint reloads.
