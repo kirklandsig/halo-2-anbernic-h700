@@ -572,6 +572,32 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
 
+#### Can vertex reuse or fewer output copies improve Cairo Station?
+
+**The original single worker had the lowest frame times in heavy combat.** Reusing decoded inputs saved work on 61.92% of observed vertices. Writing final outputs in the transform routine gave the best five-second low. Both experiments took longer per frame at the same busy draw counts.
+
+All three tests on the RG CubeXX use the same boarding checkpoint, controller routine, 480×360 scene, audio and 97 prepared materials. The rifle fired and two more checkpoints followed. Cover sometimes obscured the camera, especially in the reuse trial. The time spent looking at cover affects the overall average.
+
+| Boarding fight | Mean fps | Low 1 s | Low 5 s | Worst ms | Late / total | Longest late streak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original worker | 26.36 | 15.32 | 16.79 | 81.56 | 962 / 1,588 | 129 |
+| Reuse decoded inputs | 26.81 | 15.83 | 18.58 | 91.73 | 931 / 1,613 | 210 |
+| Write final outputs directly | 25.76 | 16.99 | 20.39 | 82.54 | 1,101 / 1,550 | 104 |
+
+At each shared count of 300 or more draws, the least frequent run sets the weight for all three. The total weight is 345 at a mean of 332.84 draws. Weights change with the runs included. Matching the number of draws still leaves differences in visibility and effects.
+
+| At matched draws | Frames at 300+ draws | Frame ms | Vertex wait ms | Queue wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original worker | 942 | 40.91 | 5.88 | 2.26 | 82.41% |
+| Reuse decoded inputs | 657 | 44.94 | 7.60 | 2.53 | 90.56% |
+| Write final outputs directly | 774 | 42.98 | 6.14 | 2.64 | 86.49% |
+
+The reuse counter recorded 51,259,072 hits over 82,786,341 vertices. The direct path wrote all 87,958,587 vertices in its last complete report. These counters include loading. Sampled output checks found zero differences across 89,254 and 95,764 vertices respectively. Both changes remain experimental.
+
+~~~sh
+python -B tools/cairo_load.py --section boarding --min-draws 300 single_worker decoded_inputs fused_stores
+~~~
+
 #### Does keeping unrelated draws together help Cairo Station?
 
 **The full route improved by 2.12 fps, but busy frames at the same draw counts improved by just 0.24 ms.** In that comparison, the share of frames over the 33.33 ms budget increased by 2.86 percentage points. The player setting stays unchanged.

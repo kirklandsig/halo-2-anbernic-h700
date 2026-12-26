@@ -18,6 +18,8 @@ In the [latest Metropolis code layout tests](BENCHMARKS.md#does-changing-code-la
 
 In the [moving Scorpion tests](BENCHMARKS.md#how-fast-is-the-metropolis-tank-while-it-is-moving), the **bridge_near** run spent 138 seconds moving at **26.12 fps** and 32 seconds at low speed. Its slowest five seconds averaged **21.25 fps**. [Compare queue and shader tests](BENCHMARKS.md#how-do-the-transform-queue-and-shader-precision-affect-the-scorpion-fight) · [Check how far the tank moved](BENCHMARKS.md#do-shorter-copies-and-compiler-profiles-help-the-scorpion-fight)
 
+[Cairo Station vertex tests](BENCHMARKS.md#can-vertex-reuse-or-fewer-output-copies-improve-cairo-station) measured **40.91 ms** on the original worker, **44.94 ms** with decoded input reuse and **42.98 ms** with direct output stores at matched heavy draw counts. The original worker remains the faster choice in this comparison.
+
 [Checking pending texture use in Cairo Station](BENCHMARKS.md#does-keeping-unrelated-draws-together-help-cairo-station) improved the slowest five seconds from **17.93 to 22.83 fps**. At the same busy draw counts, 82.42% of frames still missed 30 fps.
 
 [Cairo Station with two vertex workers](BENCHMARKS.md#can-a-second-vertex-worker-smooth-out-cairo-station) averaged **28.66 fps** during the boarding fight. Its slowest five seconds ran at **18.76 fps**. The helper reduced vertex waits, but 86.28% of frames at matched heavy draw counts still exceeded 33.33 ms. This remains an experiment.
