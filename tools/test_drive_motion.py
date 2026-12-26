@@ -53,6 +53,9 @@ class DriveMotionTests(unittest.TestCase):
             "bridge_grouped": [(3322, 128.35, 25.88, 2640, 94.24), (536, 20.15, 26.6, 356, 89.52)],
             "bridge_density": [(4194, 160.6, 26.11, 3084, 96.07), (0, 0.0, None, 0, None)],
             "bridge_neighbors": [(3241, 122.3, 26.5, 2388, 89.65), (0, 0.0, None, 0, None)],
+            "bridge_output": [(1736, 66.26, 26.2, 1330, 89.61), (2967, 105.85, 28.03, 1872, 90.97)],
+            "bridge_sleep": [(3566, 130.33, 27.36, 2489, 74.73), (724, 26.04, 27.81, 486, 82.51)],
+            "bridge_assist": [(1831, 70.25, 26.06, 1423, 86.95), (2658, 100.26, 26.51, 2160, 113.73)],
             "bridge_texture_table": [(3170, 122.36, 25.91, 2466, 88.28), (51, 1.99, 25.66, 46, 56.75)],
             "bridge_registers": [(3133, 120.33, 26.04, 2473, 97.56), (83, 1.97, 42.07, 2, 34.84)],
             "bridge_indices": [(2304, 88.26, 26.1, 1606, 86.81), (69, 1.96, 35.23, 14, 48.96)],
@@ -81,6 +84,9 @@ class DriveMotionTests(unittest.TestCase):
             ("bridge_grouped", [3858], 3858, 2996, 0),
             ("bridge_density", [2862, 1332], 4194, 3084, 0),
             ("bridge_neighbors", [3241], 3241, 2388, 0),
+            ("bridge_output", [4703], 4703, 3202, 0),
+            ("bridge_sleep", [4290], 4290, 2975, 0),
+            ("bridge_assist", [4489], 4489, 3583, 0),
             ("bridge_texture_table", [3221], 3221, 2512, 0),
             ("bridge_registers", [3216], 3216, 2475, 0),
             ("bridge_indices", [2373], 2373, 1620, 0),
@@ -142,6 +148,20 @@ class DriveMotionTests(unittest.TestCase):
             self.assertEqual(costs[key]["weight"], 2575)
             self.assertEqual(round(costs[key]["draws"], 2), 257.41)
         self.assertEqual([round(costs[k]["ms"], 2) for k in names], [38.54, 38.93, 37.84])
+
+    def test_producer_wait_matched_draws(self):
+        names = (
+            "bridge_texture_table",
+            "bridge_output",
+            "bridge_sleep",
+            "bridge_assist",
+        )
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("advance-draws.csv"), "advance")
+        costs = shared({k: data[k] for k in names})
+        for key in names:
+            self.assertEqual(costs[key]["weight"], 1676)
+            self.assertEqual(round(costs[key]["draws"], 2), 270.08)
+        self.assertEqual([round(costs[k]["ms"], 2) for k in names], [39.32, 37.37, 36.83, 37.87])
 
 
 if __name__ == "__main__":

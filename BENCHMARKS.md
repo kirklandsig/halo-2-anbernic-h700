@@ -236,6 +236,34 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can Halo 2 use waiting time to speed up the Metropolis tank fight?
+
+The fastest run averaged **27.36 fps** over 130.33 seconds of driving. Its slowest five seconds averaged **23.60 fps**. Even this run missed 2,975 of 4,290 frame deadlines during the fight. The player build is unchanged.
+
+Each run used the same steering routine, 480 × 360 scene, stereo output and 96 prepared materials. **bridge_output** combines the final conversion and vertex writes. **bridge_sleep** wakes the display wait on a signal from the game. **bridge_assist** lets the game thread take a waiting vertex job when it would otherwise sleep. Workers still finish every job before its output is used.
+
+| Trial | Stretches | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 1 | 122.36 | 25.91 | 25.90 | 21.76 | 88.28 | 2,512 / 3,221 |
+| bridge_output | 1 | 66.26 | 26.20 | 27.32 | 22.08 | 90.97 | 3,202 / 4,703 |
+| bridge_sleep | 1 | 130.33 | 27.36 | 27.44 | 23.60 | 82.51 | 2,975 / 4,290 |
+| bridge_assist | 1 | 70.25 | 26.06 | 26.33 | 21.57 | 113.73 | 3,583 / 4,489 |
+
+The moving columns include sections faster than 0.5 game units per second. Overall rates and missed deadlines include slower combat. The tank covered different distances in each run. The table below groups similar draw counts, with an effective sample size of 1,676 at 270.08 draws per frame. Times are in milliseconds and can overlap.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 39.32 | 28.70 | 5.04 | 5.53 | 16.03 | 81.18% |
+| bridge_output | 37.37 | 29.93 | 2.44 | 4.81 | 16.87 | 72.59% |
+| bridge_sleep | 36.83 | 28.63 | 2.59 | 5.53 | 16.09 | 70.62% |
+| bridge_assist | 37.87 | 29.65 | 2.59 | 5.52 | 16.75 | 74.97% |
+
+The display wait in **bridge_sleep** recorded zero sleep time across 4,096 combat frames with complete counters. All 56 sleeps occurred before the fight. This run cannot establish that the wake signal improved performance. Comparing moving frames in the same 10-unit stretches and groups of ten draws gives 38.78 ms for the control and 37.32 ms for **bridge_sleep**, with an effective sample of 1,569 frames.
+
+In **bridge_assist** the game thread completed 1,241 extra jobs covering 125,939 vertices across 4,136 combat frames with complete counters. The tank encountered an overturned vehicle. At similar positions and draw counts the control took 40.17 ms and **bridge_assist** took 39.24 ms over an effective sample of 648 frames. The share of late frames rose from 81.33% to 81.83%. A single run leaves uncertainty about the size of any gain.
+
+Run `python tools/drive_motion.py` for the movement totals and `python tools/cairo_load.py --section advance bridge_texture_table bridge_output bridge_sleep bridge_assist` for the draw comparison.
+
 ### Does changing code layout improve Halo 2 on the RG CubeXX?
 
 The fastest layout averaged **26.50 fps** over 122.30 seconds of driving the Scorpion through Metropolis. Its slowest five seconds averaged **21.55 fps**, and 2,388 of 3,241 frame intervals exceeded 33.33 ms. This test falls short of a steady 30 fps. The player build is unchanged.

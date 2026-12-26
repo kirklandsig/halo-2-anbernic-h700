@@ -14,7 +14,9 @@
 
 **Can Halo 2 hold 30 fps in Metropolis?** The RG CubeXX still drops below 30 in outdoor combat. Across 21 experimental 480×360 tank runs, the fastest averaged **28.70 fps** over 172.37 seconds. Its slowest five seconds averaged **22.05 fps**, and 2,492 of 4,947 frame intervals exceeded 1/30 second. The tank stopped at a barrier and kept firing. The moving approach averaged **23.68 fps**. These tests use reduced model detail and lighting effects.
 
-In the [latest Metropolis code layout tests](BENCHMARKS.md#does-changing-code-layout-improve-halo-2-on-the-rg-cubexx), the fastest experimental build averaged **26.50 fps** while driving the Scorpion. Its slowest five seconds averaged **21.55 fps**. The [previous graphics scheduling tests](BENCHMARKS.md#can-graphics-scheduling-keep-the-metropolis-tank-fight-at-30-fps) reached **26.16 fps** over a shorter drive.
+In the [Metropolis work sharing tests](BENCHMARKS.md#can-halo-2-use-waiting-time-to-speed-up-the-metropolis-tank-fight), the fastest experimental run averaged **27.36 fps** while driving the Scorpion. Its slowest five seconds averaged **23.60 fps**. That run missed 2,975 of 4,290 deadlines across the fight.
+
+In the [previous Metropolis code layout tests](BENCHMARKS.md#does-changing-code-layout-improve-halo-2-on-the-rg-cubexx), the fastest experimental build averaged **26.50 fps** while driving the Scorpion. Its slowest five seconds averaged **21.55 fps**. The [previous graphics scheduling tests](BENCHMARKS.md#can-graphics-scheduling-keep-the-metropolis-tank-fight-at-30-fps) reached **26.16 fps** over a shorter drive.
 
 In the [moving Scorpion tests](BENCHMARKS.md#how-fast-is-the-metropolis-tank-while-it-is-moving), the **bridge_near** run spent 138 seconds moving at **26.12 fps** and 32 seconds at low speed. Its slowest five seconds averaged **21.25 fps**. [Compare queue and shader tests](BENCHMARKS.md#how-do-the-transform-queue-and-shader-precision-affect-the-scorpion-fight) · [Check how far the tank moved](BENCHMARKS.md#do-shorter-copies-and-compiler-profiles-help-the-scorpion-fight)
 
