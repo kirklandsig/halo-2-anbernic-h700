@@ -236,6 +236,32 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Do GPU reciprocal estimates improve Metropolis frame pacing?
+
+**The lookup table reduced the wait for vertex work. The RG CubeXX still missed the 30 fps deadline in 3,304 of 4,612 combat frames with this build.** The player download is unchanged.
+
+Both experiments moved more color and texture calculations onto the GPU. One used a lookup table to reproduce the CPU math for reciprocal and inverse square root estimates. The other computed the starting values in the shader. Both kept CPU position and clipping, a 480 × 360 scene, stereo audio and the same 109 prepared materials. Inputs outside the tested range still used the CPU path. In independent comparisons against CPU calculations, the two builds passed 277,327 and 197,669 sampled vertex checks.
+
+| Trial | Stretches | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_material_109 | 1 | 74.29 | 25.48 | 25.79 | 20.59 | 119.42 | 3,897 / 4,396 |
+| bridge_seed_table | 1 | 70.10 | 26.36 | 26.77 | 19.58 | 112.72 | 3,304 / 4,612 |
+| bridge_seed_math | 1 | 120.34 | 24.01 | 24.05 | 18.34 | 80.13 | 2,475 / 2,991 |
+
+The table run spent 102.20 seconds at low speed. The shader calculation run spent only 4.02 seconds there. The moving columns count speeds above 0.5 game units per second. All other columns cover the full combat stretch.
+
+Matching draw counts across all combat produced an effective sample of 1,664 frames at 339.50 draws per frame. The lookup table saved 0.89 ms of vertex wait, while the overall frame interval stayed about the same. Durations are in milliseconds and can overlap.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_material_109 | 38.67 | 32.42 | 2.05 | 3.87 | 19.13 | 83.72% |
+| bridge_seed_table | 38.72 | 32.77 | 2.62 | 2.98 | 19.44 | 76.36% |
+| bridge_seed_math | 41.13 | 31.76 | 5.67 | 3.49 | 18.46 | 83.20% |
+
+For a smaller comparison we selected moving frames with similar positions and draw counts, using 10-unit bins on the bridge and groups of ten draws. At an effective weight of 510 frames across 40 shared groups, intervals were 39.60 ms for the reference, 37.93 ms with the table and 38.92 ms with the shader calculation. Differences in traffic and combat limit how well these trials predict another run.
+
+Run `python tools/drive_motion.py` to check movement and `python tools/cairo_load.py --section advance bridge_material_109 bridge_seed_table bridge_seed_math` for the full combat comparison.
+
 ### How does preparing more materials affect Halo 2 in Metropolis?
 
 The two RG CubeXX trials averaged **25.40 and 25.79 fps**. The slowest five seconds averaged **20.36 and 20.59 fps**. Both missed the 33.33 ms frame budget frequently. The player download is unchanged.
