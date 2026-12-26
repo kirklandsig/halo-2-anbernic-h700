@@ -236,6 +236,34 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can batching and sharing work keep the Metropolis tank fight at 30 fps?
+
+**The fastest continuous ride averaged 27.54 fps. Every ride had frames over 33.33 ms.** We tested on an RG CubeXX on December 26. Each row covers one stretch of combat, split at checkpoint reloads.
+
+| Test | Combat | Mean fps | Lowest 5 s | Longest frame | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference (A840) | 122.26 s | 26.27 | 21.23 | 94.48 ms | 2,357 / 3,212 |
+| Faster draw setup (A894) | 120.37 s | 27.54 | 23.37 | 87.53 ms | 2,040 / 3,315 |
+| Batch adjacent quads (A920) | 170.34 s | 27.17 | 22.00 | 120.29 ms | 3,313 / 4,628 |
+| Share work during waits (A922) | 94.20 s | 24.76 | 20.14 | 84.89 ms | 1,922 / 2,332 |
+| Share work during waits (A922), reload 1 | 23.97 s | 22.94 | 20.46 | 118.07 ms | 537 / 550 |
+| Batch and share work (A924) | 128.43 s | 26.82 | 21.56 | 104.07 ms | 2,454 / 3,445 |
+| Same renderer with recovery steering (A926) | 118.21 s | 27.36 | 21.50 | 88.15 ms | 2,072 / 3,234 |
+
+A920 combined adjacent quads when their graphics settings, resource versions and vertex order allowed it. In the measured portion of combat it combined 1,439,244 of 1,638,400 submissions. A922 let the game thread help transform vertices while it waited for space. A924 combined these approaches. A926 used the same renderer and changed how the test controller backed up after repeated obstructions. The five experimental runs passed 1,060,585 sampled vertex comparisons.
+
+The rides covered different ground. A920 spent 26 seconds without advancing one map unit. We compared the first five tests only while the tank was moving and firing on its first ride. We grouped frames by bridge position and workload in bands of 10 map units and 10 draws. Each of 27 common groups received the smallest frame count from that group across the five runs, giving a total weight of 258.
+
+| Build | Frame time | Graphics thread CPU | Waiting for commands | Waiting for vertices |
+| --- | ---: | ---: | ---: | ---: |
+| A840 | 40.03 ms | 31.32 ms | 3.81 ms | 4.55 ms |
+| A894 | 39.34 ms | 31.05 ms | 2.85 ms | 5.10 ms |
+| A920 | 39.94 ms | 29.87 ms | 4.61 ms | 5.24 ms |
+| A922 | 39.56 ms | 31.81 ms | 2.58 ms | 4.71 ms |
+| A924 | 39.15 ms | 29.36 ms | 4.51 ms | 4.89 ms |
+
+In this comparison A924 used 1.96 ms less graphics thread CPU time than A840 and finished frames 0.88 ms sooner. The small common sample and different routes limit what one run can tell us. The player download is unchanged.
+
 ### How much did reusing draw settings help in Metropolis?
 
 **All three changes still left drops below 30 fps in the tank battle.** We measured the RG CubeXX during combat on December 26. Each row covers one continuous ride.
