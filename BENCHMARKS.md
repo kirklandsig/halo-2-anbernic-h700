@@ -236,6 +236,34 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How much did reusing draw settings help in Metropolis?
+
+**All three changes still left drops below 30 fps in the tank battle.** We measured the RG CubeXX during combat on December 26. Each row covers one continuous ride.
+
+| Build | Combat | Mean fps | Lowest 5 s | Longest frame | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference (A840) | 122.26 s | 26.27 | 21.23 | 94.48 ms | 2,357 / 3,212 |
+| Reuse GPU parameters (A914) | 122.36 s | 25.26 | 20.52 | 92.89 ms | 2,429 / 3,091 |
+| Reuse draw settings (A912) | 144.39 s | 26.64 | 21.33 | 124.97 ms | 2,658 / 3,847 |
+| Reuse settings and write new ones in place (A916) | 36.10 s | 24.80 | 23.13 | 92.73 ms | 806 / 895 |
+| Reuse settings and write new ones in place (A916), reload 1 | 96.22 s | 25.99 | 21.85 | 88.81 ms | 1,906 / 2,501 |
+| Reuse settings and write new ones in place (A916), reload 2 | 16.13 s | 23.12 | 22.19 | 123.55 ms | 359 / 373 |
+
+An earlier trace (A910) recorded 350,913 draws across 1,171 frames of driving and firing. We looked for matching draw settings, including the color and depth targets. Only 9.13% had a match anywhere in the previous frame. Looking back two frames raised that to 97.36%. These matches exclude vertex ranges and shader parameters, which can change even when the settings match.
+
+A914 reused 75.19% of 786,432 sampled requests for shader parameters during combat. A912 kept up to 16 sets of draw settings and reused 52.47% of 2,818,048 sampled requests. A916 also wrote new settings directly into the waiting draw command. The three runs passed 635,345 sampled vertex comparisons.
+
+For a closer comparison, we matched driving and firing on the first ride by bridge position and draw count, in groups of 10 units and 10 draws. We used the smallest frame count from each of 23 shared groups as its weight, for a total weight of 234. Each frame has about 33.33 ms to finish at 30 fps.
+
+| Build | Mean frame time in matched combat |
+| --- | ---: |
+| A840 | 39.80 ms |
+| A914 | 40.65 ms |
+| A912 | 41.32 ms |
+| A916 | 41.58 ms |
+
+The player download is unchanged.
+
 ### Did reducing memory traffic help the Metropolis tank fight?
 
 **All three experiments missed the 30 fps target on the RG CubeXX.** In the December 26 tests, A902 avoided 13.72% of the shader parameter uploads counted across the run. During the sampled portions of the two tank rides, the savings were 10.16% and 12.69%. Checking for duplicates also takes time. Frame times rose in both the full fight and comparable firing sections.
