@@ -462,6 +462,7 @@ class CairoDraws(unittest.TestCase):
             "single_worker", "second_worker",
             "decoded_inputs", "fused_stores",
             "boarding_aim", "empty_commands",
+            "boarding_tail", "boarding_tail_repeat",
             "flush_before_delete", "flush_if_used",
         })
         for name, count, new, peak in [
@@ -470,6 +471,7 @@ class CairoDraws(unittest.TestCase):
             ("single_worker", 1588, 0, 0), ("second_worker", 1727, 0, 0),
             ("decoded_inputs", 1613, 0, 0), ("fused_stores", 1550, 0, 0),
             ("boarding_aim", 2015, 0, 0), ("empty_commands", 1952, 0, 0),
+            ("boarding_tail", 2000, 0, 0), ("boarding_tail_repeat", 1903, 0, 0),
             ("flush_before_delete", 1605, 0, 0), ("flush_if_used", 1734, 0, 0),
         ]:
             materials = [int(row["new_materials"]) for row in counters if row["run"] == name]
@@ -594,6 +596,26 @@ class CairoDraws(unittest.TestCase):
         for name, count, late, streak, peak, expected in [
             ("boarding_aim", 2015, 573, 102, 89.65, [357, 189, 323.56, 41.85, 78.99, 2.85, 5.14, 33.13]),
             ("empty_commands", 1952, 619, 90, 102.19, [280, 189, 323.56, 45.52, 86.70, 4.42, 7.06, 33.81]),
+        ]:
+            gaps = [r.elapsed_ns for r in runs[name]]
+            misses = [ns * 30 > 10**9 for ns in gaps]
+            self.assertEqual(len(gaps), count)
+            self.assertEqual(sum(misses), late)
+            self.assertEqual(max(len(list(g)) for k, g in itertools.groupby(misses) if k), streak)
+            self.assertEqual(round(max(gaps) / 1e6, 2), peak)
+            keys = ("samples", "weight", "draws", "ms", "late_pct", "queue_ms", "vertex_ms", "cpu_ms")
+            self.assertEqual([round(matched[name][k], 2) for k in keys], expected)
+
+
+    def test_repeat_material_constants(self):
+        import itertools
+
+        runs = frames(csv_rows("renderer-gaps.csv"), csv_rows("boarding-draws.csv"), "boarding")
+        names = ("boarding_tail", "boarding_tail_repeat")
+        matched = shared({name: runs[name] for name in names}, 300)
+        for name, count, late, streak, peak, expected in [
+            ("boarding_tail", 2000, 572, 59, 98.47, [349, 122, 352.25, 38.57, 79.05, 1.11, 2.33, 34.28]),
+            ("boarding_tail_repeat", 1903, 398, 65, 117.88, [170, 122, 352.25, 46.38, 97.27, 3.49, 6.46, 36.14]),
         ]:
             gaps = [r.elapsed_ns for r in runs[name]]
             misses = [ns * 30 > 10**9 for ns in gaps]

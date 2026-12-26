@@ -730,6 +730,28 @@ The [standalone index check](support/check_quads.c) tested 196,611 requests and 
 
 The **packed** trial checked four positions at once and copied eligible vertices in groups of 32. It reported at least 641 grouped copies. At matching draw counts the bridge took 42.30 ms per frame with the larger table alone and 43.34 ms with grouped copies. The five-second low fell on both the approach and the full drive. We kept the larger table alone for further testing.
 
+#### How consistent is Halo 2 at the Cairo boarding door on RG CubeXX?
+
+**The same build averaged 33.21 and 34.47 fps. Its slowest seconds fell to 16.85 and 18.40 fps.** Both runs used the same controller routine and 115 prepared materials. The experimental renderer clears unused material constants so that identical commands can be grouped. Both fights used live ammunition, reached two further checkpoints and compiled no new materials in the measured window. All 87,659 and 104,273 sampled vertices matched the reference.
+
+| Boarding fight | Seconds | Mean fps | Low 1 s | Low 5 s | Worst ms | Late / total | Longest late streak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| First | 60.22 | 33.21 | 16.85 | 21.93 | 98.47 | 572 / 2,000 | 59 |
+| Repeat | 55.21 | 34.47 | 18.40 | 20.43 | 117.88 | 398 / 1,903 | 65 |
+
+The repeat had about half as many busy frames. To compare those frames, take only draw counts of 300 or more that occur in both fights. Weight each count by its smaller frequency across the two runs. The total weight is 122 at an average of 352.25 draws. Frame time increased by 7.81 ms on the repeat. Draw counts alone cannot capture changes in camera position and combat.
+
+| Same draw counts | All frames at 300+ draws | Frame ms | Vertex wait ms | Queue wait ms | Late at 30 fps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 349 | 38.57 | 2.33 | 1.11 | 79.05% |
+| Repeat | 170 | 46.38 | 6.46 | 3.49 | 97.27% |
+
+Reproduce the timing comparison from the repository root.
+
+~~~sh
+python -B tools/cairo_load.py --section boarding --min-draws 300 boarding_tail boarding_tail_repeat
+~~~
+
 #### Does skipping empty command buffers help Halo 2 on the CubeXX?
 
 **Both runs averaged over 30 fps on Cairo Station. Both fell below 16 fps for their slowest second.** The early return skipped 23,068,672 empty command buffers through the last full counter report, including loading. It gave a better five-second low. In the busiest parts of this test the original renderer was faster.
