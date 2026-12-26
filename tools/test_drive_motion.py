@@ -56,6 +56,8 @@ class DriveMotionTests(unittest.TestCase):
             "bridge_output": [(1736, 66.26, 26.2, 1330, 89.61), (2967, 105.85, 28.03, 1872, 90.97)],
             "bridge_sleep": [(3566, 130.33, 27.36, 2489, 74.73), (724, 26.04, 27.81, 486, 82.51)],
             "bridge_assist": [(1831, 70.25, 26.06, 1423, 86.95), (2658, 100.26, 26.51, 2160, 113.73)],
+            "bridge_uv": [(2166, 90.51, 23.93, 1878, 110.57), (71, 1.92, 36.9, 14, 54.57)],
+            "bridge_uv_repeat": [(2705, 110.32, 24.52, 2363, 88.18), (0, 0.0, None, 0, None)],
             "bridge_texture_table": [(3170, 122.36, 25.91, 2466, 88.28), (51, 1.99, 25.66, 46, 56.75)],
             "bridge_registers": [(3133, 120.33, 26.04, 2473, 97.56), (83, 1.97, 42.07, 2, 34.84)],
             "bridge_indices": [(2304, 88.26, 26.1, 1606, 86.81), (69, 1.96, 35.23, 14, 48.96)],
@@ -87,6 +89,8 @@ class DriveMotionTests(unittest.TestCase):
             ("bridge_output", [4703], 4703, 3202, 0),
             ("bridge_sleep", [4290], 4290, 2975, 0),
             ("bridge_assist", [4489], 4489, 3583, 0),
+            ("bridge_uv", [2237], 2237, 1892, 0),
+            ("bridge_uv_repeat", [2705], 2705, 2363, 0),
             ("bridge_texture_table", [3221], 3221, 2512, 0),
             ("bridge_registers", [3216], 3216, 2475, 0),
             ("bridge_indices", [2373], 2373, 1620, 0),
@@ -162,6 +166,19 @@ class DriveMotionTests(unittest.TestCase):
             self.assertEqual(costs[key]["weight"], 1676)
             self.assertEqual(round(costs[key]["draws"], 2), 270.08)
         self.assertEqual([round(costs[k]["ms"], 2) for k in names], [39.32, 37.37, 36.83, 37.87])
+
+    def test_texture_coordinate_matched_draws(self):
+        names = (
+            "bridge_texture_table",
+            "bridge_uv",
+            "bridge_uv_repeat",
+        )
+        data = frames(csv_rows("renderer-gaps.csv"), csv_rows("advance-draws.csv"), "advance")
+        costs = shared({k: data[k] for k in names})
+        for key in names:
+            self.assertEqual(costs[key]["weight"], 1264)
+            self.assertEqual(round(costs[key]["draws"], 2), 279.00)
+        self.assertEqual([round(costs[k]["ms"], 2) for k in names], [40.0, 39.81, 39.12])
 
 
 if __name__ == "__main__":

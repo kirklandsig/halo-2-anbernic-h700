@@ -166,3 +166,6 @@ bridge_assist,1,4058,4113,moving
 bridge_assist,1,4114,4222,slow
 bridge_assist,1,4223,4277,moving
 bridge_assist,1,4278,4489,slow
+bridge_uv,1,1,2166,moving
+bridge_uv,1,2167,2237,slow
+bridge_uv_repeat,1,1,2705,moving

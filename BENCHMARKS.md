@@ -236,6 +236,30 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does moving texture coordinates to the GPU help Halo 2 on the RG CubeXX?
+
+**The two experimental runs averaged 24.20 and 24.52 fps in the Metropolis tank fight.** Both spent less time waiting for vertex calculations at similar draw counts. Neither sustained 30 fps. The player download is unchanged.
+
+The two **bridge_uv** runs use the same executable. The GPU computes texture coordinates for 13 prepared combinations of vertex operations and materials. The CPU still handles position, color and clipping. The experiment retains the 480 × 360 scene, stereo sound, steering routine and 96 prepared materials. The two runs checked 119,246 and 108,950 sampled vertices on the CPU without a reported mismatch.
+
+| Trial | Stretches | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 1 | 122.36 | 25.91 | 25.90 | 21.76 | 88.28 | 2,512 / 3,221 |
+| bridge_uv | 1 | 90.51 | 23.93 | 24.20 | 18.62 | 110.57 | 1,892 / 2,237 |
+| bridge_uv_repeat | 1 | 110.32 | 24.52 | 24.52 | 20.30 | 88.18 | 2,363 / 2,705 |
+
+The first experimental drive ended earlier than the repeat. Moving figures cover speeds above 0.5 game units per second. Overall figures include slower combat. Grouping frames by draw count gives an effective sample of 1,264 at 279.00 draws per frame. Durations are in milliseconds and may overlap.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 40.00 | 29.21 | 5.25 | 5.56 | 16.20 | 83.84% |
+| bridge_uv | 39.81 | 30.31 | 4.18 | 5.18 | 16.97 | 82.72% |
+| bridge_uv_repeat | 39.12 | 29.18 | 4.87 | 5.04 | 16.47 | 84.62% |
+
+For a narrower check, we compared moving frames within the same 10-unit stretches and groups of ten draws on the first drive. Across 50 shared groups weighted by their smallest counts, the effective sample was 317 frames. Mean frame time fell from 42.07 ms to 38.96 and 39.45 ms. Vertex wait fell from 6.76 ms to 5.15 and 5.26 ms. This subset shows a larger gain than the full draw comparison. Different encounters and short samples limit how much we can infer about other fights.
+
+Use `python tools/drive_motion.py` to check movement and `python tools/cairo_load.py --section advance bridge_texture_table bridge_uv bridge_uv_repeat` to reproduce the full draw comparison.
+
 ### Can Halo 2 use waiting time to speed up the Metropolis tank fight?
 
 The fastest run averaged **27.36 fps** over 130.33 seconds of driving. Its slowest five seconds averaged **23.60 fps**. Even this run missed 2,975 of 4,290 frame deadlines during the fight. The player build is unchanged.
