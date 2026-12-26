@@ -236,6 +236,25 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does Halo 2 hold 30 fps during Cairo Station boarding?
+
+**All four RG CubeXX runs averaged over 30 fps, and all four dipped below it in combat.** A936 reached two checkpoints with the HUD visible and ammunition counting down. It combined 843,039 quad submissions with earlier draws in the same queue by the last counter report. All 104,022 sampled vertex checks agreed.
+
+| Test | Mean fps | Lowest 1 s | Lowest 5 s | Longest frame | Late / total | Longest late streak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A844 | 33.21 | 16.85 | 21.93 | 98.47 ms | 572 / 2,000 | 59 |
+| A848 | 34.47 | 18.40 | 20.43 | 117.88 ms | 398 / 1,903 | 65 |
+| A890 | 31.47 | 20.96 | 23.76 | 93.05 ms | 785 / 2,053 | 43 |
+| A936 | 31.66 | 19.76 | 25.12 | 70.38 ms | 703 / 1,908 | 32 |
+
+A936 had the shortest streak of missed deadlines and the highest five-second floor here. Its worst second was slower than A890's. Each run used the same control script, but combat and checkpoint timing varied. These are single runs with different workloads.
+
+### Where did the Metropolis tank fight spend its frame budget?
+
+In a separate diagnostic run (A932), only 966 of 3,477 combat intervals met the 33.33 ms deadline. Presentation intervals averaged 38.01 ms. The game thread used 35.75 ms of CPU time per interval and the graphics thread used 29.60 ms. The threads overlap, so adding those numbers would double-count time. In the slowest 174 intervals the game thread averaged 50.08 ms and the graphics thread waited 10.41 ms for commands.
+
+We also timed the drawing passes on 57 combat frames, matching the batch and draw counts to the same frame. The GPU timers summed to 21.57 ms on average and peaked at 30.20 ms. Yet 49 of those frames arrived late. The timers cover the measured passes only. The next tests focus on how the game thread prepares and submits draws. These measurements do not change the player build.
+
 ### Did caching Halo 2 geometry help the Metropolis tank fight?
 
 **The geometry cache reused 91.95% of eligible input bytes. The tank still dipped below 30 fps.** A930 compared the source bytes before using a retained copy. By the last counter report it had reused 2,412,328 blocks and passed 5,222 additional copy checks. It still transformed each vertex for the current view.
