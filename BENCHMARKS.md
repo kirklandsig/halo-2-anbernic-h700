@@ -236,6 +236,25 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did the faster command checks help in the Metropolis tank fight?
+
+**The fastest of these drives averaged 27.54 fps and still missed the frame budget on 2,040 of 3,315 frames.** On December 26 we compared four development builds on the same RG CubeXX. The tank got stuck at wreckage in A892. In A896 the first ride ended in a checkpoint reload. The table separates those two rides and excludes the reload. A late frame takes longer than 1/30 second.
+
+| Build and route | Combat | Mean fps | Lowest 5 s | Longest frame | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference (A840) | 122.26 s | 26.27 | 21.23 | 94.48 ms | 2,357 / 3,212 |
+| Combined changes, blocked at wreckage (A892) | 172.51 s | 26.82 | 22.08 | 119.69 ms | 3,575 / 4,627 |
+| Shorter path for an empty command list (A894) | 120.37 s | 27.54 | 23.37 | 87.53 ms | 2,040 / 3,315 |
+| Early state comparison, first ride (A896) | 126.25 s | 27.18 | 21.22 | 109.11 ms | 2,184 / 3,431 |
+| Early state comparison, after reload (A896) | 34.16 s | 23.86 | 19.73 | 118.27 ms | 683 / 815 |
+
+The routes differed, so we also compared moving sections of the first ride where the controller fired. We grouped frames by 10 units of bridge position and 10 draws, then gave each shared group the smaller of its two sample counts as weight.
+
+* A894 kept the input checks and shortened the common case where no commands were waiting. With a combined weight of 1,030 frames, A840 averaged 37.96 ms and A894 averaged 38.55 ms.
+* A896 checked recently changed fields first. The last counters showed 655,569 mismatches found early and 24,048 matching reference checks. With a combined weight of 841 frames, A840 averaged 37.90 ms and A896 averaged 38.63 ms.
+
+Neither comparison showed a consistent improvement. The player download is unchanged.
+
 ### Did reusing index data speed up the Halo 2 tank fight?
 
 **The tank fight still dropped below 30 fps.** On December 26 we ran three builds of Metropolis on the same RG CubeXX. The third shared an existing index list with the renderer while that list remained unchanged. Across that run it avoided 604 MB of copies through the last report. All 3,711 sampled index checks and 199,282 sampled vertex checks matched. The download is unchanged.
