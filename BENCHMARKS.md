@@ -236,6 +236,32 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How does GPU vertex color processing affect the Metropolis tank fight?
+
+**The two experiments averaged 26.25 and 26.00 fps during the tank fight on RG CubeXX.** The slower seconds still fall well below 30 fps. Both reduced average frame time at similar draw counts. The player download remains unchanged.
+
+The CPU keeps position, fog, point size and clipping. **bridge_uv_color** moves color and texture coordinate calculations to the GPU for 16 combinations of vertex operations and materials. The original CPU routine handles inputs outside the verified range. **bridge_uv_join** also reuses the material lookup and can combine consecutive draws when shader, constants and graphics state agree.
+
+| Trial | Stretches | Moving s | Moving fps | Overall fps | Low 5 s | Worst ms | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 1 | 122.36 | 25.91 | 25.90 | 21.76 | 88.28 | 2,512 / 3,221 |
+| bridge_uv_color | 1 | 128.20 | 26.25 | 26.25 | 21.06 | 79.11 | 2,502 / 3,418 |
+| bridge_uv_join | 1 | 116.21 | 25.92 | 26.00 | 21.65 | 88.42 | 2,429 / 3,177 |
+
+Each test used a 480 × 360 scene, stereo sound, the same steering routine and 96 prepared materials. Moving frames cover speeds above 0.5 game units per second. Overall figures include slower combat. Grouping by draw count gives an effective sample of 1,873 at 271.47 draws per frame. Times are in milliseconds and can overlap.
+
+| Trial | Interval | Graphics CPU | Command wait | Vertex wait | GL | Late |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge_texture_table | 39.43 | 28.79 | 5.06 | 5.59 | 16.02 | 81.53% |
+| bridge_uv_color | 37.69 | 28.63 | 3.86 | 5.05 | 16.40 | 73.66% |
+| bridge_uv_join | 37.46 | 28.43 | 4.13 | 4.75 | 16.29 | 72.87% |
+
+For moving frames in the same 10-unit stretches and groups of ten draws, average frame times were 41.62, 38.43 and 38.20 ms in table order. The three routes shared 72 groups with an effective sample of 698 frames. Neither comparison establishes a reliable advantage from combining draws. The two experimental runs also differ in traffic.
+
+The CPU cross-checks covered 111,720 and 117,739 sampled vertices without a reported mismatch. The last material report in the second experiment recorded 311,296 lookups reused, 1,726 checked and 14,023 draws combined. These counters include loading.
+
+Run `python tools/drive_motion.py` for movement or `python tools/cairo_load.py --section advance bridge_texture_table bridge_uv_color bridge_uv_join` for the full draw comparison.
+
 ### Does moving texture coordinates to the GPU help Halo 2 on the RG CubeXX?
 
 **The two experimental runs averaged 24.20 and 24.52 fps in the Metropolis tank fight.** Both spent less time waiting for vertex calculations at similar draw counts. Neither sustained 30 fps. The player download is unchanged.

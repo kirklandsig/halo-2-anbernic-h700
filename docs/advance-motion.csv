@@ -169,3 +169,11 @@ bridge_assist,1,4278,4489,slow
 bridge_uv,1,1,2166,moving
 bridge_uv,1,2167,2237,slow
 bridge_uv_repeat,1,1,2705,moving
+bridge_uv_color,1,1,2846,moving
+bridge_uv_color,1,2847,2899,slow
+bridge_uv_color,1,2900,3418,moving
+bridge_uv_join,1,1,2604,moving
+bridge_uv_join,1,2605,2716,slow
+bridge_uv_join,1,2717,2776,moving
+bridge_uv_join,1,2777,2829,slow
+bridge_uv_join,1,2830,3177,moving
