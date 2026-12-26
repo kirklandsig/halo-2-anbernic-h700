@@ -236,6 +236,24 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How much does the Metropolis tank fight vary between runs?
+
+**The same build averaged 27.54 fps and 25.48 fps on two trips across the bridge.** Its slowest five seconds fell from 23.37 to 20.14 fps. Even in sections with similar draw counts, the repeat took 2.11 ms longer per frame. Both runs fell short of a steady 30 fps. A956 used compact Thumb-2 instructions in 410 game functions. Its result fell between the two runs, so these tests cannot establish a speedup.
+
+| Tank run | Mean fps | Lowest 1 s | Lowest 5 s | Longest frame | Late / total | Most late in a row | Matched frame time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A894 original | 27.54 | 19.58 | 23.37 | 87.53 ms | 2,040 / 3,315 | 110 | 39.02 ms |
+| A958 repeat of A894 | 25.48 | 18.75 | 20.14 | 84.60 ms | 2,813 / 3,680 | 260 | 41.13 ms |
+| A956 compact code | 26.49 | 16.77 | 20.45 | 84.37 ms | 2,028 / 2,973 | 164 | 39.20 ms |
+
+The repeat used the identical executable. All three runs used the same campaign data, saved profile, controls and display settings. We counted a frame as late when it took more than 1/30 of a second. The low rates cover rolling time windows. The last column compares only moving and firing sections in 67 shared groups by bridge position and draw count, weighted by the smallest sample in each group (total weight 498).
+
+### Can the renderer spend less time preparing vertices?
+
+A950 timed the work of collecting vertex data across 3,072 combat frames. The game processed about 357 of these calls per frame. After subtracting measured timing overhead, they took an estimated 2.56 ms of game CPU time and 2.57 ms of elapsed time per frame.
+
+In two separate tests, every sampled vertex matched the original calculation. A952 kept a larger cache and checked whole spans of vertex data (219,725 sampled vertices). A954 specialized reads for scattered indices (199,227). In a separate comparison across 49 shared groups of moving and firing sections, the original took 38.52 ms per frame, A952 took 40.53 ms and A954 took 40.43 ms. Neither change goes into the player download.
+
 ### Does sharing draw data get the Metropolis tank fight to 30 fps?
 
 **The RG CubeXX still drops below 30 fps.** A918 reused the same triangle indices for rectangular effects. It avoided 47.1 MB of copying through the last counter report, with 6,911 index checks and 212,225 sampled vertices matching the original path.
