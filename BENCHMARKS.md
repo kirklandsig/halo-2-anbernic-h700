@@ -236,6 +236,30 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did reducing memory traffic help the Metropolis tank fight?
+
+**All three experiments missed the 30 fps target on the RG CubeXX.** In the December 26 tests, A902 avoided 13.72% of the shader parameter uploads counted across the run. During the sampled portions of the two tank rides, the savings were 10.16% and 12.69%. Checking for duplicates also takes time. Frame times rose in both the full fight and comparable firing sections.
+
+| Build and route | Combat | Mean fps | Lowest 5 s | Longest frame | Late / total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference (A840) | 122.26 s | 26.27 | 21.23 | 94.48 ms | 2,357 / 3,212 |
+| Texture prefetch (A898) | 172.36 s | 26.31 | 21.36 | 110.63 ms | 3,759 / 4,535 |
+| Vertex copies in blocks (A900) | 124.3 s | 26.61 | 22.46 | 80.65 ms | 2,295 / 3,308 |
+| Shader data reuse, first ride (A902) | 44.17 s | 24.79 | 21.69 | 82.49 ms | 906 / 1,095 |
+| Shader data reuse, after reload (A902) | 116.63 s | 23.9 | 18.26 | 139.94 ms | 2,419 / 2,788 |
+
+The table excludes the checkpoint reload. A898 spent only 68.16 seconds moving and averaged 25.79 fps in motion. A900 spent 122.31 seconds moving and averaged 26.67 fps in motion. All three passed the sampled vertex checks. A900 also passed 5,247 byte comparisons.
+
+For each experiment we compared its first ride with A840 while moving and firing. We grouped frames by 10 units of bridge position and 10 draws, weighting each shared group by the smaller frame count. The reference time varies because each pair covered a different part of the bridge.
+
+| Change | Combined weight | Reference | Experiment |
+| --- | ---: | ---: | ---: |
+| Texture prefetch | 555 | 38.50 ms | 40.27 ms |
+| Vertex copies in blocks | 851 | 37.81 ms | 39.38 ms |
+| Shader data reuse | 297 | 38.58 ms | 41.69 ms |
+
+The player download is unchanged.
+
 ### Did the faster command checks help in the Metropolis tank fight?
 
 **The fastest of these drives averaged 27.54 fps and still missed the frame budget on 2,040 of 3,315 frames.** On December 26 we compared four development builds on the same RG CubeXX. The tank got stuck at wreckage in A892. In A896 the first ride ended in a checkpoint reload. The table separates those two rides and excludes the reload. A late frame takes longer than 1/30 second.
