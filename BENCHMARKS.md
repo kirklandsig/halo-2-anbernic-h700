@@ -251,6 +251,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does processing four vertices together smooth out the Metropolis tank fight?
+
+Both tests missed the 33.33 ms frame budget in more than half the moving frames. In comparable firing sections, both took longer than either run of the same reference executable. The player download is unchanged.
+
+| RG CubeXX test | Moving fps | Late moving frames | Longest interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 34.83 ms | 3.12 ms | 4.78 ms |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 36.34 ms | 4.34 ms | 4.69 ms |
+| A1092 Four vertices at once | 26.90 | 2,791 of 3,826 | 118.94 ms | 37.06 ms | 4.46 ms | 4.71 ms |
+| A1094 Reuse the program check | 27.92 | 1,992 of 3,132 | 83.27 ms | 37.18 ms | 5.10 ms | 4.99 ms |
+
+The motion columns cover the first approach to the barrier. The firing columns cover 63 groups matched by position and draw count. Weighting each group by the smallest of its four sample counts gave a total weight of 345. The two waits are part of the firing interval. These groups change when a different set of runs is compared.
+
+A1092 processes four vertices at a time for eligible inline draws. A1094 checks the program again when the binding or plan changes and also repeats the check periodically. Through 1,966,080 groups, it needed 88,955 checks on changes and 30 periodic checks. The last complete output report covered 1,966,079 groups. The original calculation handled 101 of those groups. All 16,841 sampled comparisons agreed. Over the full advance, the slowest five seconds averaged 22.56 fps on A1092 and 23.78 fps on A1094.
+
 ### Did smaller copies or faster worker signals keep the tank fight at 30 fps?
 
 No. The shortest average interval in comparable firing sections was 34.60 ms. The target is 33.33 ms. The two runs of the reference build bracketed both the shader constant and signal tests. The short geometry copy test took longer than either reference on that comparison.
