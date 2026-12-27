@@ -251,6 +251,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does a second audio thread keep Halo 2 at 30 fps on the RG CubeXX?
+
+In the Metropolis tank fight, the helper took 49,938 of 57,344 logged room filter jobs. Sharing that work still left all 60 frames late in the slowest continuous firing stretch. Processing matching filters and speaker sends together in another run also missed all 60 deadlines in its slowest firing stretch. The player build is unchanged.
+
+| Test | Moving fps | Late moving frames | Longest moving interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 35.11 ms | 2.85 ms | 4.80 ms |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.38 ms | 3.31 ms | 4.77 ms |
+| A1126 Paired speaker sends and matching filters | 27.64 | 2,609 of 3,934 | 113.35 ms | 35.87 ms | 3.49 ms | 4.83 ms |
+| A1136 Room filters on a second core | 27.34 | 1,679 of 2,352 | 83.32 ms | 35.36 ms | 3.96 ms | 4.78 ms |
+
+Movement covers the first approach. The last three columns compare firing in 55 groups matched by position and draw count, weighted by the smallest sample in each group across the four runs. The total weight was 540. The two waits are part of the firing interval. A1042 and A1080 used the same executable. A late frame took longer than 1/30 second.
+
+A separate diagnostic sampled four of every 68 audio blocks, grouped by when the last one ended. The 703 groups ending during movement contained 59,452 active routes before room effects. All had identical left and right input samples. Applying the environment settings took about 31% of the measured processing time in this stage. Speaker sends and other remaining routing work took about 36%. The trace adds overhead and is excluded from the frame rate table.
+
 ### How much time does Halo 2 spend on sound during the Metropolis fight?
 
 On the RG CubeXX, combining the sound channels and applying room effects took 57% of the measured mixing thread CPU time during movement. A second trace put 69% of that stage’s CPU time before the room effects started. That share rose to 74% in the slowest 60 consecutive moving frames. The initial channel mixing is the next target for optimization.
