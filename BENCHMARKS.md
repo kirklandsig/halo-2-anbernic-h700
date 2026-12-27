@@ -251,6 +251,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did the audio or vertex changes keep Metropolis at 30 fps?
+
+All four RG CubeXX tests missed the 33.33 ms deadline during the moving tank fight. The first four timing columns cover movement on the first approach to the barrier, within the same stretch of road. The last column compares frames while firing at similar positions and draw counts.
+
+| Development test | Mean fps | Late frames | At least 50 ms | Longest frame | Matched firing interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 47 | 113.83 ms | 34.54 ms |
+| A1068 Audio filter | 28.91 | 1,745 of 3,353 | 64 | 75.19 ms | 34.62 ms |
+| A1070 Four vertices at a time | 28.55 | 1,910 of 3,429 | 70 | 101.06 ms | 35.08 ms |
+| A1076 Packed vertex data | 28.03 | 1,837 of 2,974 | 77 | 77.39 ms | 35.29 ms |
+
+We compared 49 groups shared by all four runs, using the smallest frame count per group as its weight (total weight 428). The enemy mix and the camera can still differ. Each row represents one run of an experimental build. Across the full A1076 route, moving frames averaged 27.98 fps. Of those 3,922 frames, 2,467 were late and the longest took 122.54 ms.
+
+In A1070, 83% of the first 1,966,080 groups used a single packed input. The shortcut for two floating-point values never ran. We changed A1076 to handle packed inputs directly. By its last report it had processed 6,422,528 vertices that way and checked 29,168 against the original decoder. A1068 passed 1,373 live audio comparisons. These checks include time outside the fight. The public download is unchanged.
+
 ### How consistent is Halo 2 during the Cairo boarding fight?
 
 We repeated the fight on the same RG CubeXX with the same executable. Both runs advanced to a new checkpoint, at different times. Neither held 30 fps through the fight.
