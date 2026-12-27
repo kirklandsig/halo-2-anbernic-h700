@@ -251,6 +251,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can Halo 2 hold 30 fps during Cairo Station boarding and the Metropolis tank fight?
+
+**Both boarding runs averaged over 30 fps and reached two more checkpoints. Both still had drops.** The December 27 experiment stopped telling the renderer that texture data might have changed when the game only asked whether a texture was busy. It kept the waits for the renderer and the checks for writes and deletion.
+
+| Cairo Station boarding | Mean fps | Lowest 5 s | Frames over 1/30 s | Longest interval | Frames with 300+ draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A1044, keep notifications | 30.68 | 26.50 | 680 of 1,848 | 68.73 ms | 810 |
+| A1046, omit read-only notifications | 30.97 | 26.94 | 702 of 1,863 | 76.07 ms | 595 |
+
+A1046 encountered fewer heavy frames. Comparing the same 49 draw counts at 300 or more draws across A1020, A1044 and A1046 gave a different result. With each count weighted by the smallest sample across those runs (total weight 282), mean frame time rose from 33.60 ms on A1044 to 35.76 ms on A1046.
+
+The same change helped on parts of the Metropolis bridge. We matched the first moving approach across A1036, A1038 and A1040 in groups of 10 position units and 10 draws. With the smallest sample per group as the weight, the 83 shared groups (weight 1,057) averaged 36.92 ms on A1038 and 34.94 ms on A1040. The share over budget fell from 76.6% to 59.8%. For observations with tank fire, it fell from 77.1% to 64.6% across 67 shared groups (weight 658). These comparisons cover only part of each fight. Across the full approach A1040 averaged 28.26 fps, fell to 21.11 fps over its slowest five seconds and missed 2,206 of 3,735 deadlines.
+
+A separate run with timing counters (A1052) measured the game and rendering threads during motion. Across its slowest 60 consecutive moving frames, delivery averaged 44.32 ms. The game thread alone used 39.20 ms of CPU time per frame. The graphics and vertex workers used 30.48 and 12.82 ms. Their work overlaps, so adding the three times would overstate the delay.
+
 ### Does reusing textures help the Metropolis tank fight on RG CubeXX?
 
 **The longest stalls became less frequent. The fight still missed 30 fps on most frames.** When the game looks for free texture memory, it asks whether existing textures are busy. A1036 measured the cost of checking their contents. On 85 moving frames, those checks alone took at least 12 ms. All 85 missed the frame deadline.
