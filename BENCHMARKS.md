@@ -251,6 +251,24 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Where does Halo 2 lose time during the Metropolis firefight?
+
+The CubeXX still misses the 33.33 ms frame budget during sustained fire. Neither change to room audio held 30 fps. Both use the same game route and audio settings as the two reference runs. The player download is unchanged.
+
+| Test | Moving fps | Late moving frames | Longest moving frame | Matched firing interval | Slowest 60 firing frames, mean interval | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 34.74 ms | 39.33 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.75 ms | 45.75 ms | 60 |
+| A1130 Revised room mixing | 28.59 | 2,143 of 3,775 | 120.51 ms | 35.33 ms | 47.37 ms | 60 |
+| A1134 Grouped reverb reads | 28.28 | 1,977 of 3,340 | 70.85 ms | 35.25 ms | 42.82 ms | 60 |
+
+The moving samples cover the first approach. We matched firing frames by position and draw count across all four runs. Each of the 54 groups contributes the size of its smallest sample, for a total weight of 447. The last two columns cover each run’s slowest 60 consecutive firing frames. A late frame took longer than 1/30 second.
+
+Two separate diagnostic runs help explain the dips. Their timing probes add overhead.
+
+- **A1152** averaged 46.06 ms per frame over its slowest 60 firing frames. All 60 were late. In the 57 frames with complete CPU samples, the game thread used 43.15 ms per frame. We estimate that it spent 13.27 ms of that time preparing and issuing streamed draws.
+- **A1154** restarted the tank section. During the first attempt’s slowest 60 firing frames, 49 were late and the mean interval was 38.81 ms. One object pass used 12.85 ms of CPU time. On the second attempt, 59 were late and the mean interval rose to 41.71 ms even though the same pass fell to 9.92 ms. Speeding up that pass alone may leave other slow frames.
+
 ### How smooth is the Metropolis tank fight on the RG CubeXX?
 
 Every tested build dropped below 30 fps during sustained fire. A1042 and A1080 used the same executable. They averaged 29.46 and 27.48 fps while moving. That spread makes a single faster run hard to interpret. The player download is unchanged.
