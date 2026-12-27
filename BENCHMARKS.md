@@ -251,6 +251,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does reusing textures help the Metropolis tank fight on RG CubeXX?
+
+**The longest stalls became less frequent. The fight still missed 30 fps on most frames.** When the game looks for free texture memory, it asks whether existing textures are busy. A1036 measured the cost of checking their contents. On 85 moving frames, those checks alone took at least 12 ms. All 85 missed the frame deadline.
+
+A1038 reused textures after read-only queries. It kept the waits and checks for writes and deletion, and periodically checked the original bytes. The first approach gave these results while the tank was moving.
+
+| Test build | Moving time | Mean fps | Over 33.33 ms | At least 50 ms | Worst interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A1036 with comparison timers | 126.19 s | 27.11 | 2,372 / 3,421 | 159 | 88.64 ms |
+| A1038 with reuse | 110.28 s | 28.06 | 1,929 / 3,094 | 67 | 79.14 ms |
+
+The routes differed, so we also grouped first-approach frames by position, draw count and number of memory queries. We weighted each of 178 common groups by its smaller frame count, giving a total weight of 1,295 per run. Frames taking at least 50 ms fell from 4.16% to 2.12%. The share over 33.33 ms rose from 69.59% to 72.91%. The mean interval fell from 36.91 to 36.52 ms. Restricting the comparison to firing segments gave the same pattern.
+
+Across both A1038 driving segments, the moving tank reused cached textures 41,949 times. Periodic checks found no mismatches. The complete advance, including slow movement and the second segment, still had a 116.24 ms interval and a five-second low of 24.78 fps. These are experimental measurements. Routes, enemy activity and timing overhead can all affect the result.
+
 ### Did the surface copy change smooth out Cairo Station boarding?
 
 **The boarding fight still drops below 30 fps.** The A1020 test build delayed copying a small scratch surface until the CPU needed it. It passed through the door fight and reached the next two checkpoints using the same controller sequence as A980. No new materials compiled during either combat window.
