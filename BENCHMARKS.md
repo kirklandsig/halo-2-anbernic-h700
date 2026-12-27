@@ -251,6 +251,30 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can the CubeXX prepare Halo 2 geometry on another core?
+
+A helper thread rebuilt index lists and vertex data from private copies in two Metropolis tests. The game also did the usual work to render each frame. Every sampled result matched.
+
+| Test during movement | Frames | Jobs checked | Helper CPU per frame | Average wait per frame | Longest wait |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A1106 Rebuild index lists | 3,584 | 61,874 | 1.70 ms | 0.11 ms | 3.98 ms |
+| A1108 Rebuild vertex data | 3,200 | 28,982 | 1.41 ms | 0.10 ms | 5.01 ms |
+
+The two tests covered different draws. The helper duplicated work for verification, so these timings cannot predict a frame rate gain.
+
+### Did writing less graphics state keep the tank battle at 30 fps?
+
+A1110 reduced the amount of information written for common vertex layouts. A1112 cleared only previously used parts of texture samplers when reusing their storage. Both changes missed the 33.33 ms frame budget during tank combat. In the slowest stretch of 60 consecutive firing frames on the first approach, A1110 averaged 42.44 ms with all 60 late. A1112 averaged 45.29 ms with 59 late.
+
+| Test | Moving fps | Late moving frames | Longest interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 34.63 ms | 2.78 ms | 4.65 ms |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 36.30 ms | 4.01 ms | 4.81 ms |
+| A1110 Smaller vertex descriptors | 28.44 | 1,486 of 2,619 | 74.01 ms | 34.91 ms | 3.16 ms | 4.79 ms |
+| A1112 Clear previously used sampler fields | 28.51 | 2,240 of 3,883 | 116.52 ms | 37.12 ms | 4.95 ms | 4.94 ms |
+
+The first three measurements cover movement on the first approach. The last three cover firing in 52 groups matched by position and draw count. The smallest sample count across the four runs sets each group's weight, for a total weight of 325. Both waits are part of the firing interval. The reference runs used the same executable. The player download is unchanged.
+
 ### Did fetching graphics state earlier prevent tank battle stutters?
 
 The original RG CubeXX averaged 28.17 fps across the full Metropolis advance with descriptor prefetching. The slowest five seconds averaged 22.78 fps. The longest streak of late frames lasted 65 frames. Keeping descriptors available for longer recovered just 140 uses in 6,815,744 attempts. All 140 matched the original state.
