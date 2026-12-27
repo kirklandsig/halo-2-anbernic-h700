@@ -251,6 +251,23 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How much time does Halo 2 spend on sound during the Metropolis fight?
+
+On the RG CubeXX, combining the sound channels and applying room effects took 57% of the measured mixing thread CPU time during movement. A second trace put 69% of that stage’s CPU time before the room effects started. That share rose to 74% in the slowest 60 consecutive moving frames. The initial channel mixing is the next target for optimization.
+
+Two separate gameplay tests tried combining clipping checks and processing matching speaker channels together. Neither held 30 fps. In the slowest 60 consecutive firing frames, A1118 missed 58 deadlines and A1124 missed 53. The player download is unchanged.
+
+| Test | Moving fps | Late moving frames | Longest moving interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 35.45 ms | 2.76 ms | 5.13 ms |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 34.62 ms | 2.01 ms | 4.86 ms |
+| A1118 Near-plane and finite checks | 28.49 | 1,265 of 2,166 | 77.06 ms | 34.80 ms | 2.38 ms | 5.08 ms |
+| A1124 Paired speaker sends | 29.44 | 1,619 of 3,417 | 74.19 ms | 35.61 ms | 2.80 ms | 4.77 ms |
+
+Movement covers the first approach. A1118 had a shorter approach at 76 seconds. The last three columns compare firing in 27 groups matched by position and draw count, weighted by the smallest sample in each group across the four runs. The total weight was 234. The two waits are part of the firing interval. A1042 and A1080 used the same executable. A late frame took longer than 1/30 second.
+
+The two audio traces, A1122 and A1132, are excluded from the gameplay table. A1122 included 647 groups on the mixer clock thread. A1132 included 1,181 groups across threads, with 25 ending in the slowest stretch. Each group contains 32 audio blocks and is assigned to the frame where it ended. Tracing adds overhead. The percentages describe audio processing time and do not predict a frame rate increase.
+
 ### Did the RG CubeXX hold 30 fps through the Metropolis tank battle?
 
 The RG CubeXX still missed the 30 fps target in tank combat. A1116 averaged 30.15 fps over 122 seconds of movement, with 1,597 of 3,681 frames late. The same executable averaged 27.37 fps on its second run, A1128. During the slowest 60 consecutive firing frames, A1116 averaged 38.86 ms with 59 late frames. A1128 averaged 44.11 ms with 60 late frames.
