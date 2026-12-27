@@ -236,6 +236,24 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How does Halo 2 handle moving tank combat on the RG CubeXX?
+
+**The combined build took 36.97 and 37.24 ms per frame while moving and firing in comparable sections.** The control took 40.25 and 41.86 ms. The improvement held in the opening fight, where the combined build took 37.01 and 37.33 ms. Both runs still missed the 30 fps target.
+
+| Metropolis test | While moving | All combat | Lowest 5 s | Late frames in the fight | Longest frame | Matched combat frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control (A894) | 27.46 fps | 27.54 fps | 23.37 fps | 2,040 / 3,315 | 87.53 ms | 40.25 ms |
+| Same control (A958) | 25.49 fps | 25.48 fps | 20.14 fps | 2,813 / 3,680 | 84.60 ms | 41.86 ms |
+| CPU buffer (A966) | 25.94 fps | 25.95 fps | 21.10 fps | 2,598 / 3,380 | 92.95 ms | 39.23 ms |
+| Combined (A974) | 27.17 fps | 27.36 fps | 22.36 fps | 2,811 / 4,278 | 116.40 ms | 36.97 ms |
+| Same combined build (A986) | 27.86 fps | 27.40 fps | 23.65 fps | 3,265 / 4,721 | 113.63 ms | 37.24 ms |
+
+A974 and A986 combine the CPU buffer from A966 with reuse of unchanged rendering state and batching of compatible rectangles. Both tests used the same executable, inputs, effects and sound settings. The tank followed the same commands, though the battle and time spent near obstacles varied.
+
+The first column of rates counts only movement faster than half a game unit per second. The full combat window includes slow and blocked stretches. The last column compares time per frame while moving and firing, matching position along the bridge and draw count in groups of ten. We weighted each of 27 groups by its smallest sample across the five runs (total weight 171). The budget for 30 fps is 33.33 ms.
+
+A974 cleared the wreckage and moved for 126.32 seconds. A986 spent 104.11 seconds moving slowly or blocked and only 68.20 seconds moving above the cutoff. The matched sample covers the shared part of the route, mostly the opening fight. Neither run establishes a steady frame rate across the bridge. The player build is unchanged.
+
 ### Does keeping CPU work in local memory help on the Metropolis bridge?
 
 **It helps in the opening fight, but the bridge still drops below 30 fps.** The two tests with CPU buffers took 39.94 and 39.15 ms per frame in matching parts of the opening. The same control build took 40.56 and 42.36 ms on two runs. The variation between runs makes it hard to rank the smaller differences.
