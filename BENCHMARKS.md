@@ -251,6 +251,22 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did smaller copies or faster worker signals keep the tank fight at 30 fps?
+
+No. The shortest average interval in comparable firing sections was 34.60 ms. The target is 33.33 ms. The two runs of the reference build bracketed both the shader constant and signal tests. The short geometry copy test took longer than either reference on that comparison.
+
+| RG CubeXX test | Moving fps | Late moving frames | Longest interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 34.60 ms | 2.67 ms | 4.75 ms |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.00 ms | 3.00 ms | 4.76 ms |
+| A1078 Shader constant copies | 28.87 | 1,530 of 2,831 | 76.90 ms | 34.68 ms | 2.71 ms | 4.66 ms |
+| A1084 Short geometry copies | 28.78 | 2,093 of 3,801 | 111.37 ms | 35.47 ms | 3.52 ms | 5.33 ms |
+| A1088 Worker completion signal | 28.53 | 2,073 of 3,487 | 79.23 ms | 34.62 ms | 3.30 ms | 4.77 ms |
+
+The first three columns after the build name cover motion on the first approach to the Metropolis barrier. The last three compare firing in 41 shared position and draw-count groups, with a total weight of 309. Each group received the weight of its smallest sample count. The reference rows use the same executable. The waits are included in the interval.
+
+In A1088, 2,208,298 of the first 2,555,904 transform jobs were ready when the renderer needed them. Avoiding a semaphore operation for those jobs did not produce a clear speedup. A1084 still had 49 consecutive late frames during the full advance. These changes are confined to development tests.
+
 ### Did profile-guided compilation improve the Metropolis tank fight?
 
 The experimental build averaged **26.71 fps** while the Scorpion was moving on its first approach to the barrier. It missed 2,021 of 2,890 frame deadlines. The two runs of the identical reference executable also missed the 30 fps target. The public build is unchanged.
