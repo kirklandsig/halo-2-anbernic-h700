@@ -251,6 +251,19 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can fewer surface copies keep the Metropolis tank fight at 30 fps?
+
+**The tank still averaged about 27.6 fps in motion.** The experimental renderer waits until the CPU needs a 64 by 64 pixel surface before copying its pixels. Across the first 155,648 uses, the CPU never needed to read or write those pixels.
+
+| RG CubeXX test | Time moving | Moving fps | Frames over 33.33 ms | Longest frame |
+| --- | ---: | ---: | ---: | ---: |
+| Copy on open | 148.34 s | 27.66 | 2,572 of 4,103 | 116.15 ms |
+| Copy on demand | 120.11 s | 27.61 | 2,141 of 3,316 | 88.19 ms |
+
+Both runs used the same steering and recovery rules. They covered different distances. To compare the first pass while moving and firing, we grouped frames by position and draw count. We weighted each of the 69 shared groups by its smaller frame count, for a total weight of 758.
+
+In that comparison, CPU time on the graphics thread fell from 30.21 to 27.65 ms per frame. The graphics thread spent longer waiting for commands and transformed vertices. The combined wait, measured separately in elapsed time, grew from 6.15 to 8.33 ms. Frame time fell from 36.68 to 36.10 ms and the share over the deadline fell from 68.72% to 62.62%. One pair of runs leaves the effect on sustained play uncertain. Both builds were temporary.
+
 ### Does a larger texture cache fix Halo 2 tank stutters on the RG CubeXX?
 
 **The 128 MiB setting performed better in this pair of Metropolis runs.** While the tank was moving and firing in comparable sections, frames took 36.58 ms with 128 MiB and 37.79 ms with 176 MiB. Both missed the 33.33 ms target for 30 fps.
