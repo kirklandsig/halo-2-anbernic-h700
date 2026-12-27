@@ -251,6 +251,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does simpler object rendering keep the Metropolis tank battle at 30 fps?
+
+Neither change held 30 fps while firing on the RG CubeXX. We tried calling two common object functions directly in A1156. In A1158 the compiler also folded six helpers into their callers. Both runs missed 58 deadlines during their worst 60 firing frames. The player build is unchanged.
+
+| Test | Moving fps | Late moving frames | Longest moving frame | Matched firing interval | Slowest 60 firing frames, mean interval | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 34.77 ms | 39.33 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.60 ms | 45.75 ms | 60 |
+| A1156 Direct object callbacks | 28.07 | 1,772 of 2,810 | 77.05 ms | 35.29 ms | 41.55 ms | 58 |
+| A1158 Callbacks and six render helpers | 28.86 | 1,959 of 3,520 | 76.10 ms | 35.30 ms | 42.21 ms | 58 |
+
+Each row covers the first approach. A1156 restarted the tank section later in the run. We counted a frame as late if it took longer than 1/30 second. The matched column uses the 49 firing groups shared across runs, based on position and draw count. Each group carries its smallest sample size for a total weight of 350. The last two columns use the slowest 60 consecutive firing frames in each run.
+
+A separate diagnostic run (A1160) tracked one object pass across all 4,430 moving frames in two tank attempts. In the slowest 60 firing frames of each attempt, that pass issued an average of 235 and 241 draws per frame. Issuing draws took the most sampled time in both stretches. The clock probes sometimes cost more than the smaller steps they measured, so we use this trace only to identify where to look next.
+
 ### Where does Halo 2 lose time during the Metropolis firefight?
 
 The CubeXX still misses the 33.33 ms frame budget during sustained fire. Neither change to room audio held 30 fps. Both use the same game route and audio settings as the two reference runs. The player download is unchanged.
