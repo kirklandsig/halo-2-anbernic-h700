@@ -251,6 +251,23 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### What changed in the Metropolis tank fight on the RG CubeXX?
+
+On December 27 the tank averaged **29.46 fps while moving** with A1042. Nearly half of the moving frames still missed the 30 fps deadline. This is a development measurement.
+
+| First moving approach | Mean fps | Frames over 1/30 s | Frames at least 50 ms | Longest interval |
+| --- | ---: | ---: | ---: | ---: |
+| A1040, wait on the renderer for read-only checks | 28.24 | 2,145 of 3,619 | 90 | 109.65 ms |
+| A1042, allow concurrent reads | 29.46 | 1,958 of 4,008 | 47 | 113.83 ms |
+
+A1042 lets the game scan for available texture space while the renderer reads the same data. It keeps the CPU check and the waits before writing or freeing a resource. To compare times while firing, we grouped moving frames by position and draw count in steps of ten. The 82 groups shared with A1036 and A1040 had a combined weight of 739 using the smallest sample in each group. A1040 took 34.87 ms per frame and A1042 took 34.39 ms. That difference applies to the matched firing sections. The two full runs encountered different workloads.
+
+Including slower and stationary sections, A1042 averaged 29.34 fps. Its slowest five seconds averaged 25.70 fps. The longest frame included 97.78 ms in graphics submission. Only two moving frames spent at least 50 ms there.
+
+**Cairo Station boarding still needs work.** With this change, A1048 averaged 34.35 fps, with 523 of 2,067 frames over budget and a five-second low of 25.96 fps. It encountered only 342 frames with at least 300 draws. Of those, 201 ran late. The game recorded one new checkpoint during the test window. Both earlier runs recorded two. Gameplay continued through the end of the test, so this run alone cannot establish whether the change affects progression.
+
+We compared 44 draw counts shared by A1044, A1046 and A1048 at 300 or more draws, using the same minimum-count weighting (140 total). The three builds took 33.89, 35.28 and 37.03 ms per frame respectively. The camera followed different paths. We kept the player build unchanged.
+
 ### Can Halo 2 hold 30 fps during Cairo Station boarding and the Metropolis tank fight?
 
 **Both boarding runs averaged over 30 fps and reached two more checkpoints. Both still had drops.** The December 27 experiment stopped telling the renderer that texture data might have changed when the game only asked whether a texture was busy. It kept the waits for the renderer and the checks for writes and deletion.
