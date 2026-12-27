@@ -251,6 +251,24 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did the RG CubeXX hold 30 fps through the Metropolis tank battle?
+
+The RG CubeXX still missed the 30 fps target in tank combat. A1116 averaged 30.15 fps over 122 seconds of movement, with 1,597 of 3,681 frames late. The same executable averaged 27.37 fps on its second run, A1128. During the slowest 60 consecutive firing frames, A1116 averaged 38.86 ms with 59 late frames. A1128 averaged 44.11 ms with 60 late frames.
+
+The clipping test checks whether a whole group of vertices fits inside the clipping limits. A separate audio test, A1120, shortened the sleeps between mixer updates while keeping 48 kHz audio and all callbacks. Its slowest 60 firing frames averaged 42.70 ms with 54 late frames.
+
+| Test | Moving fps | Late moving frames | Longest interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 35.38 ms | 3.15 ms | 4.97 ms |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.70 ms | 3.16 ms | 4.95 ms |
+| A1116 Combined clipping check | 30.15 | 1,597 of 3,681 | 75.00 ms | 35.16 ms | 3.01 ms | 4.99 ms |
+| A1128 Clipping check repeat | 27.37 | 2,181 of 3,179 | 83.24 ms | 36.44 ms | 4.01 ms | 5.33 ms |
+| A1120 Shorter mixer sleeps | 27.48 | 2,782 of 3,906 | 133.18 ms | 36.72 ms | 3.63 ms | 5.07 ms |
+
+The first three measurements cover movement on the first approach. A late frame took longer than 1/30 second. The last three measurements cover firing in 37 groups matched by position and draw count. Each group uses its smallest sample count across the five runs as its weight, for a total weight of 295. Both waits are included in the firing interval. Each pair of repeat runs used the same executable.
+
+In a separate timing run, A1114, the game thread spent 2.05 ms per frame acquiring the sound lock across 3,047 moving frames. That rose to 9.73 ms per frame during the slowest 60 consecutive moving frames, which averaged 54.74 ms on the game thread. Time spent acquiring the lock includes processor time and waiting. The measurements include tracing overhead and do not establish how much time a change could save. The player download is unchanged.
+
 ### Can the CubeXX prepare Halo 2 geometry on another core?
 
 A helper thread rebuilt index lists and vertex data from private copies in two Metropolis tests. The game also did the usual work to render each frame. Every sampled result matched.
