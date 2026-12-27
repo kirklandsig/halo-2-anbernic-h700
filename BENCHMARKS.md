@@ -251,6 +251,19 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How consistent is Halo 2 during the Cairo boarding fight?
+
+We repeated the fight on the same RG CubeXX with the same executable. Both runs advanced to a new checkpoint, at different times. Neither held 30 fps through the fight.
+
+| Run | Mean fps | Lowest 5 s | Frames over 33.33 ms | Late frames with at least 300 draws |
+| --- | ---: | ---: | ---: | ---: |
+| A1048 | 34.35 | 25.96 | 523 of 2,067 | 201 of 342 |
+| A1050 repeat | 33.43 | 27.63 | 501 of 2,011 | 242 of 581 |
+
+Even at the same draw counts, the runs differ. Across 44 heavy draw counts shared by four tests, the two runs above took 37.12 and 33.84 ms per frame. Each draw count received the weight of its smallest sample across the four runs, for a total weight of 136. Camera position and enemy activity can vary. A single run above 30 fps gives little assurance about the next fight.
+
+**Metropolis tank test.** A1062 reused vertex layouts. Its 18,174 sampled comparisons passed, but it averaged 28.48 fps while moving, with 2,168 of 3,593 frames late. The earlier A1042 averaged 29.46 fps, with 1,958 of 4,008 late. In 84 firing groups matched by position and draw count across A1036, A1042 and A1062 (weight 837), A1042 took 34.39 ms per frame and A1062 took 35.59 ms. We kept the player build unchanged.
+
 ### What changed in the Metropolis tank fight on the RG CubeXX?
 
 On December 27 the tank averaged **29.46 fps while moving** with A1042. Nearly half of the moving frames still missed the 30 fps deadline. This is a development measurement.
