@@ -251,6 +251,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does a larger texture cache fix Halo 2 tank stutters on the RG CubeXX?
+
+**The 128 MiB setting performed better in this pair of Metropolis runs.** While the tank was moving and firing in comparable sections, frames took 36.58 ms with 128 MiB and 37.79 ms with 176 MiB. Both missed the 33.33 ms target for 30 fps.
+
+| Texture budget | Moving time | Moving fps | Frames over 33.33 ms | Frames over 70 ms | Worst frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 128 MiB | 116.30 s | 28.49 | 1,849 of 3,313 | 7 | 91.44 ms |
+| 176 MiB | 138.54 s | 26.27 | 2,769 of 3,639 | 14 | 122.09 ms |
+
+The table includes all movement. The firing comparison groups frames by position and draw count, then weights each of the 68 shared groups by its smaller sample count. The routes covered different distances, so these two runs do not establish how much the cache size alone changed performance.
+
+Both builds could hold 896 texture records. The larger cache ran out of records 358 times during movement despite staying under its byte budget. Ten of its 14 frames over 70 ms included texture loads. The worst frame had no load, and frames without a load still averaged 37.43 ms. Texture replacement can also force queued draws to run, so the timing of a load includes some drawing work.
+
+These are temporary on-device tests. The installed settings are unchanged.
+
 ### How does Halo 2 handle moving tank combat on the RG CubeXX?
 
 **The combined build took 36.97 and 37.24 ms per frame while moving and firing in comparable sections.** The control took 40.25 and 41.86 ms. The improvement held in the opening fight, where the combined build took 37.01 and 37.33 ms. Both runs still missed the 30 fps target.
