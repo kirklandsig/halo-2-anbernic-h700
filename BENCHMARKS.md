@@ -66,6 +66,21 @@ The frame rates cover the fight alone. A508 averaged 255.22 draws per frame agai
 
 In a separate emulated ARM32 test, each worker processed 8,195 synthetic jobs containing 6,328,198 vertices. We deliberately changed the last reference vertex of the last job. Both workers detected the difference, restored the reference before submitting the result and disabled further asynchronous draws. Neither handheld run reported a mismatch.
 
+### Does Halo 2 hold 30 fps when facing the Cairo Station boarding door?
+
+The new renderer brought busy frames closer to 30 fps on the RG CubeXX. **57% of the matched frames still exceeded 33.33 ms.** Both tests used the same door-facing controls, tracked live enemies, fired the weapon and reached two later checkpoints. Neither recorded a new material during the fight.
+
+| Boarding test | Mean fps | Slowest 1 s / 5 s in fps | Late frames | Longest late streak | Worst frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control | 32.01 | 21.78 / 25.30 | 725 of 1,928 | 49 | 71.26 ms |
+| Combined renderer | 30.33 | 21.77 / 24.95 | 824 of 1,978 | 28 | 69.70 ms |
+
+The combined run faced the doorway more often (45 of 55 sampled directions after approach, versus 38 of 58 within 30 degrees). It included 802 frames with at least 300 draws, compared with 519 in the control. This difference makes the overall averages difficult to compare.
+
+To compare similar loads, we grouped busy frames by exact draw count and weighted each group by the smaller sample. Across 60 shared draw counts with a total weight of 439, frame time fell from **38.26 to 35.54 ms**, graphics thread CPU time from 34.50 to 31.53 ms, and the late share from 81.39% to 57.11%. Enemies and effects can still vary within a group.
+
+The combined build batches compatible rectangles and reuses graphics state. Its CPU buffer optimization for the bridge never triggered here. Sampled vertex checks found zero differences in either run. These are temporary development builds.
+
 ### Can startup preparation and smaller uploads smooth out the boarding fight?
 
 The [Cairo Station tests](docs/cairo-startup.csv) start from the same Normal checkpoint and replay the same inputs with 17 matching player settings. Preparation time covers shader compilation at startup. The remaining columns cover combat. A late interval exceeds one thirtieth of a second.
