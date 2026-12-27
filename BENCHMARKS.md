@@ -251,6 +251,25 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did fetching graphics state earlier prevent tank battle stutters?
+
+The original RG CubeXX averaged 28.17 fps across the full Metropolis advance with descriptor prefetching. The slowest five seconds averaged 22.78 fps. The longest streak of late frames lasted 65 frames. Keeping descriptors available for longer recovered just 140 uses in 6,815,744 attempts. All 140 matched the original state.
+
+| Test | Moving fps | Late moving frames | Longest interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 35.69 ms | 3.09 ms | 5.38 ms |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 34.48 ms | 2.46 ms | 4.92 ms |
+| A1098 Prefetch descriptors | 28.18 | 2,223 of 3,723 | 117.44 ms | 35.14 ms | 3.04 ms | 5.36 ms |
+| A1104 Keep descriptors | 27.80 | 1,012 of 1,504 | 77.08 ms | 36.21 ms | 2.29 ms | 5.27 ms |
+
+The first three columns of measurements cover movement on the first approach. The last three cover firing in 26 groups matched by position and draw count. Each group uses the smallest of its four sample counts as its weight, for a total of 317. Both waits are part of the firing interval. The prefetch result fell between repeats of the original build.
+
+### What happened when Cairo Station used the reordered functions?
+
+The boarding run passed both additional checkpoints. C1101 averaged 32.72 fps, but 631 of 1,970 frames took over 33.33 ms. Of the 462 frames with at least 300 draws, 269 were late. The slowest five seconds averaged 23.85 fps. The two reference runs averaged 34.35 and 33.43 fps, with slowest five-second averages of 25.96 and 27.63 fps.
+
+Matching the three runs at 46 shared draw counts gave mean intervals of 36.55 and 33.78 ms for the references and 37.29 ms for C1101. Those counts describe rendering load and cannot guarantee identical combat. The player download is unchanged.
+
 ### Did placing related functions together keep the tank fight at 30 fps?
 
 A1096 averaged 29.99 fps while the tank moved on its first approach to the barrier. It still missed 1,455 of 3,302 frame deadlines. A1100 ran the same executable again and averaged 27.98 fps on that approach. The two reference runs also varied by about 2 fps.
