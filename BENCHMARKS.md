@@ -251,6 +251,20 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How smooth is the Metropolis tank fight on the RG CubeXX?
+
+Every tested build dropped below 30 fps during sustained fire. A1042 and A1080 used the same executable. They averaged 29.46 and 27.48 fps while moving. That spread makes a single faster run hard to interpret. The player download is unchanged.
+
+| Test | Moving fps | Late moving frames | Longest moving frame | Matched firing interval | Slowest 60 firing frames, mean interval | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 35.00 ms | 39.33 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.19 ms | 45.75 ms | 60 |
+| A1140 Reordered game functions | 27.58 | 2,183 of 3,313 | 84.18 ms | 35.53 ms | 45.02 ms | 59 |
+| A1142 Indexed speaker sends | 28.53 | 1,869 of 3,253 | 74.93 ms | 35.37 ms | 44.09 ms | 60 |
+| A1144 Shared processing for identical stereo inputs | 27.98 | 2,163 of 3,356 | 75.39 ms | 34.90 ms | 41.07 ms | 59 |
+
+The moving samples cover the first approach. The matched firing column compares 49 groups with similar positions and draw counts, weighted by the smallest sample for each group across all five runs. The total weight was 336. The last two columns use the slowest 60 consecutive firing frames in each run. A frame is late when its interval exceeds 1/30 second.
+
 ### Does a second audio thread keep Halo 2 at 30 fps on the RG CubeXX?
 
 In the Metropolis tank fight, the helper took 49,938 of 57,344 logged room filter jobs. Sharing that work still left all 60 frames late in the slowest continuous firing stretch. Processing matching filters and speaker sends together in another run also missed all 60 deadlines in its slowest firing stretch. The player build is unchanged.
