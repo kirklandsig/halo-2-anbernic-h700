@@ -251,6 +251,21 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did placing related functions together keep the tank fight at 30 fps?
+
+A1096 averaged 29.99 fps while the tank moved on its first approach to the barrier. It still missed 1,455 of 3,302 frame deadlines. A1100 ran the same executable again and averaged 27.98 fps on that approach. The two reference runs also varied by about 2 fps.
+
+| RG CubeXX test | Moving fps | Late moving frames | Longest interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 35.58 ms | 2.83 ms | 4.97 ms |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.98 ms | 3.52 ms | 4.98 ms |
+| A1096 Reordered functions | 29.99 | 1,455 of 3,302 | 70.76 ms | 34.96 ms | 2.90 ms | 4.89 ms |
+| A1100 Reordered repeat | 27.98 | 1,692 of 2,743 | 82.00 ms | 35.75 ms | 3.41 ms | 4.88 ms |
+
+The first three measurements cover movement on the first approach. The last three cover firing in 42 groups matched by position and number of draws. Each group carries the smallest of its four sample counts, for a combined weight of 300. The two waits are already included in the firing interval.
+
+The test placed 2,328 functions in an order chosen from a separate Metropolis recording. The slowest five seconds across the full advance averaged 22.83 fps on A1096 and 22.46 fps on A1100. The longest runs of consecutive late frames were 80 and 174 respectively. Neither run met the 33.33 ms budget consistently. The player download is unchanged.
+
 ### Does processing four vertices together smooth out the Metropolis tank fight?
 
 Both tests missed the 33.33 ms frame budget in more than half the moving frames. In comparable firing sections, both took longer than either run of the same reference executable. The player download is unchanged.
