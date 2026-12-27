@@ -251,6 +251,17 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did the surface copy change smooth out Cairo Station boarding?
+
+**The boarding fight still drops below 30 fps.** The A1020 test build delayed copying a small scratch surface until the CPU needed it. It passed through the door fight and reached the next two checkpoints using the same controller sequence as A980. No new materials compiled during either combat window.
+
+| RG CubeXX boarding run | Mean fps | Lowest 5 s | Worst interval | Over 33.33 ms | Late at 300+ draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A980 reference | 30.33 | 24.95 | 69.70 ms | 824 / 1,978 | 451 / 802 |
+| A1020 delayed copy | 32.11 | 27.73 | 85.97 ms | 586 / 1,933 | 295 / 562 |
+
+A1020 had fewer heavy frames. To check the apparent gain, we grouped frames by exact draw count from 300 upward. We weighted the 56 shared groups by the smaller count in each run, for a total weight of 448 per run. Graphics thread CPU time fell from 31.14 to 29.59 ms, while the mean frame interval stayed near 35 ms (35.00 and 35.04 ms). The camera and enemies can still differ at the same draw count. These two runs leave the performance benefit in the fight unresolved.
+
 ### Can fewer surface copies keep the Metropolis tank fight at 30 fps?
 
 **The tank still averaged about 27.6 fps in motion.** The experimental renderer waits until the CPU needs a 64 by 64 pixel surface before copying its pixels. Across the first 155,648 uses, the CPU never needed to read or write those pixels.
