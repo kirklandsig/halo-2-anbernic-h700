@@ -251,6 +251,22 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Did profile-guided compilation improve the Metropolis tank fight?
+
+The experimental build averaged **26.71 fps** while the Scorpion was moving on its first approach to the barrier. It missed 2,021 of 2,890 frame deadlines. The two runs of the identical reference executable also missed the 30 fps target. The public build is unchanged.
+
+| RG CubeXX test | Moving fps | Over 33.33 ms | Longest interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 35.08 ms | 3.07 ms | 4.74 ms |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 36.22 ms | 4.12 ms | 4.74 ms |
+| A1086 Game code with branch profiles | 26.71 | 2,021 of 2,890 | 96.48 ms | 36.74 ms | 5.09 ms | 4.80 ms |
+
+The first three measurements cover moving frames on the first approach. Driving time varied, and the repeat included another attempt later in the run. The last three columns compare shots at similar positions and draw counts on the first approach only. Each of 64 shared groups received the weight of its smallest frame count across all three runs, for a total weight of 622.
+
+The renderer spent more time waiting for the game to send it work in A1086. Its separate wait for vertex transformations stayed close to 4.8 ms across all three runs. Those waits occur inside the frame interval. The measurements cannot establish why the queue emptied more often or stayed empty longer.
+
+We collected the branch profile during 315 frames of driving and firing, including four main-gun bursts. The compiler used those counts for 486 functions. We removed the counters before the A1086 test. By the last report, 200,996 vertex checks had matched the original calculations.
+
 ### Did the audio or vertex changes keep Metropolis at 30 fps?
 
 All four RG CubeXX tests missed the 33.33 ms deadline during the moving tank fight. The first four timing columns cover movement on the first approach to the barrier, within the same stretch of road. The last column compares frames while firing at similar positions and draw counts.
