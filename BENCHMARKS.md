@@ -251,6 +251,29 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can Halo 2 hold 30 fps by doing more work while the vertex thread is busy?
+
+**The two new builds averaged 28.86 and 28.73 fps while driving.** Both dropped below 30 under sustained fire. We used the first moving Scorpion approach in Metropolis on one Anbernic RG CubeXX at 480 by 360 with reduced detail and effects. Both experiments start from A1214 and change one part of the renderer. Neither changes the installed player build.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 50.67 ms | 113.83 ms | 33 | 34.72 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 54.88 ms | 112.95 ms | 140 | 36.04 ms | 60 |
+| A1214 Combined renderer and worker | 29.33 | 1,811 of 3,638 | 52.80 ms | 79.10 ms | 63 | 36.02 ms | 60 |
+| A1216 Combined repeat | 29.23 | 1,761 of 3,630 | 54.64 ms | 179.84 ms | 62 | 36.66 ms | 59 |
+| A1220 Retain unused attachment | 28.86 | 1,898 of 3,525 | 53.87 ms | 111.30 ms | 82 | 35.59 ms | 60 |
+| A1222 Submit completed draws while waiting | 28.73 | 1,818 of 3,279 | 55.10 ms | 83.59 ms | 59 | 35.79 ms | 56 |
+
+A1220 kept the current color and depth buffers attached when a batch could safely ignore one of them. We excluded pending clears, mismatched targets and textures that would read from either attachment. During the drive, 10 complete blocks of 4,096 batches fell entirely within moving intervals. The renderer kept the unused buffer for 6,271 of those 40,960 batches (15.31%). The last two complete blocks of 32,768 framebuffer selections covered part of the approach and nearby gameplay. Together they needed 50,977 framebuffer binds in A1220, down from 64,511 and 64,568 in A1214 and A1216. The paths varied between runs. A framebuffer bind does not always start another GPU pass.
+
+A1222 let the renderer submit a completed batch while it waited for vertices. It required at least 12 queued draws, excluded open visibility queries and avoided splitting likely matches that pointed to the same saved draw state. One full block of 16,384 waits fell inside the moving section. The renderer submitted 5,145 batches early. In 5,030 of those cases the vertices were ready when the call returned.
+
+A late frame takes longer than 1/30 second between display calls. Moving p99 is the time within which 99% of moving frames finished. For the matched firing column, we grouped frames from all six drives by 10-unit sections of the bridge and by draw count in bands of 10. Each of 37 shared groups contributes the smallest sample count in that group, for a total weight of 241. Matching only these six drives changes the sample from the earlier seven-drive comparison.
+
+Across those matched firing frames, A1222 cut average vertex waits to **0.87 ms**, down from 5.28 and 5.24 ms in the two runs of the same A1214 build. Waiting for the next command rose to **6.19 ms** from 2.83 and 3.21 ms. In a separate check matching just position across the four most recent drives, A1222 took 34.79 ms per firing frame against 34.45 and 34.72 ms for A1214 and its repeat. The quicker handoff did not produce a consistent gain.
+
+In a separate diagnostic run (A1218), the renderer spent 11.33 ms per moving frame inside indexed draw calls and 2.64 ms setting up attachments, including clears. The slowest 60 consecutive firing frames averaged 45.01 ms, including 13.06 ms waiting for commands and vertices. Extra clock reads affect these results. They measure time on the rendering thread and include any driver waits. We excluded this run from the speed comparison.
+
 ### How close is Halo 2 to 30 fps in the Metropolis tank fight?
 
 **Two runs of the same build averaged 29.33 and 29.23 fps while the Scorpion was moving.** In the slowest stretch of sustained fire, 60 of 60 frames missed the deadline on the first drive and 59 of 60 on the repeat. Both tests used 480 by 360 with reduced detail and effects on one Anbernic RG CubeXX. The player build stays unchanged.
