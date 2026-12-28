@@ -251,6 +251,33 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can earlier model detail changes keep the Scorpion fight at 30 fps?
+
+The new test averaged **28.59 fps** on the first moving approach and missed **59 of 60 deadlines** during its slowest sustained fire. It used the game's own lower detail models sooner in the two farthest distance bands. The existing game code still selected each model. We left nearby models and fixed detail requests alone.
+
+| Test | Moving fps | Late moving frames | Longest moving frame | Matched firing interval | Slowest 60 firing frames, mean interval | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 34.25 ms | 39.33 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.66 ms | 45.75 ms | 60 |
+| A1180 Earlier changes to distant model detail | 28.59 | 1,942 of 3,492 | 73.19 ms | 35.58 ms | 43.26 ms | 59 |
+
+The longest moving frame fell to 73.19 ms, but the average and the matched firing interval both landed between the two reference runs. The last detail report showed 37,071 adjusted distance inputs in 434,176 requests. An adjusted distance does not always change the selected model.
+
+Both reference drives used the same executable. All three drives used the same controls and 480×360 settings on the RG CubeXX. We matched 68 groups of moving fire by bridge position and draw count in steps of 10, weighting each group by its smallest frame count across the three runs. The weights totaled 587. This comparison excludes stops. The slowest 60 are consecutive frames of moving fire from each run. An interval between display returns longer than 1/30 second counts as late.
+
+In a separate test of the renderer (A1178), we sampled 23,582 jobs across 63 frames of moving fire. Jobs with unchanged sampled inputs accounted for 86.31% of the vertex data by volume. Across the full run we saw 18 instances of a page changing without a corresponding notification. We kept copying the data so the renderer can finish using it safely.
+
+### What happened when we tested paired stereo mixing in Cairo Station?
+
+Both scored runs passed the boarding fight and reached two later checkpoints. In A1177 the game returned to the original checkpoint during the fight. We excluded that timing and repeated the test with the same executable in A1179. These figures cover about 60 seconds of active combat each.
+
+| Cairo Station test | Mean fps | Lowest 5 s, fps | Late frames | Longest streak of late frames |
+| --- | ---: | ---: | ---: | ---: |
+| A1101 Reference | 32.72 | 23.85 | 631 of 1,970 | 59 |
+| A1179 Paired stereo | 31.83 | 23.55 | 650 of 1,916 | 35 |
+
+The repeat had a shorter streak of late frames, but more missed deadlines overall. The two runs drew different amounts of scenery and action. We kept the existing player build for both missions.
+
 ### Can faster vertex reads keep the Metropolis tank battle at 30 fps?
 
 The best of the three new tests averaged **28.78 fps** on the first Scorpion approach. A1170 stored short index lists closer together. It missed fewer deadlines during sustained fire, but its longest moving frame took 130.33 ms. We kept the existing player build.
