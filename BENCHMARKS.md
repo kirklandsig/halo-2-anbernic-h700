@@ -251,6 +251,23 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can paired stereo mixing and inlined draw helpers hold 30 fps in Metropolis?
+
+Combining the two changes in A1168 averaged **28.82 fps** on the first Scorpion approach. In the slowest stretch of sustained fire, 58 of 60 frames missed the 30 fps target. We kept the player build unchanged.
+
+We compared the first approach in each run on the same RG CubeXX at 480×360 with reduced model detail and lighting effects. A1042 and A1080 used the same executable. Their different results show why one fast drive gives limited evidence of a speedup.
+
+| Test | Moving fps | Late moving frames | Longest moving frame | Matched firing interval | Slowest 60 firing frames, mean interval | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 34.79 ms | 39.33 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.05 ms | 45.75 ms | 60 |
+| A1124 Paired stereo mixing | 29.44 | 1,619 of 3,417 | 74.19 ms | 35.26 ms | 39.11 ms | 53 |
+| A1158 Inlined draw helpers | 28.86 | 1,959 of 3,520 | 76.10 ms | 35.72 ms | 42.21 ms | 58 |
+| A1166 Specialized sampler setup | 28.80 | 1,648 of 2,940 | 81.85 ms | 34.88 ms | 42.58 ms | 59 |
+| A1168 Paired mixing and draw helpers | 28.82 | 2,076 of 3,750 | 132.88 ms | 35.34 ms | 42.38 ms | 58 |
+
+We measured intervals between display returns. An interval over 1/30 second counts as late. The matched column groups firing frames by tank position and draw count. We used the 35 groups shared by all six drives, weighting each group by the smallest number of samples in any drive for a total weight of 261. The last two columns cover each drive's slowest 60 consecutive firing frames. Later retries are excluded.
+
 ### Does simpler object rendering keep the Metropolis tank battle at 30 fps?
 
 Neither change held 30 fps while firing on the RG CubeXX. We tried calling two common object functions directly in A1156. In A1158 the compiler also folded six helpers into their callers. Both runs missed 58 deadlines during their worst 60 firing frames. The player build is unchanged.
@@ -268,7 +285,7 @@ A separate diagnostic run (A1160) tracked one object pass across all 4,430 movin
 
 ### Where does Halo 2 lose time during the Metropolis firefight?
 
-The CubeXX still misses the 33.33 ms frame budget during sustained fire. Neither change to room audio held 30 fps. Both use the same game route and audio settings as the two reference runs. The player download is unchanged.
+The CubeXX still misses the 33.33 ms frame budget during sustained fire. Neither change to room audio held 30 fps. Both use the same game route and audio settings as the two reference runs. The player build is unchanged.
 
 | Test | Moving fps | Late moving frames | Longest moving frame | Matched firing interval | Slowest 60 firing frames, mean interval | Late in those 60 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -286,7 +303,7 @@ Two separate diagnostic runs help explain the dips. Their timing probes add over
 
 ### How smooth is the Metropolis tank fight on the RG CubeXX?
 
-Every tested build dropped below 30 fps during sustained fire. A1042 and A1080 used the same executable. They averaged 29.46 and 27.48 fps while moving. That spread makes a single faster run hard to interpret. The player download is unchanged.
+Every tested build dropped below 30 fps during sustained fire. A1042 and A1080 used the same executable. They averaged 29.46 and 27.48 fps while moving. That spread makes a single faster run hard to interpret. The player build is unchanged.
 
 | Test | Moving fps | Late moving frames | Longest moving frame | Matched firing interval | Slowest 60 firing frames, mean interval | Late in those 60 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -317,7 +334,7 @@ A separate diagnostic sampled four of every 68 audio blocks, grouped by when the
 
 On the RG CubeXX, combining the sound channels and applying room effects took 57% of the measured mixing thread CPU time during movement. A second trace put 69% of that stage’s CPU time before the room effects started. That share rose to 74% in the slowest 60 consecutive moving frames. The initial channel mixing is the next target for optimization.
 
-Two separate gameplay tests tried combining clipping checks and processing matching speaker channels together. Neither held 30 fps. In the slowest 60 consecutive firing frames, A1118 missed 58 deadlines and A1124 missed 53. The player download is unchanged.
+Two separate gameplay tests tried combining clipping checks and processing matching speaker channels together. Neither held 30 fps. In the slowest 60 consecutive firing frames, A1118 missed 58 deadlines and A1124 missed 53. The player build is unchanged.
 
 | Test | Moving fps | Late moving frames | Longest moving interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -346,7 +363,7 @@ The clipping test checks whether a whole group of vertices fits inside the clipp
 
 The first three measurements cover movement on the first approach. A late frame took longer than 1/30 second. The last three measurements cover firing in 37 groups matched by position and draw count. Each group uses its smallest sample count across the five runs as its weight, for a total weight of 295. Both waits are included in the firing interval. Each pair of repeat runs used the same executable.
 
-In a separate timing run, A1114, the game thread spent 2.05 ms per frame acquiring the sound lock across 3,047 moving frames. That rose to 9.73 ms per frame during the slowest 60 consecutive moving frames, which averaged 54.74 ms on the game thread. Time spent acquiring the lock includes processor time and waiting. The measurements include tracing overhead and do not establish how much time a change could save. The player download is unchanged.
+In a separate timing run, A1114, the game thread spent 2.05 ms per frame acquiring the sound lock across 3,047 moving frames. That rose to 9.73 ms per frame during the slowest 60 consecutive moving frames, which averaged 54.74 ms on the game thread. Time spent acquiring the lock includes processor time and waiting. The measurements include tracing overhead and do not establish how much time a change could save. The player build is unchanged.
 
 ### Can the CubeXX prepare Halo 2 geometry on another core?
 
@@ -370,7 +387,7 @@ A1110 reduced the amount of information written for common vertex layouts. A1112
 | A1110 Smaller vertex descriptors | 28.44 | 1,486 of 2,619 | 74.01 ms | 34.91 ms | 3.16 ms | 4.79 ms |
 | A1112 Clear previously used sampler fields | 28.51 | 2,240 of 3,883 | 116.52 ms | 37.12 ms | 4.95 ms | 4.94 ms |
 
-The first three measurements cover movement on the first approach. The last three cover firing in 52 groups matched by position and draw count. The smallest sample count across the four runs sets each group's weight, for a total weight of 325. Both waits are part of the firing interval. The reference runs used the same executable. The player download is unchanged.
+The first three measurements cover movement on the first approach. The last three cover firing in 52 groups matched by position and draw count. The smallest sample count across the four runs sets each group's weight, for a total weight of 325. Both waits are part of the firing interval. The reference runs used the same executable. The player build is unchanged.
 
 ### Did fetching graphics state earlier prevent tank battle stutters?
 
@@ -389,7 +406,7 @@ The first three columns of measurements cover movement on the first approach. Th
 
 The boarding run passed both additional checkpoints. C1101 averaged 32.72 fps, but 631 of 1,970 frames took over 33.33 ms. Of the 462 frames with at least 300 draws, 269 were late. The slowest five seconds averaged 23.85 fps. The two reference runs averaged 34.35 and 33.43 fps, with slowest five-second averages of 25.96 and 27.63 fps.
 
-Matching the three runs at 46 shared draw counts gave mean intervals of 36.55 and 33.78 ms for the references and 37.29 ms for C1101. Those counts describe rendering load and cannot guarantee identical combat. The player download is unchanged.
+Matching the three runs at 46 shared draw counts gave mean intervals of 36.55 and 33.78 ms for the references and 37.29 ms for C1101. Those counts describe rendering load and cannot guarantee identical combat. The player build is unchanged.
 
 ### Did placing related functions together keep the tank fight at 30 fps?
 
@@ -404,11 +421,11 @@ A1096 averaged 29.99 fps while the tank moved on its first approach to the barri
 
 The first three measurements cover movement on the first approach. The last three cover firing in 42 groups matched by position and number of draws. Each group carries the smallest of its four sample counts, for a combined weight of 300. The two waits are already included in the firing interval.
 
-The test placed 2,328 functions in an order chosen from a separate Metropolis recording. The slowest five seconds across the full advance averaged 22.83 fps on A1096 and 22.46 fps on A1100. The longest runs of consecutive late frames were 80 and 174 respectively. Neither run met the 33.33 ms budget consistently. The player download is unchanged.
+The test placed 2,328 functions in an order chosen from a separate Metropolis recording. The slowest five seconds across the full advance averaged 22.83 fps on A1096 and 22.46 fps on A1100. The longest runs of consecutive late frames were 80 and 174 respectively. Neither run met the 33.33 ms budget consistently. The player build is unchanged.
 
 ### Does processing four vertices together smooth out the Metropolis tank fight?
 
-Both tests missed the 33.33 ms frame budget in more than half the moving frames. In comparable firing sections, both took longer than either run of the same reference executable. The player download is unchanged.
+Both tests missed the 33.33 ms frame budget in more than half the moving frames. In comparable firing sections, both took longer than either run of the same reference executable. The player build is unchanged.
 
 | RG CubeXX test | Moving fps | Late moving frames | Longest interval | Firing interval | Renderer waiting for work | Renderer waiting for vertices |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -466,7 +483,7 @@ All four RG CubeXX tests missed the 33.33 ms deadline during the moving tank fig
 
 We compared 49 groups shared by all four runs, using the smallest frame count per group as its weight (total weight 428). The enemy mix and the camera can still differ. Each row represents one run of an experimental build. Across the full A1076 route, moving frames averaged 27.98 fps. Of those 3,922 frames, 2,467 were late and the longest took 122.54 ms.
 
-In A1070, 83% of the first 1,966,080 groups used a single packed input. The shortcut for two floating-point values never ran. We changed A1076 to handle packed inputs directly. By its last report it had processed 6,422,528 vertices that way and checked 29,168 against the original decoder. A1068 passed 1,373 live audio comparisons. These checks include time outside the fight. The public download is unchanged.
+In A1070, 83% of the first 1,966,080 groups used a single packed input. The shortcut for two floating-point values never ran. We changed A1076 to handle packed inputs directly. By its last report it had processed 6,422,528 vertices that way and checked 29,168 against the original decoder. A1068 passed 1,373 live audio comparisons. These checks include time outside the fight. The tester build is unchanged.
 
 ### How consistent is Halo 2 during the Cairo boarding fight?
 
@@ -616,7 +633,7 @@ The repeat used the identical executable. All three runs used the same campaign 
 
 A950 timed the work of collecting vertex data across 3,072 combat frames. The game processed about 357 of these calls per frame. After subtracting measured timing overhead, they took an estimated 2.56 ms of game CPU time and 2.57 ms of elapsed time per frame.
 
-In two separate tests, every sampled vertex matched the original calculation. A952 kept a larger cache and checked whole spans of vertex data (219,725 sampled vertices). A954 specialized reads for scattered indices (199,227). In a separate comparison across 49 shared groups of moving and firing sections, the original took 38.52 ms per frame, A952 took 40.53 ms and A954 took 40.43 ms. Neither change goes into the player download.
+In two separate tests, every sampled vertex matched the original calculation. A952 kept a larger cache and checked whole spans of vertex data (219,725 sampled vertices). A954 specialized reads for scattered indices (199,227). In a separate comparison across 49 shared groups of moving and firing sections, the original took 38.52 ms per frame, A952 took 40.53 ms and A954 took 40.43 ms. Neither change goes into the player build.
 
 ### Does sharing draw data get the Metropolis tank fight to 30 fps?
 
@@ -638,7 +655,7 @@ A944 kept the original renderer in charge. A separate thread inspected copies wh
 | Copy draw data only | 0.88 ms | 0.10 ms | 12.83 ms |
 | Also copy graphics settings | 1.60 ms | 0.11 ms | 5.25 ms |
 
-The reference mode recorded counts without sending copies. Both transfers exclude vertex data. A946 separately sampled 142 combat frames. Indexed draws read about 848 KiB of vertex attributes per frame across 271 memory pages on average. Of those pages, 99.14% also appeared 32 frames earlier. Matching addresses alone cannot prove the bytes stayed the same. The renderer still takes fresh vertex data for each draw. These were diagnostic builds. The player download is unchanged.
+The reference mode recorded counts without sending copies. Both transfers exclude vertex data. A946 separately sampled 142 combat frames. Indexed draws read about 848 KiB of vertex attributes per frame across 271 memory pages on average. Of those pages, 99.14% also appeared 32 frames earlier. Matching addresses alone cannot prove the bytes stayed the same. The renderer still takes fresh vertex data for each draw. These were diagnostic builds. The player build is unchanged.
 
 ### Does Halo 2 hold 30 fps during Cairo Station boarding?
 
@@ -700,7 +717,7 @@ The rides covered different ground. A920 spent 26 seconds without advancing one 
 | A922 | 39.56 ms | 31.81 ms | 2.58 ms | 4.71 ms |
 | A924 | 39.15 ms | 29.36 ms | 4.51 ms | 4.89 ms |
 
-In this comparison A924 used 1.96 ms less graphics thread CPU time than A840 and finished frames 0.88 ms sooner. The small common sample and different routes limit what one run can tell us. The player download is unchanged.
+In this comparison A924 used 1.96 ms less graphics thread CPU time than A840 and finished frames 0.88 ms sooner. The small common sample and different routes limit what one run can tell us. The player build is unchanged.
 
 ### How much did reusing draw settings help in Metropolis?
 
@@ -728,7 +745,7 @@ For a closer comparison, we matched driving and firing on the first ride by brid
 | A912 | 41.32 ms |
 | A916 | 41.58 ms |
 
-The player download is unchanged.
+The player build is unchanged.
 
 ### Did reducing memory traffic help the Metropolis tank fight?
 
@@ -752,7 +769,7 @@ For each experiment we compared its first ride with A840 while moving and firing
 | Vertex copies in blocks | 851 | 37.81 ms | 39.38 ms |
 | Shader data reuse | 297 | 38.58 ms | 41.69 ms |
 
-The player download is unchanged.
+The player build is unchanged.
 
 ### Did the faster command checks help in the Metropolis tank fight?
 
@@ -771,11 +788,11 @@ The routes differed, so we also compared moving sections of the first ride where
 * A894 kept the input checks and shortened the common case where no commands were waiting. With a combined weight of 1,030 frames, A840 averaged 37.96 ms and A894 averaged 38.55 ms.
 * A896 checked recently changed fields first. The last counters showed 655,569 mismatches found early and 24,048 matching reference checks. With a combined weight of 841 frames, A840 averaged 37.90 ms and A896 averaged 38.63 ms.
 
-Neither comparison showed a consistent improvement. The player download is unchanged.
+Neither comparison showed a consistent improvement. The player build is unchanged.
 
 ### Did reusing index data speed up the Halo 2 tank fight?
 
-**The tank fight still dropped below 30 fps.** On December 26 we ran three builds of Metropolis on the same RG CubeXX. The third shared an existing index list with the renderer while that list remained unchanged. Across that run it avoided 604 MB of copies through the last report. All 3,711 sampled index checks and 199,282 sampled vertex checks matched. The download is unchanged.
+**The tank fight still dropped below 30 fps.** On December 26 we ran three builds of Metropolis on the same RG CubeXX. The third shared an existing index list with the renderer while that list remained unchanged. Across that run it avoided 604 MB of copies through the last report. All 3,711 sampled index checks and 199,282 sampled vertex checks matched. The tester build is unchanged.
 
 | Run | Mean fps | Lowest 1 s | Lowest 5 s | Longest frame | Late / total | Longest late streak |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -792,7 +809,7 @@ Cairo is a separate checkpoint test. It advanced through three save events and r
 
 ### Does reusing draw settings keep Halo 2 at 30 fps in the Metropolis tank fight?
 
-**No. The four experiments averaged 24.34 to 25.96 fps while the tank was moving.** All missed the 33.33 ms frame deadline in combat on the RG CubeXX. The player download is unchanged.
+**No. The four experiments averaged 24.34 to 25.96 fps while the tank was moving.** All missed the 33.33 ms frame deadline in combat on the RG CubeXX. The player build is unchanged.
 
 The first row is the reference. **bridge_cpu_vertices** keeps vertex data for synchronous draws in CPU memory until submission. **bridge_shared_state** lets both drawing paths share identical pixel settings. **bridge_sampler_ranges** tracks the memory ranges of active textures to avoid revisiting individual pages. **bridge_index_upload** gives the graphics driver a new index buffer store for each batch. All five runs used the same controller, 480 × 360 scene, stereo sound and 109 prepared materials.
 
@@ -822,7 +839,7 @@ Use `python tools/drive_motion.py` to check moving time and `python tools/cairo_
 
 ### Do faster clip checks and fewer copies help Halo 2 on the Metropolis bridge?
 
-**The two trials averaged 25.09 and 26.02 fps on the RG CubeXX.** Both missed more deadlines than the reference when we compared similar parts of the drive. The player download is unchanged.
+**The two trials averaged 25.09 and 26.02 fps on the RG CubeXX.** Both missed more deadlines than the reference when we compared similar parts of the drive. The player build is unchanged.
 
 The **bridge_clip_groups** build tests four vertices at once against the clip plane. **bridge_pixel_slot** adds a second change. It writes the 2,956 bytes of pixel state directly into a reserved queue slot before handing it to the renderer. The original shader math, 480 × 360 scene, stereo sound and 109 prepared materials stayed the same. Through the last report, 350,845 and 516,958 clip decisions agreed with the original checks. The second build avoided 3,801,088 state copies across startup and play.
 
@@ -846,7 +863,7 @@ Run `python tools/drive_motion.py` for movement and `python tools/cairo_load.py 
 
 ### Does combining more Halo 2 draws keep Metropolis at 30 fps?
 
-**No. The two new builds averaged 26.27 and 25.04 fps on the RG CubeXX.** Their slowest five seconds averaged 21.23 and 19.54 fps. The player download is unchanged.
+**No. The two new builds averaged 26.27 and 25.04 fps on the RG CubeXX.** Their slowest five seconds averaged 21.23 and 19.54 fps. The player build is unchanged.
 
 Each material has space for 32 vertex shader constants. The two **tail** builds clear the slots the shader never reads. This lets the renderer combine more adjacent draws after comparing the full set of constants and checking the other render state. **math** computes the initial estimates in the shader. **table** reads them from a lookup table.
 
@@ -874,7 +891,7 @@ Run `python tools/drive_motion.py` for movement and `python tools/cairo_load.py 
 
 ### Do GPU reciprocal estimates improve Metropolis frame pacing?
 
-**The lookup table reduced the wait for vertex work. The RG CubeXX still missed the 30 fps deadline in 3,304 of 4,612 combat frames with this build.** The player download is unchanged.
+**The lookup table reduced the wait for vertex work. The RG CubeXX still missed the 30 fps deadline in 3,304 of 4,612 combat frames with this build.** The player build is unchanged.
 
 Both experiments moved more color and texture calculations onto the GPU. One used a lookup table to reproduce the CPU math for reciprocal and inverse square root estimates. The other computed the starting values in the shader. Both kept CPU position and clipping, a 480 × 360 scene, stereo audio and the same 109 prepared materials. Inputs outside the tested range still used the CPU path. In independent comparisons against CPU calculations, the two builds passed 277,327 and 197,669 sampled vertex checks.
 
@@ -900,7 +917,7 @@ Run `python tools/drive_motion.py` to check movement and `python tools/cairo_loa
 
 ### How does preparing more materials affect Halo 2 in Metropolis?
 
-The two RG CubeXX trials averaged **25.40 and 25.79 fps**. The slowest five seconds averaged **20.36 and 20.59 fps**. Both missed the 33.33 ms frame budget frequently. The player download is unchanged.
+The two RG CubeXX trials averaged **25.40 and 25.79 fps**. The slowest five seconds averaged **20.36 and 20.59 fps**. Both missed the 33.33 ms frame budget frequently. The player build is unchanged.
 
 Both runs kept the 480 × 360 scene, stereo audio, CPU position calculations and clipping. The renderer moved eligible color and texture coordinate calculations to the GPU. It used the original CPU path for inputs outside the tested range. Compared with the 96-material reference, **bridge_material_108** prepared 12 additional materials and used 32 combinations of vertex programs and materials. **bridge_material_109** prepared 13 more than the reference and used 40 combinations. All three runs completed their measured combat windows without compiling a new material.
 
@@ -926,7 +943,7 @@ Run `python tools/drive_motion.py` to check movement and `python tools/cairo_loa
 
 ### How does GPU vertex color processing affect the Metropolis tank fight?
 
-**The two experiments averaged 26.25 and 26.00 fps during the tank fight on RG CubeXX.** The slower seconds still fall well below 30 fps. Both reduced average frame time at similar draw counts. The player download remains unchanged.
+**The two experiments averaged 26.25 and 26.00 fps during the tank fight on RG CubeXX.** The slower seconds still fall well below 30 fps. Both reduced average frame time at similar draw counts. The player build remains unchanged.
 
 The CPU keeps position, fog, point size and clipping. **bridge_uv_color** moves color and texture coordinate calculations to the GPU for 16 combinations of vertex operations and materials. The original CPU routine handles inputs outside the verified range. **bridge_uv_join** also reuses the material lookup and can combine consecutive draws when shader, constants and graphics state agree.
 
@@ -952,7 +969,7 @@ Run `python tools/drive_motion.py` for movement or `python tools/cairo_load.py -
 
 ### Does moving texture coordinates to the GPU help Halo 2 on the RG CubeXX?
 
-**The two experimental runs averaged 24.20 and 24.52 fps in the Metropolis tank fight.** Both spent less time waiting for vertex calculations at similar draw counts. Neither sustained 30 fps. The player download is unchanged.
+**The two experimental runs averaged 24.20 and 24.52 fps in the Metropolis tank fight.** Both spent less time waiting for vertex calculations at similar draw counts. Neither sustained 30 fps. The player build is unchanged.
 
 The two **bridge_uv** runs use the same executable. The GPU computes texture coordinates for 13 prepared combinations of vertex operations and materials. The CPU still handles position, color and clipping. The experiment retains the 480 × 360 scene, stereo sound, steering routine and 96 prepared materials. The two runs checked 119,246 and 108,950 sampled vertices on the CPU without a reported mismatch.
 
@@ -1524,7 +1541,7 @@ Use `python tools/cairo_load.py --section boarding --min-draws 300 boarding_84 b
 
 **near_player** reuses nearby transform queue slots. **profile_player** uses longer vertex data copies and compiler profiling from a separate run. The two workers matched the reference on 135,407 and 87,293 sampled vertices respectively, including loading.
 
-Each run began from tick 1,669 and made two new autosaves. The later save ticks were 2,900 and 3,233 for **near_player**, then 2,851 and 3,222 for **profile_player**. No reset or repeat of the reported freeze appeared. The tester download remains unchanged.
+Each run began from tick 1,669 and made two new autosaves. The later save ticks were 2,900 and 3,233 for **near_player**, then 2,851 and 3,222 for **profile_player**. No reset or repeat of the reported freeze appeared. The tester build remains unchanged.
 
 Run `python docs/check_renderer.py` from the repository root to reproduce the frame timings. A late interval takes longer than 1/30 second. The low rates use the first completed frame at or beyond each one- or five-second window. Neither the windows nor the streaks cross a break in gameplay.
 

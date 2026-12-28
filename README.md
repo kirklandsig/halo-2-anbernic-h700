@@ -12,9 +12,11 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-**Can Halo 2 hold 30 fps in Metropolis?** The RG CubeXX still drops below 30 in outdoor combat. Across 21 experimental 480×360 tank runs, the fastest averaged **28.70 fps** over 172.37 seconds. Its slowest five seconds averaged **22.05 fps**, and 2,492 of 4,947 frame intervals exceeded 1/30 second. The tank stopped at a barrier and kept firing. The moving approach averaged **23.68 fps**. These tests use reduced model detail and lighting effects.
+**Can Halo 2 hold 30 fps in Metropolis?** Heavy combat still drops below 30. On the RG CubeXX, [six Scorpion drives](BENCHMARKS.md#can-paired-stereo-mixing-and-inlined-draw-helpers-hold-30-fps-in-metropolis) averaged **27.48 to 29.46 fps** while moving. A1124 reached **29.44 fps**, but **53 of 60 frames** in its slowest firing stretch took longer than 1/30 second. All six tests used 480×360 with reduced detail and effects.
 
-The latest [Metropolis tank tests](BENCHMARKS.md#does-reusing-draw-settings-keep-halo-2-at-30-fps-in-the-metropolis-tank-fight) averaged **24.34 to 25.96 fps while moving** on the RG CubeXX. The [reference](BENCHMARKS.md#does-combining-more-halo-2-draws-keep-metropolis-at-30-fps) averaged **26.17 fps while moving**. The 26.55 fps overall result includes 96 seconds at low speed. All five runs dropped below 30 fps in combat.
+Across 21 experimental 480×360 tank runs, the fastest averaged **28.70 fps** over 172.37 seconds. Its slowest five seconds averaged **22.05 fps**, and 2,492 of 4,947 frame intervals exceeded 1/30 second. The tank stopped at a barrier and kept firing. The moving approach averaged **23.68 fps**. These tests use reduced model detail and lighting effects.
+
+Earlier [Metropolis tank tests](BENCHMARKS.md#does-reusing-draw-settings-keep-halo-2-at-30-fps-in-the-metropolis-tank-fight) averaged **24.34 to 25.96 fps while moving** on the RG CubeXX. The [reference](BENCHMARKS.md#does-combining-more-halo-2-draws-keep-metropolis-at-30-fps) averaged **26.17 fps while moving**. The 26.55 fps overall result includes 96 seconds at low speed. All five runs dropped below 30 fps in combat.
 
 In the [Metropolis work sharing tests](BENCHMARKS.md#can-halo-2-use-waiting-time-to-speed-up-the-metropolis-tank-fight), the fastest experimental run averaged **27.36 fps** while driving the Scorpion. Its slowest five seconds averaged **23.60 fps**. That run missed 2,975 of 4,290 deadlines across the fight.
 
