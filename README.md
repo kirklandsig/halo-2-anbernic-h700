@@ -12,7 +12,7 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-**Can Halo 2 hold 30 fps in Metropolis?** The [five Scorpion drives](BENCHMARKS.md#how-long-do-frame-drops-last-in-the-metropolis-tank-fight) averaged **26.81 to 29.46 fps** while moving. The latest test reached **29.15 fps** and had 91 late frames in a row. A separate [Cairo Station fight](BENCHMARKS.md#what-happened-when-we-tested-paired-stereo-mixing-in-cairo-station) averaged **31.83 fps** and dipped to **23.55 fps** over its slowest five seconds.
+**Can Halo 2 hold 30 fps in Metropolis?** The [four new Scorpion tests](BENCHMARKS.md#how-did-four-changes-to-halo-2-drawing-affect-the-metropolis-fight) averaged **26.67 to 29.26 fps** in motion. Even the fastest missed 59 of 60 deadlines during its slowest stretch of moving fire. In [Cairo Station](BENCHMARKS.md#how-did-the-smaller-draw-code-affect-cairo-station), the latest boarding fight averaged **31.50 fps** and dipped to **21.82 fps** over its slowest five seconds.
 
 Earlier [vertex tests](BENCHMARKS.md#can-faster-vertex-reads-keep-the-metropolis-tank-battle-at-30-fps) averaged **26.73 to 28.78 fps** on the first Scorpion approach. Even the fastest missed 50 of 60 deadlines in its slowest firing stretch. We used 480×360 with reduced model detail and effects on an RG CubeXX.
 

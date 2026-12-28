@@ -251,6 +251,41 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How did four changes to Halo 2 drawing affect the Metropolis fight?
+
+**A1186 had the highest moving average of the four experiments at 29.26 fps.** It missed 1,995 of 3,868 deadlines. Its slowest 60 consecutive frames of moving fire averaged 44.83 ms per frame, with 59 over budget. None of the four held 30 fps. The regular player build is unchanged.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 50.67 ms | 113.83 ms | 33 | 35.19 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 54.88 ms | 112.95 ms | 140 | 36.27 ms | 60 |
+| A1186 Thumb-2 draw code | 29.26 | 1,995 of 3,868 | 52.73 ms | 163.06 ms | 63 | 36.61 ms | 59 |
+| A1188 Three vertex streams together | 27.44 | 2,468 of 3,686 | 55.30 ms | 169.22 ms | 191 | 36.40 ms | 59 |
+| A1190 Draw queue publication | 28.46 | 1,904 of 3,248 | 53.91 ms | 153.02 ms | 78 | 36.27 ms | 58 |
+| A1192 Vertex buffer reuse | 26.67 | 1,845 of 2,403 | 58.22 ms | 76.22 ms | 166 | 36.51 ms | 60 |
+
+* **A1186** used Thumb-2 instructions for the code that prepares draws. This cut its code size from 73,873 to 58,397 bytes. The longest moving frame still took 163.06 ms.
+* **A1188** copied three streams of vertex data together. The last counter covered 86,389,053 vertices on this path. A streak of 191 late frames exceeded both reference runs.
+* **A1190** let the game publish completed draws while the renderer was awake. Through the last counter, 4,247,511 of 6,094,848 commands avoided taking the queue lock.
+* **A1192** reused the most recently completed vertex buffers while preserving the order of the draws. The renderer could still queue up to 256 jobs.
+
+Each run used automated controls on the same RG CubeXX at 480 by 360 with reduced detail and effects. We measured the moving portion of the first Scorpion approach and excluded stationary firing and later attempts. The mission restarted during A1080 and A1192, so those first approaches covered less of the bridge. The matched firing column compares similar stretches of combat. A1042 and A1080 ran the same executable. The difference between those two drives shows why a small average gain needs a repeat. Each final worker report covered at least 214,838 vertex checks with zero recorded differences.
+
+**How much did the longest pauses matter?** In A1190, seven moving frames took longer than 66.67 ms. They accounted for just 3.26% of the total time over budget. Another 1,897 moving frames also missed 30 fps. We calculated time over budget by adding only the excess above 1/30 second on each late frame.
+
+An interval longer than 1/30 second between display returns was late. A streak ends when the tank stops or a frame meets the deadline. Moving p99 gives the time in which 99% of moving frames finished. To compare firing at similar loads, we grouped moving fire by position and draw count. We weighted each of 34 shared groups by the smallest sample from the six drives, for a total weight of 228. The slowest 60 come from each individual drive.
+
+#### How did the smaller draw code affect Cairo Station?
+
+Both builds played through the boarding fight and reached two later autosaves. The Thumb-2 version recorded fewer late frames in a row, but its slowest five seconds averaged **21.82 fps**. It encountered 644 frames with 300 or more draws, compared with 462 in the reference run.
+
+| Cairo Station checkpoint | Mean fps | Slowest 5 s, fps | Late frames | p99 | Worst frame | Longest late streak | Late in slowest 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1101 Reference | 32.72 | 23.85 | 631 of 1,970 | 55.51 ms | 65.01 ms | 59 | 59 |
+| A1187 Thumb-2 | 31.50 | 21.82 | 619 of 1,896 | 55.07 ms | 83.13 ms | 44 | 58 |
+
+At the 54 heavy draw counts shared by both fights, the weighted average interval went from 36.15 to 35.58 ms. The share of late frames went from 55.95% to 49.73%. We used the smaller sample at each draw count for a total weight of 372. Neither run compiled a new material during the measured fight.
+
 ### How long do frame drops last in the Metropolis tank fight?
 
 On the RG CubeXX, the same Halo 2 build went **33 frames in a row over budget in one drive and 140 in another**. A1184 averaged **29.15 fps** on the first Scorpion approach. Its longest run of late frames was **91**. During its slowest 60 frames of sustained fire, 60 missed the deadline and the average interval was 41.95 ms.
