@@ -251,6 +251,48 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Do audio optimizations keep Halo 2 at 30 fps on the Metropolis bridge?
+
+**The best run averaged 31.42 fps while moving, but the slowest 60 firing frames averaged 25.19 fps.** In that stretch, 58 frames missed the 30 fps deadline. We are keeping the existing player build while we test whether the improvement repeats.
+
+| RG CubeXX test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Fps in slowest 60 firing frames | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1264 Reference | 29.05 | 1,655 of 3,200 | 53.52 ms | 157.17 ms | 97 | 23.80 | 53 |
+| A1268 Measure sound CPU and active voices | 29.08 | 1,951 of 3,792 | 54.03 ms | 145.58 ms | 105 | 24.08 | 58 |
+| A1270 First speaker grouping test, short approach | 30.30 | 871 of 2,364 | 53.45 ms | 71.27 ms | 71 | 24.20 | 59 |
+| A1272 Interpolate samples in complete spans | 29.43 | 1,729 of 3,597 | 53.60 ms | 171.30 ms | 84 | 22.16 | 60 |
+| A1274 Group speaker contributions by ear | 31.42 | 1,410 of 3,958 | 52.61 ms | 106.57 ms | 73 | 25.19 | 58 |
+
+We measured display intervals while moving on the first Scorpion approach at 480 by 360 with the same reduced detail and effects. A frame is late if it exceeds 1/30 second. The p99 column gives the time within which 99% of moving frames finished. The firing test uses 60 consecutive frames with the tank moving and firing. These development builds keep the 48 kHz output, voices and room effects.
+
+**Speaker routing.** In A1270 the new loop expected alternating left and right sends. All 1,114,112 groups in its last report used the fallback. The approach stopped early, followed by another run from the checkpoint. The second attempt is excluded.
+
+A1274 collected each ear's contributions separately, preserving the order of additions and changes in gain. All 1,212,416 eligible groups in the last report used the new loop. All 1,696 spot checks matched the original output byte for byte. Over about 96 seconds of mostly moving play in each run, the sound thread used 42.6% of one CPU core in A1274 and 51.6% in A1264. The mix of voices can vary between drives.
+
+A1274 kept 109 consecutive firing frames on time for 2.78 seconds. That stretch averaged 195 draws per frame, compared with 311 in the slowest 60. To compare similar loads we grouped firing frames by ten units of bridge position and ten draws. In each group we weighted the two runs equally using the smaller frame count. Across 96 shared groups with a total weight of 980, the mean interval fell from 35.37 to 33.85 ms. At 350 or more draws, 18 groups with weight 106 went from 37.02 to 35.36 ms. Both still exceed the 33.33 ms budget.
+
+**Sample conversion.** A1272 kept the original speaker routing. For samples that fit inside a packet, it calculated the source range once and replaced division in the inner loop with a multiply and a fused multiply-add using a split reciprocal. The full weight check matched direct division at all 196,608,000 phase values on the PC. The device used this path for 99.03% of source output samples through the last report, with 1,269 sample and state comparisons passing.
+
+A1264 and A1272 shared 96 firing groups with a total weight of 1,034. The mean interval fell from 35.11 to 34.45 ms. At 350 or more draws, 15 shared groups with weight 143 went from 36.52 to 36.81 ms.
+
+### How many voices does Halo 2 mix during the Metropolis tank fight?
+
+The A1268 test on the RG CubeXX counted **31.6 active voices per mixer block on average and up to 63** while moving. In the slowest 60 consecutive firing frames it averaged **47.9 voices**. We counted each buffer or stream that produced samples once per block, including those that crossed packet boundaries.
+
+The busiest fully moving interval by sound CPU time per displayed frame covered 329 frames over 12.03 seconds. The sound clock used 7.45 seconds of CPU time, or **22.65 ms per frame**. The game and graphics threads run concurrently. We counted 3,264 audio blocks in the interval and sampled CPU time in 408 of them.
+
+| Work on the sound clock | Sampled mixer CPU |
+| --- | ---: |
+| Bus routing, spatial shaping and other bus work | 39.44% |
+| Source handling outside sample spans | 20.34% |
+| Setup, phase stepping and interpolation within spans | 15.00% |
+| Reading and decoding samples | 11.42% |
+| Room mix | 8.91% |
+| Bus filter calls | 3.47% |
+| Output and remainder | 1.42% |
+
+We saw 28 to 57 active voices in this interval, averaging two buffers and 39.4 streams. Only 0.13% of the output samples per voice advanced exactly one source frame. The 15% row includes timing overhead and setup, so it gives an upper bound on the time available to save by changing interpolation. Counters cover groups of 32 blocks aligned to video by the last block's timestamp. Window edges are approximate. [Full discussion with the main port team](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/1#issuecomment-8159098245).
+
 ### Can Halo 2 repeat 30 fps in the Metropolis tank fight on the RG CubeXX?
 
 **The same build averaged 30.35 fps and 29.83 fps while the tank was moving.** The slowest 60 consecutive firing frames averaged **23.73 and 25.08 fps**, with 60 and 57 frames late. These are measurements of experimental builds. The player build is unchanged.
