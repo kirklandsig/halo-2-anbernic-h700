@@ -251,6 +251,41 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does reusing vertices hold 30 fps in the Halo 2 Metropolis tank fight?
+
+**The same build averaged 31.19 fps and 29.71 fps on two Scorpion drives.** The improvement was repeatable near the start of the bridge. Both runs still dropped below 30 fps in combat. The slowest 60 consecutive firing frames averaged **24.83 and 25.29 fps**, with 56 and 59 frames late.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 50.67 ms | 113.83 ms | 33 | 36.09 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 54.88 ms | 112.95 ms | 140 | 36.13 ms | 60 |
+| A1214 Combined renderer and worker | 29.33 | 1,811 of 3,638 | 52.80 ms | 79.10 ms | 63 | 35.27 ms | 60 |
+| A1216 Combined repeat | 29.23 | 1,761 of 3,630 | 54.64 ms | 179.84 ms | 62 | 35.93 ms | 59 |
+| A1224 Retain buffers and submit completed work | 29.55 | 1,797 of 3,605 | 51.84 ms | 80.09 ms | 82 | 35.45 ms | 60 |
+| A1230 Also wake at first clear and draw | 28.96 | 1,814 of 3,361 | 52.33 ms | 194.48 ms | 94 | 35.16 ms | 60 |
+| A1236 Triangle draws up to 8192 | 28.87 | 1,976 of 3,526 | 51.68 ms | 161.91 ms | 107 | 35.83 ms | 58 |
+| A1238 Triangle draws above 8192 | 28.85 | 1,667 of 3,063 | 53.09 ms | 174.42 ms | 86 | 36.20 ms | 55 |
+| A1240 Triangle draws from 128 to 8192 | 28.71 | 1,832 of 3,162 | 52.93 ms | 149.61 ms | 79 | 35.46 ms | 60 |
+| A1242 Quad lists from 4100 to 6144 | 31.19 | 1,312 of 3,748 | 52.36 ms | 151.16 ms | 92 | 35.68 ms | 56 |
+| A1244 Same quad build repeated | 29.71 | 1,862 of 4,163 | 51.67 ms | 154.31 ms | 60 | 34.63 ms | 59 |
+
+The original RG CubeXX ran the same controls at 480 by 360. We kept sound on and used the same reduced detail and effects. Moving frames cover the first approach and exclude stops and retries. A late frame took more than 1/30 second between display returns. The p99 column shows the time within which 99% of moving frames finished. For the matched column, we grouped firing frames by bridge position and draw counts in steps of ten. The 26 groups shared by all 11 runs have a combined weight of 110. Each group takes its smallest sample count across the runs.
+
+In a separate diagnostic, A1234 captured complete measurements for 2,132 of 2,240 firing frames. After the first draw, 8,265 of 101,519 CPU samples landed in memory copies. Of the 906 samples tied to copying repeated vertices, 897 came from the first five of 18 bridge sections. That concentration led us to test this part of the drive separately.
+
+**What actually changed?** For each qualifying draw, A1242 kept each distinct vertex index once and drew the same triangles by index. Across the first 832 qualifying draws it stored 1,254,656 vertex records for 4,752,384 corners, avoiding 3,497,728 repeated records. We checked the triangle order and the data queued for rendering. The other three new tests targeted triangle lists and averaged 28.71 to 28.87 fps.
+
+**How much did it help in the same part of the battle?** We matched only A1224, A1242 and A1244 by bridge section and exact draw count. Near the start, the share of late frames fell from 62% to 39% in both runs. Farther along, both runs took slightly longer per frame than A1224.
+
+| Firing frames | Shared groups | Combined weight | A1224 | A1242 | A1244 repeat |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First five sections | 81 | 154 | 34.925 ms | 33.427 ms | 33.200 ms |
+| Remaining sections | 131 | 181 | 34.007 ms | 34.425 ms | 34.255 ms |
+
+The first run had a lighter workload later in the fight. It averaged 262 draws per firing frame in that part of the drive, compared with 309 in the repeat and 310 in A1224. That helps explain the difference between the two averages. At 350 draws or more, both runs struggled. Of the firing frames with that much work later on the bridge, 248 of 299 were late in A1242 and 240 of 294 in A1244.
+
+In the repeat, the longest moving frame took 154.31 ms. Draw submission took 135.15 ms of that interval and the final buffer swap took 0.10 ms. Across the drive, frames shorter than 50 ms accounted for 83% of the total time beyond the deadline. Both runs reached checkpoint 38. These tests ran from RAM and left the installed player build unchanged.
+
 ### Does waking the renderer earlier speed up the Metropolis tank fight?
 
 **No clear gain.** A1230 averaged **28.96 fps** on the first Scorpion drive, compared with **29.55 fps** in A1224. Both missed every deadline in their slowest 60 consecutive frames under fire. Those stretches averaged 44.25 ms per frame in A1230 and 41.51 ms in A1224. A1230 spent 12.01 ms per frame waiting for commands and 1.07 ms waiting for vertices in that stretch.
