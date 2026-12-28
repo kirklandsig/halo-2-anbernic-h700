@@ -251,6 +251,48 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can Halo 2 repeat 30 fps in the Metropolis tank fight on the RG CubeXX?
+
+**The same build averaged 30.35 fps and 29.83 fps while the tank was moving.** The slowest 60 consecutive firing frames averaged **23.73 and 25.08 fps**, with 60 and 57 frames late. These are measurements of experimental builds. The player build is unchanged.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1248 Quad lists and shared indices | 29.85 | 1,774 of 4,243 | 50.83 ms | 152.66 ms | 43 | 34.15 ms | 56 |
+| A1252 Same shared indices build repeated | 29.03 | 1,765 of 3,368 | 53.53 ms | 78.05 ms | 72 | 34.38 ms | 59 |
+| A1256 Shared indices with paired vertex reads | 30.35 | 1,717 of 4,617 | 50.45 ms | 154.16 ms | 115 | 34.70 ms | 60 |
+| A1258 Paired reads and grouped writes | 29.06 | 1,866 of 3,556 | 53.39 ms | 151.99 ms | 59 | 35.08 ms | 59 |
+| A1260 Shared indices with direct stream output | 28.16 | 2,410 of 4,004 | 54.79 ms | 113.73 ms | 193 | 35.81 ms | 60 |
+| A1262 Repeat of the A1256 build | 29.83 | 1,499 of 3,403 | 52.74 ms | 93.44 ms | 87 | 34.65 ms | 57 |
+| A1264 One input layout check per four positions | 29.05 | 1,655 of 3,200 | 53.52 ms | 157.17 ms | 97 | 34.95 ms | 53 |
+| A1266 Four positions directly into the renderer | 25.30 | 428 of 458 | 58.22 ms | 89.42 ms | 142 | 37.37 ms | 60 |
+
+We timed returns from the display call on the first approach to the bridge at 480 by 360, keeping the same reduced detail and effects. A frame is late if it takes more than 1/30 second. The p99 column gives the time within which 99% of frames finished. For the matched column we compared firing frames in 10 position and draw count groups shared by all eight runs. We grouped draws in tens and weighted each group by its smallest sample for a total weight of 102. Camera angle and enemies can still vary.
+
+**Did paired reads save time?** A1248 and its repeat A1252 shared mesh indices. A1256 and its repeat A1262 read pairs of vertex attributes together. Through the last report they handled 34.2 million and 32.4 million pairs. A separate comparison of just these four drives had 59 shared groups and a total weight of 473. The controls took 34.28 and 33.68 ms per firing frame. The paired reads took 33.59 and 34.73 ms. The improvement in the first drive did not repeat.
+
+A1258 also grouped the writes. Its slowest 60 firing frames averaged 23.36 fps. A1260 sent vertices from the synchronous path directly into renderer storage. It redirected 73,728 batches through the last report and averaged 22.40 fps in its slowest 60 firing frames. The log shows a return to the initial checkpoint after the measured drive. We excluded the second approach. The cause is unknown.
+
+A1264 checked the input format once for four positions. A1266 also wrote the four positions directly to the renderer. In A1266 the first drive lasted only 458 moving frames before a return to the checkpoint. The reason is unknown. We excluded the second drive. Only the early part of the bridge is common to all eight runs. Across the A1266 run, all 1,600 direct output comparisons and 222,028 vertex worker checks matched.
+
+**Where did the deadline misses come from?** In these eight drives, 13,114 of 26,849 moving frames were late. Frames that took over 33.33 ms and at most 50 ms accounted for **82.24% of all time over budget**. Fixing the occasional long pause alone would still leave most of the slowdown.
+
+During one roughly 12-second sample in A1264 the tank was moving for 300 frames and firing for 205. Frame intervals averaged 40.13 ms. Per frame, the game thread used 36.30 ms of CPU time, the renderer 23.31 ms, the vertex workers 8.55 ms and audio 26.15 ms. These threads can run at the same time. The renderer also spent 15.31 ms per frame waiting for commands and 0.69 ms waiting for vertices. We have no separate measurement of GPU execution time.
+
+### How did the shared index build handle Cairo Station boarding?
+
+**A1255 averaged 36.15 fps across the fight and missed 104 frame deadlines in a row.** Its slowest five seconds averaged **23.39 fps** and its slowest second averaged **17.80 fps**. A1231 and its repeat A1233 still have the best five-second lows in this group.
+
+| Cairo boarding | Fight fps | Lowest 5 s fps | Late frames | p99 | Longest frame | Longest late streak | Late in slowest 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1225 | 33.25 | 26.34 | 527 of 2,002 | 53.15 ms | 76.37 ms | 47 | 53 |
+| A1231 | 33.07 | 27.77 | 510 of 2,156 | 51.54 ms | 112.44 ms | 19 | 39 |
+| A1233 | 34.93 | 28.71 | 420 of 2,101 | 48.20 ms | 61.60 ms | 19 | 43 |
+| A1255 | 36.15 | 23.39 | 392 of 2,177 | 52.13 ms | 77.20 ms | 104 | 60 |
+
+A1225 is the reference in this room. A1231 and A1233 woke the renderer on the first clear and draw. A1255 tested the shared mesh indices used on the bridge, with the original wake timing. It reached two more saves after the boarding checkpoint. All 105,388 sampled vertices agreed with the reference.
+
+The fights varied in intensity. A1255 had 129 frames with at least 300 draws, compared with 581 and 568 in A1231 and A1233. Of those 129 frames, 115 were late. The longest uninterrupted stretch on time was 129 frames. All 60 frames in the slowest stretch missed their deadlines.
+
 ### Does sharing mesh indices help the Metropolis tank fight on the RG CubeXX?
 
 **The two tests with shared indices each avoided over 670 MB of copying.** Moving frames averaged 29.85 and 29.03 fps. Across the slowest 60 consecutive firing frames the averages dropped to **25.03 and 24.14 fps**, with 56 and 59 frames late. These are experiments on the original RG CubeXX. The player build is unchanged.
