@@ -353,7 +353,7 @@ A1283 encountered no new material during the timed fights. In the fourth fight, 
 
 ### How does Halo 2 perform at the Cairo Station boarding door with hostile targets?
 
-**A1267 averaged 29.31 fps, with 811 of 1,765 frames over 33.33 ms.** The slowest five seconds averaged **24.29 fps**. The player advanced to two later checkpoints.
+**A1315 averaged 30.04 fps, with 702 of 1,810 frames over 1/30 second.** Its slowest five seconds averaged **25.16 fps**. The earlier A1267 run averaged 29.31 fps and hit a five-second low of 24.29 fps. Both runs reached two later checkpoints.
 
 We corrected the automated gamepad used in these tests. The old routine followed units on team 2. The campaign lists that team as friendly here. A1267 reads the current alliances before aiming and firing. In all 162 samples with the trigger down, it had selected a hostile unit on team 3. Cover could still block a shot. This correction affects the test controller only. The player download is unchanged.
 
@@ -361,8 +361,11 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | A1255 Earlier targeting | 35 of 59 | 129 | 36.15 | 17.80 / 23.39 | 392 of 2,177 | 104 | 52.13 ms | 77.20 ms |
 | A1267 Live alliances | 57 of 57 | 766 | 29.31 | 20.88 / 24.29 | 811 of 1,765 | 111 | 57.53 ms | 82.05 ms |
+| A1315 Updated renderer | 56 of 56 | 807 | 30.04 | 18.68 / 25.16 | 702 of 1,810 | 53 | 56.49 ms | 87.54 ms |
 
-Both runs started at the same Normal checkpoint at tick 1,669, used the same renderer and timed about 60 seconds of gameplay. The door counts include sampled directions within 30 degrees of the boarding entrance after the approach. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws. The difference in average fps reflects different views of the fight. Use A1267 as the baseline for future boarding tests.
+All three runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
+
+A1315 kept the same route, targeting rules and 116 preloaded materials. All 139 firing samples had an enemy selected. The game reached checkpoints at ticks 2,868 and 3,233 after the start at 1,669. The new large-quad path never ran in this encounter, so it cannot explain the difference. All 116,912 worker checks matched.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
@@ -378,8 +381,15 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1272 Interpolate samples in complete spans | 29.43 | 1,729 of 3,597 | 53.60 ms | 171.30 ms | 84 | 22.16 | 60 |
 | A1274 Group speaker contributions by ear | 31.42 | 1,410 of 3,958 | 52.61 ms | 106.57 ms | 73 | 25.19 | 58 |
 | A1276 Repeat A1274 | 29.85 | 1,728 of 4,066 | 51.94 ms | 149.00 ms | 108 | 24.12 | 57 |
+| A1314 Indexed geometry and expanded vertex programs | 30.37 | 1,438 of 3,704 | 50.78 ms | 72.21 ms | 172 | 23.06 | 60 |
 
 We measured display intervals while moving on the first Scorpion approach at 480 by 360 with the same reduced detail and effects. A frame is late if it exceeds 1/30 second. The p99 column gives the time within which 99% of moving frames finished. The firing test uses 60 consecutive frames with the tank moving and firing. These development builds keep the 48 kHz output, voices and room effects.
+
+**Do the Delta Halo renderer changes help in the tank fight?** A1314 averaged 30.37 fps while moving and 30.16 while firing. Of the 2,474 moving frames with the trigger down, 1,013 missed the deadline. Every one of the 1,295 rolling 60-frame firing windows contained a late frame. The slowest averaged **23.06 fps** at 391 draws per frame. The graphics thread used 29.73 ms of CPU time and waited 12.50 ms for commands per frame in that stretch.
+
+A1314 kept the A1274 route, sound, 110 preloaded materials and display settings. It added the verified vertex programs, texture handling and large indexed draws used on Delta Halo. The last reported group of large indexed draws ended around frame 7,316. The slowest stretch ran from frame 8,338 to 8,397. All 234,901 vertex checks and 1,664 sound comparisons passed.
+
+To compare similar firing scenes, we grouped samples by bridge position and draw count. In 61 groups shared by A1264, A1274, A1276 and A1314, the weighted mean frame times were 35.38, 33.95, 34.25 and 33.25 ms respectively. A1314 improved that comparison but had a worse 60-frame low than either drive with the earlier executable. It remains experimental.
 
 **Speaker routing.** In A1270 the new loop expected alternating left and right sends. All 1,114,112 groups in its last report used the fallback. The approach stopped early, followed by another run from the checkpoint. The second attempt is excluded.
 
