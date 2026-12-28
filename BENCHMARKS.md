@@ -251,6 +251,24 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How long do frame drops last in the Metropolis tank fight?
+
+On the RG CubeXX, the same Halo 2 build went **33 frames in a row over budget in one drive and 140 in another**. A1184 averaged **29.15 fps** on the first Scorpion approach. Its longest run of late frames was **91**. During its slowest 60 frames of sustained fire, 60 missed the deadline and the average interval was 41.95 ms.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Longest moving frame | Most late frames in a row | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 50.67 ms | 113.83 ms | 33 | 35.21 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 54.88 ms | 112.95 ms | 140 | 35.48 ms | 60 |
+| A1180 Earlier distant detail changes | 28.59 | 1,942 of 3,492 | 54.99 ms | 73.19 ms | 125 | 35.69 ms | 59 |
+| A1182 Shared vertex plans | 26.81 | 2,272 of 3,225 | 58.62 ms | 156.30 ms | 205 | 35.95 ms | 60 |
+| A1184 Joint draw and vertex compilation | 29.15 | 2,030 of 3,972 | 52.43 ms | 155.91 ms | 91 | 35.92 ms | 60 |
+
+**What changed?** A1184 lets the compiler optimize draw preparation and vertex transforms together. The source, precision settings, worker and controls were the same as the A1042 and A1080 reference runs. The linked modules kept all 44 exported symbols. The final worker report covered 220,113 checks with no mismatches. The player build is unchanged.
+
+**How to read the table.** All five runs used the same 480 by 360 settings and route. A late frame took more than 1/30 second between display returns. Streaks end at a timely frame or a break in movement. For each drive, 99% of moving frames finished within the p99 time.
+
+We use only movement on the first approach. Vehicles can stop or reach different points on the bridge. A1080 restarted the tank section, so we excluded the second attempt. The last two columns cover moving fire. We matched by position and draw count in 49 groups shared by all five drives, with each weighted by its smallest sample for a total weight of 320. This comparison uses a different set of frames from the smaller comparisons below. The slowest 60 are consecutive frames from each drive, measured separately.
+
 ### Can reusing more vertex shader plans speed up the Metropolis tank fight?
 
 **The new lookup found more plans, but the Scorpion run averaged 26.81 fps.** It missed all 60 deadlines during its slowest stretch of moving fire. We kept the existing player build.
