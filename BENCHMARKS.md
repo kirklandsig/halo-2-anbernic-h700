@@ -255,19 +255,20 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 
 #### Do eight more native vertex programs keep the courtyard at 30 fps?
 
-**No.** A1295 and A1297 ran the same executable on the original RG CubeXX at 480 x 360. The repeat averaged 31.32 fps, but its longest stretch without a late frame lasted just over one second. The first run fell to 11.79 fps over five seconds.
+**No.** The same executable averaged between 29.22 and 31.32 fps in three runs on an original RG CubeXX at 480 x 360. The slowest five seconds ranged from 11.79 to 26.98 fps. Even the longest stretch without a late frame lasted just 1.20 seconds.
 
 | Test | Fights | Live combat | Mean fps | Late frames | Longest late streak | Slowest 5 s (fps) | 99th percentile | Worst frame |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | A1289 | 7 | 87.27 s | 29.65 | 1,124 of 2,588 | 66 | 25.56 | 54.74 ms | 88.98 ms |
 | A1295 | 7 | 73.70 s | 29.22 | 579 of 2,154 | 58 | 11.79 | 93.01 ms | 112.32 ms |
 | A1297 | 9 | 114.96 s | 31.32 | 1,107 of 3,601 | 18 | 26.98 | 56.97 ms | 90.06 ms |
+| A1299 | 9 | 96.06 s | 30.81 | 1,035 of 2,960 | 39 | 24.29 | 74.82 ms | 96.29 ms |
 
-A1289 is the control. The route climbs the hill, turns sharply left and goes straight into the courtyard. We counted every displayed frame between the live combat markers, including short attempts and screen captures. We kept separate fights apart and excluded deaths and reloads. A frame is late if it takes more than 1/30 second. The repeat included extra CPU readings once a second during part of the fight.
+A1289 is the control. The route climbs the hill, turns sharply left and goes straight into the courtyard. We counted every displayed frame between the live combat markers, including short attempts and screen captures. We kept separate fights apart and excluded deaths and reloads. A frame is late if it takes more than 1/30 second. A1297 and A1299 included extra CPU readings once a second during part of the fight.
 
-**Where did it help?** Near the ruins we grouped frames by camera direction, firing state and draw count, excluding screen captures. Eight groups overlapped across all three runs. Weighting each by its smallest sample gave 50 frames per test. Mean frame time in that small comparison fell from 41.86 ms in A1289 to 36.88 and 34.97 ms. The graphics thread waited 11.04, 6.41 and 3.98 ms for commands respectively. Enemy positions and timing vary between fights.
+**Where did it help?** Near the ruins we grouped frames by camera direction, firing state and draw count, excluding screen captures. Eight groups overlapped across all four runs. Weighting each by its smallest sample gave 30 frames per test. Mean frame time in that small comparison fell from 41.51 ms in A1289 to 36.88, 35.07 and 38.29 ms. The graphics thread waited 10.78, 6.98, 3.98 and 5.85 ms for commands respectively. Enemy positions and timing varied between fights.
 
-**Where did it stall?** During the slowest 60 frames of A1295, the graphics thread waited 53.75 ms per frame for commands and used 25.76 ms of CPU time. The simulation advanced two ticks per displayed frame but managed only 23.26 ticks per second between the recorded positions. A separate stretch of 34 consecutive late frames averaged 84.11 ms with no screen capture. The repeat did not reproduce that long stall. We are keeping the current download unchanged.
+**Where did it stall?** During the slowest 60 frames of A1295, the graphics thread waited 53.75 ms per frame for commands and used 25.76 ms of CPU time. The simulation advanced two ticks per displayed frame but managed only 23.26 ticks per second between the recorded positions. A separate stretch of 34 consecutive late frames averaged 84.11 ms with no screen capture. A1297 did not reproduce the sustained slowdown. A1299 had a shorter stretch of nine frames with two simulation ticks per frame. They averaged 76.85 ms, including 55.62 ms waiting for commands, with no capture in progress.
 
 A1291 recorded 1,415 live combat frames with CPU sampling enabled. The slowest 60 consecutive frames averaged **42.07 ms**. The game thread used **38.00 ms** of CPU time per frame, including 15.18 ms before the first draw. It exceeded 33.33 ms on 49 of the 60 frames. In parallel, the graphics thread used 26.36 ms and spent 12.39 ms waiting for commands. About 10 ms of the wait came before the first draw. We excluded this profiling run from the speed comparison.
 
@@ -275,7 +276,15 @@ The game thread still interpreted some vertex programs one instruction at a time
 
 A1293 recorded ten programs missing from the native set. Eight accounted for all 4.34 million groups in the capture, including 1.74 million within complete combat intervals. Two of those programs accounted for 80% of the combat sample. We compiled the eight active programs for ARM, keeping all 120 existing programs and the interpreter fallback. All 34,560 output checks against the interpreter passed on emulated ARM. All 227 changed inputs fell back as expected.
 
-Through the final reports, the worker compared 195,383 results in A1295 and 198,849 in A1297 with zero differences. The separate game-thread counters did not report a complete interval inside combat in either run, so we cannot give a native coverage percentage for that part of the fight.
+Through the final reports the worker compared 195,383 results in A1295, 198,849 in A1297 and 187,889 in A1299. All matched. The separate game-thread counters did not report a complete interval inside combat in these runs, so we cannot give a native coverage percentage for that part of the fight.
+
+#### What happens when the courtyard slows down?
+
+For A1301 we started the climb once the player was alive and the mission had reached tick 30. The older route waited for a fixed time after launch, so one run began moving at tick 544. We used the same turn and approach to the fight. This run included CPU sampling and a different start trigger, so it is separate from the speed comparison.
+
+Of 2,789 combat frames, 887 missed the deadline. The slowest five seconds averaged 18.17 fps. Across three stretches totaling 42 frames with two simulation ticks per frame and no screen captures, each frame took **82.48 ms** on average. The game thread used 79.58 ms of CPU time, split between 16.63 ms before the first draw and 62.95 ms from there onward. The graphics thread spent 57.02 ms waiting for commands in parallel.
+
+Samples put about **25.7 ms per frame** in `port_assemble`, concentrated in the loop that converts four corners into two triangles. Another 20.4 ms fell outside the executable and could not be assigned to a specific function. These are estimates from sampling. They do not tell us how much time a rewrite would save.
 
 #### Does reusing texture palettes help?
 
