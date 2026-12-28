@@ -12,7 +12,7 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-**Can Halo 2 hold 30 fps in combat?** Two [Metropolis tank tests](BENCHMARKS.md#can-halo-2-hold-30-fps-by-doing-more-work-while-the-vertex-thread-is-busy) averaged **28.86 and 28.73 fps** while driving. The second build cut vertex waits to 0.87 ms per frame in matched combat, but 56 of 60 frames were late in its slowest firing stretch. The [Cairo Station boarding fight](BENCHMARKS.md#did-the-combined-changes-help-the-cairo-station-boarding-fight) averaged **30.71 fps** and dipped to **26.48 fps** over its slowest five seconds.
+**Can Halo 2 hold 30 fps in combat?** The faster of two [Metropolis tank tests](BENCHMARKS.md#how-smooth-is-the-metropolis-bridge-fight-at-2955-fps) averaged **29.55 fps** while driving. All 60 frames in the slowest firing stretch took longer than 1/30 second. The [Cairo Station boarding fight](BENCHMARKS.md#does-submitting-completed-draws-early-help-the-cairo-station-boarding-fight) averaged **33.25 fps** and fell to **26.34 fps** over the slowest five seconds.
 
 Earlier [vertex tests](BENCHMARKS.md#can-faster-vertex-reads-keep-the-metropolis-tank-battle-at-30-fps) averaged **26.73 to 28.78 fps** on the first Scorpion approach. Even the fastest missed 50 of 60 deadlines in its slowest firing stretch. We used 480×360 with reduced model detail and effects on an RG CubeXX.
 

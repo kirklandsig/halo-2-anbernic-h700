@@ -251,6 +251,29 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### How smooth is the Metropolis bridge fight at 29.55 fps?
+
+**A1224 averaged 29.55 fps while driving the Scorpion, but nearly half the frames were late.** During the slowest 60 consecutive frames of driving and firing, every frame took longer than 1/30 second. A1226 also changed how the game thread shared commands with the renderer. The average fell to 27.12 fps and the longest streak of late frames grew from 82 to 201. Both runs used the original RG CubeXX at 480 by 360 with reduced detail and effects.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 50.67 ms | 113.83 ms | 33 | 35.61 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 54.88 ms | 112.95 ms | 140 | 35.55 ms | 60 |
+| A1214 Combined renderer and worker | 29.33 | 1,811 of 3,638 | 52.80 ms | 79.10 ms | 63 | 35.45 ms | 60 |
+| A1216 Combined repeat | 29.23 | 1,761 of 3,630 | 54.64 ms | 179.84 ms | 62 | 36.23 ms | 59 |
+| A1220 Retain unused attachment | 28.86 | 1,898 of 3,525 | 53.87 ms | 111.30 ms | 82 | 36.19 ms | 60 |
+| A1222 Submit completed draws while waiting | 28.73 | 1,818 of 3,279 | 55.10 ms | 83.59 ms | 59 | 35.70 ms | 56 |
+| A1224 Retain buffers and submit completed work | 29.55 | 1,797 of 3,605 | 51.84 ms | 80.09 ms | 82 | 35.77 ms | 60 |
+| A1226 Signal after up to four commands | 27.12 | 2,325 of 3,261 | 58.49 ms | 147.79 ms | 201 | 35.34 ms | 60 |
+
+We measured the first approach, excluding stops and retries. A frame is late when the interval between display returns exceeds 1/30 second. Moving p99 is the time within which 99% of moving frames finished. For the matched firing column we grouped frames by position and bands of ten draws. We weighted each of 29 shared groups by its smallest sample count across all eight drives, for a total weight of 169. This recalculates the comparison for earlier runs because fewer groups overlap. Enemy activity varies between attempts.
+
+A1224 combined two changes. It kept an unused color or depth buffer attached when safe in 6,812 of 57,344 batches sampled during motion. The renderer also submitted 10,833 completed batches early during 32,768 waits for vertices. In 10,622 cases the vertices were ready when the submission returned. These counts cover complete reporting blocks within the drive.
+
+**Where did A1224 still lose time?** Its slowest 60 firing frames averaged 41.51 ms. The graphics thread spent 9.90 ms waiting for commands and 0.94 ms waiting for vertices per frame. In A1226 those waits averaged 14.84 and 0.91 ms in its slowest firing stretch, which took 47.12 ms per frame. A1226 made every command visible immediately and signaled after up to four ordinary commands or on a control command. The last report counted 2,293,760 notifications for 6,273,438 commands. The worker matched the reference for all 216,791 sampled vertices in A1224 and all 208,406 in A1226.
+
+**What should we measure next?** In A1224, 1,309 of 2,447 moving frames under fire missed the deadline. Subtracting the recorded vertex waits alone would leave 1,151 late frames. Subtracting only the time waiting for game commands would leave 133. This arithmetic holds everything else fixed. The next step is to measure when the game thread produces each command. The savings depend on how that work overlaps with rendering. Both tests ran from RAM and left the installed build unchanged.
+
 ### Can Halo 2 hold 30 fps by doing more work while the vertex thread is busy?
 
 **The two new builds averaged 28.86 and 28.73 fps while driving.** Both dropped below 30 under sustained fire. We used the first moving Scorpion approach in Metropolis on one Anbernic RG CubeXX at 480 by 360 with reduced detail and effects. Both experiments start from A1214 and change one part of the renderer. Neither changes the installed player build.
@@ -297,6 +320,21 @@ We measured the first approach on the bridge, excluding stops and later attempts
 We checked 72,651 moving frames across 21 first approaches (A1042, A1080 and the even-numbered tests from A1180 through A1216). Of the 22 frames longer than 100 ms, 20 spent at least half the interval in graphics submission. All 13 frames longer than 125 ms met that condition. This groups several experimental builds to locate recurring stalls. It does not measure the speed of any one build.
 
 We also sampled thread CPU use in 12-second windows where the tank moved for at least 90% of frames. The main game thread averaged over 33.33 ms per frame in three of nine windows in A1214 and four of eight in A1216. The graphics thread stayed under that average in all 17 windows. These threads run in parallel. Their CPU times overlap.
+
+### Does submitting completed draws early help the Cairo Station boarding fight?
+
+**The fight averaged 33.25 fps in A1225.** That run missed 527 of 2,002 frame deadlines, down from 761 in A1215. Its slowest five seconds still averaged only 26.34 fps. The longest run of late frames increased from 22 to 47.
+
+| Cairo boarding | Fight fps | Lowest 5 s fps | Late frames | p99 | Longest frame | Longest late streak | Late in slowest 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1101 Reference | 32.72 | 23.85 | 631 of 1,970 | 55.51 ms | 65.01 ms | 59 | 59 |
+| A1187 Thumb-2 | 31.50 | 21.82 | 619 of 1,896 | 55.07 ms | 83.13 ms | 44 | 58 |
+| A1215 Combined worker and renderer | 30.71 | 26.48 | 761 of 2,002 | 53.00 ms | 72.11 ms | 22 | 46 |
+| A1225 Retain buffers and submit completed work | 33.25 | 26.34 | 527 of 2,002 | 53.15 ms | 76.37 ms | 47 | 53 |
+
+We used the same Normal checkpoint on the RG CubeXX. The player moved up to the door and fired at the boarding party. A1225 applies both A1224 rendering changes from the [Metropolis test](#how-smooth-is-the-metropolis-bridge-fight-at-2955-fps). All four runs reached two later autosaves. No new materials compiled during the fight. The last A1225 worker report showed 118,474 sampled vertices with zero differences.
+
+A1225 encountered 460 frames with at least 300 draws, compared with 752 in A1215. At the 41 heavy draw counts shared by all four runs, A1225 averaged 33.99 ms per frame and A1215 averaged 35.40 ms. We weighted each draw count by its smallest sample across the four runs, for a total weight of 209. Even in this comparison, 45.11% of A1225 frames took longer than 1/30 second. The lower count of heavy frames makes the full-fight average hard to compare.
 
 ### Did the combined changes help the Cairo Station boarding fight?
 
