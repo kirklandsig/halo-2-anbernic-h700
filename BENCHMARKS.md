@@ -251,6 +251,35 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### What limits Halo 2 during the Metropolis tank fight on the RG CubeXX?
+
+**The fastest of three new tests averaged 29.13 fps in motion, with 2,065 of 4,080 frames over budget.** During its slowest 60 consecutive frames of moving fire, 55 took longer than 1/30 second. None of the changes held 30 fps, so the player build stays unchanged.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 50.67 ms | 113.83 ms | 33 | 35.20 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 54.88 ms | 112.95 ms | 140 | 35.64 ms | 60 |
+| A1186 Thumb-2 for draw setup | 29.26 | 1,995 of 3,868 | 52.73 ms | 163.06 ms | 63 | 35.36 ms | 59 |
+| A1194 Order sparse vertex reads | 28.14 | 1,239 of 2,026 | 54.82 ms | 88.56 ms | 69 | 35.53 ms | 58 |
+| A1196 Larger material cache | 28.39 | 2,277 of 3,813 | 51.46 ms | 156.37 ms | 83 | 35.78 ms | 57 |
+| A1198 Thumb-2 for draw setup and renderer | 29.13 | 2,065 of 4,080 | 51.51 ms | 149.70 ms | 66 | 35.97 ms | 55 |
+
+* **A1194** read scattered vertices in memory order and preserved the order of the triangles. The first approach ended early, after 72 seconds in motion.
+* **A1196** increased the material cache from 16 slots to 128. The last report counted 2,972,914 hits in 7,012,352 attempts, with no errors in 68,324 checks.
+* **A1198** extended the Thumb-2 instructions in A1186 to the graphics module. That module's code shrank from 254,798 to 232,744 bytes. At comparable positions and draw counts, the average firing interval was 35.97 ms, slower than either reference run.
+
+#### Where did the CPU time go?
+
+In A1198 the game thread used **32.29 ms of CPU per frame**. The graphics thread used 25.24 ms, vertex processing used 9.77 ms and the audio clock thread used 17.33 ms. These threads run concurrently. The game thread alone leaves little room for waiting within a 33.33 ms deadline.
+
+We sampled Linux thread counters about every 12 seconds and matched them to positions in the game log. In the ten intervals with at least 90% of frames in motion, the tank moved during 3,507 of 3,516 frames. These counters cover the game process. The operating system and other processes share the four cores.
+
+#### How did we compare the drives?
+
+All six used the same RG CubeXX, automated controls, sound and 480 by 360 rendering with reduced detail and effects. A1042 and A1080 ran the same executable. We counted movement on the first approach only. A1080, A1194 and A1198 each recorded a second approach. The latest worker reports for the three new runs covered at least 218,861 vertex comparisons each with zero differences.
+
+A late frame takes longer than 1/30 second. The p99 column gives the time in which 99% of moving frames finished. For the matched column, we grouped moving fire by position and draw count. We used the smallest frame count in each of 31 groups shared by all six runs, for a total weight of 203. Adding a run can change which frames qualify. The last column uses each drive's own slowest 60 consecutive firing frames in motion.
+
 ### How did four changes to Halo 2 drawing affect the Metropolis fight?
 
 **A1186 had the highest moving average of the four experiments at 29.26 fps.** It missed 1,995 of 3,868 deadlines. Its slowest 60 consecutive frames of moving fire averaged 44.83 ms per frame, with 59 over budget. None of the four held 30 fps. The regular player build is unchanged.
