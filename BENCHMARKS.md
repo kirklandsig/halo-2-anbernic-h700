@@ -251,6 +251,24 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can faster vertex reads keep the Metropolis tank battle at 30 fps?
+
+The best of the three new tests averaged **28.78 fps** on the first Scorpion approach. A1170 stored short index lists closer together. It missed fewer deadlines during sustained fire, but its longest moving frame took 130.33 ms. We kept the existing player build.
+
+| Test | Moving fps | Late moving frames | Longest moving frame | Matched firing interval | Slowest 60 firing frames, mean interval | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 36.12 ms | 39.33 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.79 ms | 45.75 ms | 60 |
+| A1170 Smaller index lists | 28.78 | 2,186 of 3,863 | 130.33 ms | 35.55 ms | 40.55 ms | 50 |
+| A1174 Vertex job layout | 27.09 | 2,329 of 3,256 | 153.76 ms | 36.26 ms | 44.92 ms | 58 |
+| A1176 Vertex prefetch | 26.73 | 1,533 of 2,091 | 175.84 ms | 36.21 ms | 45.26 ms | 60 |
+
+All five runs used the same RG CubeXX, controls and 480×360 settings with reduced detail and effects. A1042 and A1080 used identical executables. A1174 put the first vertex data closer to each job's instructions. A1176 asked the CPU to fetch two vertices from each stream earlier. Neither change improved the matched firing interval over both reference runs.
+
+We counted a frame as late when the interval between display returns exceeded 1/30 second. Only the first moving approach counts. Driving and firing varied between runs. To compare similar stretches of firing, we grouped frames by bridge position in steps of 10 game units and by draw count in steps of 10. We weighted each of the 36 shared groups by its smallest frame count across the five drives. The weights totaled 268. Each row's last two columns use its own slowest 60 consecutive frames of moving fire.
+
+**How much vertex data stayed the same?** A separate diagnostic (A1172) sampled every 32nd frame. Across 85 samples taken while moving and firing, 79.65% of 32,361 jobs used only bytes that matched previous samples. Those jobs accounted for 84.61% of the bytes read. A page stayed ineligible after any observed change. The diagnostic could miss writes between samples, so the renderer still copies the data before letting the game reuse that memory.
+
 ### Can paired stereo mixing and inlined draw helpers hold 30 fps in Metropolis?
 
 Combining the two changes in A1168 averaged **28.82 fps** on the first Scorpion approach. In the slowest stretch of sustained fire, 58 of 60 frames missed the 30 fps target. We kept the player build unchanged.
