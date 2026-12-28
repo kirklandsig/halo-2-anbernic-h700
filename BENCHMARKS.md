@@ -253,6 +253,25 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 
 ### Can Halo 2 hold 30 fps in the first Delta Halo battle?
 
+#### Did the large draw at the ruins cause the long stalls?
+
+It explains one kind of stall. At 480 x 360 on the original RG CubeXX, the control had a burst of **27 consecutive frames above 66.67 ms** away from screen captures. The revised builds had isolated frames that slow, with no consecutive pair. **None held 30 fps throughout combat.** These are development tests. The downloadable build has not changed.
+
+| Test | Fights | Live combat | Mean fps | Late frames | Longest late streak | Slowest 5 s (fps) | 99th percentile | Worst frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1305 control | 4 | 48.97 s | 30.34 | 528 of 1,486 | 27 | 24.78 | 72.40 ms | 85.86 ms |
+| A1309 CPU buffer | 3 | 40.81 s | 31.02 | 423 of 1,266 | 14 | 27.58 | 56.38 ms | 71.60 ms |
+| A1313 repeat of A1309 | 9 | 129.22 s | 33.85 | 915 of 4,374 | 26 | 28.52 | 53.84 ms | 90.08 ms |
+| A1311 indexed draw | 9 | 104.17 s | 32.00 | 917 of 3,333 | 15 | 29.25 | 53.43 ms | 96.68 ms |
+
+From the landing, climb the hill, turn sharply left and continue straight until the courtyard fight comes into view. We counted every displayed interval during live combat, including short attempts and screen captures. Deaths and reloads separate attempts. A frame is late above 1/30 second. Five-second windows stay within one fight.
+
+**What changed?** The same 1,421 vertices supply 5,376 corners. The original fallback read vertices back from a mapped graphics buffer to assemble the quads. A1309 and A1313 kept them in ordinary CPU memory until upload. A1311 also let the renderer reuse each vertex by index. It checked all 832 indexed lists through the last report, covering 4,472,832 corners. All checks passed. Resolution and effects stayed the same.
+
+**How much time did that save?** In a separate diagnostic run, A1307, submitting the expanded draw averaged 29.68 ms across three regularly sampled calls in combat. A1313 took 6.98 ms for submission plus 1.00 ms for expansion across four such calls. We excluded extra samples triggered by slow calls. Across the entire run, including loading, submission averaged 30.06 ms in A1307, 5.99 ms in A1309 and 6.78 ms in A1313. These timings cover one draw within a frame.
+
+**Which version should we use?** The fights differ. Near the ruins we matched camera angles, firing state and draw counts in groups of ten, excluding captures. Fourteen groups appeared in all four tests. Weighting each by its smallest sample gave mean frame times of 34.99 ms for the control, 31.42 and 32.33 ms for the CPU buffer, and 32.86 ms for the indexed draw. That small overlap supports keeping the CPU buffer for further testing. It leaves the choice between expansion and indexing open.
+
 #### Do eight more native vertex programs keep the courtyard at 30 fps?
 
 **No.** The same executable averaged between 29.22 and 31.32 fps in three runs on an original RG CubeXX at 480 x 360. The slowest five seconds ranged from 11.79 to 26.98 fps. Even the longest stretch without a late frame lasted just 1.20 seconds.
