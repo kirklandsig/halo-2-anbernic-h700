@@ -251,6 +251,22 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can reusing more vertex shader plans speed up the Metropolis tank fight?
+
+**The new lookup found more plans, but the Scorpion run averaged 26.81 fps.** It missed all 60 deadlines during its slowest stretch of moving fire. We kept the existing player build.
+
+| Test | Moving fps | Late moving frames | Longest moving frame | Matched firing interval | Slowest 60 firing frames, mean interval | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 113.83 ms | 35.07 ms | 39.33 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 112.95 ms | 35.11 ms | 45.75 ms | 60 |
+| A1182 Shared vertex plans | 26.81 | 2,272 of 3,225 | 156.30 ms | 36.22 ms | 46.80 ms | 60 |
+
+**What changed?** The CPU can reuse work it did to prepare a vertex shader. A1182 let each shader use any of the same 64 slots. The lookup still checked the full program and its inputs before reuse. Across the first 425,983 eligible lookups in each run, the miss rate fell from 21.85% and 22.04% to 4.72%. The last worker report showed 221,576 checks with zero differences. Those counters cover the run, including time outside the fight.
+
+**How did it play?** Even when we matched moving fire by bridge position and draw count, the new build took 36.22 ms per frame against 35.07 and 35.11 ms in the two reference drives. We saw no speedup in this test. Repeating the same reference build produced different combat loads, so one drive cannot establish the cost of the change.
+
+We used the same RG CubeXX, 480 by 360 resolution, controller routine, sound and detail settings. Matched intervals weight each of 72 groups by its smallest sample across the three runs, for a total weight of 604. The first three columns of results cover movement on the first approach. The last two cover each run's slowest 60 consecutive frames while moving and firing. A frame is late if the interval between display returns exceeds 1/30 second.
+
 ### Can earlier model detail changes keep the Scorpion fight at 30 fps?
 
 The new test averaged **28.59 fps** on the first moving approach and missed **59 of 60 deadlines** during its slowest sustained fire. It used the game's own lower detail models sooner in the two farthest distance bands. The existing game code still selected each model. We left nearby models and fixed detail requests alone.
