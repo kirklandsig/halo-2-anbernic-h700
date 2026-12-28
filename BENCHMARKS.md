@@ -251,6 +251,48 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does sharing mesh indices help the Metropolis tank fight on the RG CubeXX?
+
+**The two tests with shared indices each avoided over 670 MB of copying.** Moving frames averaged 29.85 and 29.03 fps. Across the slowest 60 consecutive firing frames the averages dropped to **25.03 and 24.14 fps**, with 56 and 59 frames late. These are experiments on the original RG CubeXX. The player build is unchanged.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1224 Retain buffers and submit completed work | 29.55 | 1,797 of 3,605 | 51.84 ms | 80.09 ms | 82 | 34.87 ms | 60 |
+| A1230 Also wake at first clear and draw | 28.96 | 1,814 of 3,361 | 52.33 ms | 194.48 ms | 94 | 35.65 ms | 60 |
+| A1242 Quad lists from 4100 to 6144 | 31.19 | 1,312 of 3,748 | 52.36 ms | 151.16 ms | 92 | 34.60 ms | 56 |
+| A1244 Same quad build repeated | 29.71 | 1,862 of 4,163 | 51.67 ms | 154.31 ms | 60 | 34.61 ms | 59 |
+| A1246 Quad lists and early notifications | 28.95 | 1,901 of 3,364 | 53.79 ms | 152.86 ms | 155 | 35.09 ms | 59 |
+| A1248 Quad lists and shared indices | 29.85 | 1,774 of 4,243 | 50.83 ms | 152.66 ms | 43 | 34.41 ms | 56 |
+| A1250 Quad lists and resource filter | 28.77 | 1,995 of 3,513 | 51.82 ms | 151.07 ms | 107 | 34.17 ms | 49 |
+| A1252 Same shared indices build repeated | 29.03 | 1,765 of 3,368 | 53.53 ms | 78.05 ms | 72 | 34.17 ms | 59 |
+| A1254 Quad lists and mesh lookup hint | 29.41 | 1,768 of 3,707 | 52.64 ms | 99.06 ms | 137 | 34.90 ms | 60 |
+
+We timed consecutive returns from the game's display call while the tank was moving on its first approach. Each test used 480 by 360 with the same reduced detail and effects. A late frame took more than 1/30 second. The p99 column shows the time within which 99% of frames finished. The matched firing column uses 31 bridge position and draw count groups present in all nine runs. Draw counts are grouped in tens. Each group has the weight of its smallest sample, for a total weight of 150. The camera, enemy positions and duration of each fight can still vary.
+
+A1242 and A1244 used the same build, which reuses vertices in large quad lists. A1246 also woke the renderer at the first clear and draw. It missed 155 deadlines in a row. A1248 and A1252 let the renderer read an existing index list until it finished the draw. The game kept that list intact while it was in use. Through the last reports this saved 697 and 673 MB of copying. The repeat passed 210,666 vertex comparisons and the last renderer report confirmed 2,048 checks of the shared lists.
+
+**Did it help under heavy fire?** Across all firing frames with 350 or more draws, A1248 averaged 27.21 fps and A1252 averaged 26.01 fps. The repeat faced 514 such frames, up from 292. Comparing only the nine shared groups by position and ten-draw bands across A1242, A1244, A1248 and A1252 gave 35.94 and 38.01 ms per frame for the regular copies and 34.90 and 35.69 ms for shared indices. That comparison has a total weight of just 49. Across all firing stretches, each run with shared indices managed at most 36 frames in a row under the 33.33 ms limit. None of the 1,609 overlapping sequences of 60 firing frames in the first run met every deadline. The same was true of the 1,186 sequences in the repeat.
+
+A1250 avoided locking the resource list when a quick check ruled out a match. It skipped 21.4 million locked searches through the last report. One moving frame took 151.07 ms, including 130.28 ms submitting draws. Frames shorter than 50 ms accounted for 85% of the total time past the deadline. The tank restarted from the initial checkpoint after the measured approach. We excluded the second drive.
+
+A1254 tried the most likely location for an existing mesh before searching both entries. It compared every index before reuse. Through the last report, it found 1,597,077 matches in 1,966,079 completed lookups. All 3,630 spot checks agreed with the original search. The slowest 60 firing frames averaged **22.61 fps** and all 60 were late. The run had no checkpoint restart.
+
+### Did resource lookups improve the Halo 2 boarding fight on Cairo Station?
+
+**The new run averaged 33.85 fps but dropped to 24.00 fps over its slowest five seconds.** In the two previous tests with earlier renderer notifications alone, the five-second lows were 27.77 and 28.71 fps. Both newer tests reached two more saves after the boarding checkpoint.
+
+| Cairo boarding | Fight fps | Lowest 5 s fps | Late frames | p99 | Longest frame | Longest late streak | Late in slowest 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1225 | 33.25 | 26.34 | 527 of 2,002 | 53.15 ms | 76.37 ms | 47 | 53 |
+| A1231 | 33.07 | 27.77 | 510 of 2,156 | 51.54 ms | 112.44 ms | 19 | 39 |
+| A1233 | 34.93 | 28.71 | 420 of 2,101 | 48.20 ms | 61.60 ms | 19 | 43 |
+| A1247 | 31.11 | 25.06 | 708 of 2,030 | 52.90 ms | 101.03 ms | 36 | 56 |
+| A1251 | 33.85 | 24.00 | 489 of 2,037 | 53.94 ms | 88.80 ms | 62 | 58 |
+
+A1225 is the reference for this room. A1231 and A1233 used the same build, which wakes the renderer at the first clear and draw. A1247 added the bridge change for large groups of quads. No qualifying draw was recorded in this room. A1251 added only the resource filter to the earlier notifications. It avoided 8,611,919 locked lookups through the last report. We checked 119,613 sampled vertices in A1251 and 191,388 in A1247 with no differences.
+
+The fights varied. A1251 had only 100 frames with at least 300 draws, compared with 581 and 568 in A1231 and A1233. Of those 100 frames, 73 missed the deadline. The 62 consecutive late frames in A1251 are a reason to keep testing the earlier build. None of these runs sustained 30 fps at the door.
+
 ### Does reusing vertices hold 30 fps in the Halo 2 Metropolis tank fight?
 
 **The same build averaged 31.19 fps and 29.71 fps on two Scorpion drives.** The improvement was repeatable near the start of the bridge. Both runs still dropped below 30 fps in combat. The slowest 60 consecutive firing frames averaged **24.83 and 25.29 fps**, with 56 and 59 frames late.
