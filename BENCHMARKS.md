@@ -251,6 +251,27 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does moving graphics work to another core help Halo 2 in Metropolis?
+
+**The three new tests averaged 27.92 to 28.51 fps while the tank was moving.** A1206 had the highest average of the three, but 1,977 of 3,427 frames took more than 33.33 ms. All three dipped below 30 fps during combat. The differences in their averages were smaller than the gap between two runs of the same reference build. The player build stays unchanged.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 50.67 ms | 113.83 ms | 33 | 34.29 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 54.88 ms | 112.95 ms | 140 | 35.51 ms | 60 |
+| A1198 Thumb-2 draw and renderer | 29.13 | 2,065 of 4,080 | 51.51 ms | 149.70 ms | 66 | 35.24 ms | 55 |
+| A1202 Worker layout and padding | 27.92 | 2,335 of 3,688 | 54.79 ms | 178.85 ms | 156 | 36.25 ms | 60 |
+| A1204 Quads on the worker | 28.42 | 1,982 of 3,471 | 54.56 ms | 77.92 ms | 193 | 35.90 ms | 60 |
+| A1206 Shader choice on the worker | 28.51 | 1,977 of 3,427 | 53.07 ms | 148.89 ms | 146 | 35.35 ms | 60 |
+
+We drove the Scorpion on the first Metropolis bridge approach on the RG CubeXX at 480 by 360 with reduced model detail and effects. We excluded stopped time and restarts. A1042 and A1080 used the same executable. The matched column shows the mean frame time while driving and firing at similar locations and draw counts across all six runs (38 groups, total weight 319). The last column counts late frames in the slowest 60 consecutive frames of driving and firing. Moving p99 is the time within which 99% of the moving frames finished.
+
+* A1202 kept a private copy of the vertex data and moved layout and padding to the vertex worker. The last check reported 1,280 matching layouts. All 210,590 sampled vertices matched.
+* A1204 offered four-corner shapes to the same worker in the game's original triangle order. The last counter recorded 294,351 of 294,912 accepted groups. The other groups kept their ordinary path.
+* A1206 moved shader selection and constant packing to the vertex worker. The game thread still checked the pixel pattern. By the last report the worker had selected the split shader path in 666,074 of 720,896 eligible jobs.
+
+**Where does the game thread spend time?** A separate diagnostic sampled roughly one in 32 stream draws. Across 3,344 moving frames it estimated 13.38 ms per frame inside those calls, including 2.61 ms for setup and index mapping, 2.32 ms to gather vertex data and 2.20 ms to prepare materials. The estimate subtracts the measured cost of reading the clock. Moving work also costs time to copy inputs and coordinate the threads. These estimates do not measure the time an optimization would save.
+
 ### What limits Halo 2 during the Metropolis tank fight on the RG CubeXX?
 
 **The fastest of three new tests averaged 29.13 fps in motion, with 2,065 of 4,080 frames over budget.** During its slowest 60 consecutive frames of moving fire, 55 took longer than 1/30 second. None of the changes held 30 fps, so the player build stays unchanged.
