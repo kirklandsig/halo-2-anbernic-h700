@@ -68,7 +68,7 @@ In a separate emulated ARM32 test, each worker processed 8,195 synthetic jobs co
 
 ### Does Halo 2 hold 30 fps when facing the Cairo Station boarding door?
 
-The new renderer brought busy frames closer to 30 fps on the RG CubeXX. **57% of the matched frames still exceeded 33.33 ms.** Both tests used the same door-facing controls, tracked live enemies, fired the weapon and reached two later checkpoints. Neither recorded a new material during the fight.
+The new renderer brought busy frames closer to 30 fps on the RG CubeXX. **57% of the matched frames still exceeded 33.33 ms.** Both tests used the same door-facing controls, tracked nearby units by team number, fired the weapon and reached two later checkpoints. Neither recorded a new material during the fight.
 
 | Boarding test | Mean fps | Slowest 1 s / 5 s in fps | Late frames | Longest late streak | Worst frame |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -251,9 +251,47 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Can Halo 2 hold 30 fps in the first Delta Halo battle?
+
+**The first five courtyard fights averaged 30.10 fps. The fourth fell to 27.42 fps and missed 43 deadlines in a row.** With 17 more materials prepared at startup, the worst frame on the climb fell from 430.90 ms to 73.57 ms. The eight courtyard fights on that build averaged **29.49 fps**.
+
+Climb from the landing, take the sharp left and walk straight until the first firefight comes into view in front of the ruins. We used the same gamepad script, Normal difficulty, 480 x 360 renderer and stereo audio on the RG CubeXX in both tests.
+
+| Courtyard test | Time | Mean fps | Late frames | Longest late streak | 99th percentile | Worst frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1281 Five attempts | 60.57 s | 30.10 | 699 of 1,823 | 43 | 57.83 ms | 101.78 ms |
+| A1283 Eight attempts | 98.21 s | 29.49 | 1,378 of 2,896 | 23 | 55.02 ms | 70.97 ms |
+
+We start each measurement at the open crossing and stop at the last live sample before death or the end of the test. Each attempt has its own clock. We count every frame interval over 1/30 second as late. Death camera, reloads and the climb are outside the table. A1283 reloaded at a checkpoint closer to the fight. The last attempt ended when the timer expired. The two builds faced different waves and camera angles, so the overall averages alone cannot establish a change in combat speed.
+
+Screen captures confirmed the open ruins, incoming plasma and shield damage. The table includes screenshot time. Excluding the capture intervals still leaves 619 of 1,719 frames late in A1281 and 1,214 of 2,696 late in A1283. We discarded earlier routes that stopped behind a rock or continued to the shoreline.
+
+#### Did preparing more materials reduce the stutter on the climb?
+
+**All nine frames over 80 ms on the first climb in A1281 coincided with new material use. A1283 had none.** Across the climb and hairpin, the slowest five seconds rose from 24.28 to 30.29 fps. A1283 still missed 141 of 1,206 frame deadlines there, compared with 184 of 1,209 in A1281.
+
+We collected 17 material descriptions from three earlier routes. The list covered 16 of the 17 new materials encountered during A1281, which we kept separate when building the list. A1283 prepared the 17 extra materials alongside the original 110. Preparation took 15.63 seconds in A1281 and 17.08 seconds in A1283, adding 1.45 seconds at startup.
+
+A1283 encountered no new material during the timed fights. In the fourth fight, 117 of 164 frames ran late during a six-second sample. The game thread used 33.58 ms of CPU time per frame, the graphics thread 27.93 ms and the sound mixer 19.83 ms. The threads overlap, so these times cannot be added together. The graphics thread spent 7.02 ms per frame waiting for commands. That makes the time spent producing those commands worth investigating. The player download is unchanged.
+
+### How does Halo 2 perform at the Cairo Station boarding door with hostile targets?
+
+**A1267 averaged 29.31 fps, with 811 of 1,765 frames over 33.33 ms.** The slowest five seconds averaged **24.29 fps**. The player advanced to two later checkpoints.
+
+We corrected the automated gamepad used in these tests. The old routine followed units on team 2. The campaign lists that team as friendly here. A1267 reads the current alliances before aiming and firing. In all 162 samples with the trigger down, it had selected a hostile unit on team 3. Cover could still block a shot. This correction affects the test controller only. The player download is unchanged.
+
+| RG CubeXX boarding run | Door in front after approach | Frames with 300+ draws | Mean fps | Lowest 1 s / 5 s fps | Late frames | Longest late streak | 99th percentile | Worst frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1255 Earlier targeting | 35 of 59 | 129 | 36.15 | 17.80 / 23.39 | 392 of 2,177 | 104 | 52.13 ms | 77.20 ms |
+| A1267 Live alliances | 57 of 57 | 766 | 29.31 | 20.88 / 24.29 | 811 of 1,765 | 111 | 57.53 ms | 82.05 ms |
+
+Both runs started at the same Normal checkpoint at tick 1,669, used the same renderer and timed about 60 seconds of gameplay. The door counts include sampled directions within 30 degrees of the boarding entrance after the approach. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws. The difference in average fps reflects different views of the fight. Use A1267 as the baseline for future boarding tests.
+
+During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
+
 ### Do audio optimizations keep Halo 2 at 30 fps on the Metropolis bridge?
 
-**The best run averaged 31.42 fps while moving, but the slowest 60 firing frames averaged 25.19 fps.** In that stretch, 58 frames missed the 30 fps deadline. We are keeping the existing player build while we test whether the improvement repeats.
+**Two drives with the same executable averaged 31.42 and 29.85 fps while moving.** In the slowest 60 consecutive firing frames, A1274 averaged 25.19 fps with 58 late. Its repeat, A1276, averaged 24.12 fps with 57 late. The tank reached the far end of the measured approach on both drives. We are keeping the current player build.
 
 | RG CubeXX test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Fps in slowest 60 firing frames | Late in those 60 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -262,6 +300,7 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | A1270 First speaker grouping test, short approach | 30.30 | 871 of 2,364 | 53.45 ms | 71.27 ms | 71 | 24.20 | 59 |
 | A1272 Interpolate samples in complete spans | 29.43 | 1,729 of 3,597 | 53.60 ms | 171.30 ms | 84 | 22.16 | 60 |
 | A1274 Group speaker contributions by ear | 31.42 | 1,410 of 3,958 | 52.61 ms | 106.57 ms | 73 | 25.19 | 58 |
+| A1276 Repeat A1274 | 29.85 | 1,728 of 4,066 | 51.94 ms | 149.00 ms | 108 | 24.12 | 57 |
 
 We measured display intervals while moving on the first Scorpion approach at 480 by 360 with the same reduced detail and effects. A frame is late if it exceeds 1/30 second. The p99 column gives the time within which 99% of moving frames finished. The firing test uses 60 consecutive frames with the tank moving and firing. These development builds keep the 48 kHz output, voices and room effects.
 
@@ -270,6 +309,10 @@ We measured display intervals while moving on the first Scorpion approach at 480
 A1274 collected each ear's contributions separately, preserving the order of additions and changes in gain. All 1,212,416 eligible groups in the last report used the new loop. All 1,696 spot checks matched the original output byte for byte. Over about 96 seconds of mostly moving play in each run, the sound thread used 42.6% of one CPU core in A1274 and 51.6% in A1264. The mix of voices can vary between drives.
 
 A1274 kept 109 consecutive firing frames on time for 2.78 seconds. That stretch averaged 195 draws per frame, compared with 311 in the slowest 60. To compare similar loads we grouped firing frames by ten units of bridge position and ten draws. In each group we weighted the two runs equally using the smaller frame count. Across 96 shared groups with a total weight of 980, the mean interval fell from 35.37 to 33.85 ms. At 350 or more draws, 18 groups with weight 106 went from 37.02 to 35.36 ms. Both still exceed the 33.33 ms budget.
+
+A1276 used the same executable and passed all 1,664 sound checks. The mixer used 41.8% of one core over 96.2 seconds of moving play. The longest stretch of on-time firing lasted 36 frames, or 1.01 seconds. The busiest part of the drive varied. The slowest 60 firing frames averaged 375 draws per frame in A1276 and 311 in A1274.
+
+Across the 69 position and draw groups shared by A1264, A1274 and A1276, the weighted mean intervals were 35.59, 34.01 and 33.85 ms respectively. With 350 or more draws, the 10 shared groups averaged 37.68, 34.85 and 37.38 ms. We used the smallest count in each group for all three drives. The weights totaled 646 across all groups and 53 at the higher load. The two tests showed similar mixer CPU use, but the gains in the busiest scenes varied.
 
 **Sample conversion.** A1272 kept the original speaker routing. For samples that fit inside a packet, it calculated the source range once and replaced division in the inner loop with a multiply and a fused multiply-add using a split reciprocal. The full weight check matched direct division at all 196,608,000 phase values on the PC. The device used this path for 99.03% of source output samples through the last report, with 1,269 sample and state comparisons passing.
 
@@ -321,6 +364,8 @@ A1264 checked the input format once for four positions. A1266 also wrote the fou
 During one roughly 12-second sample in A1264 the tank was moving for 300 frames and firing for 205. Frame intervals averaged 40.13 ms. Per frame, the game thread used 36.30 ms of CPU time, the renderer 23.31 ms, the vertex workers 8.55 ms and audio 26.15 ms. These threads can run at the same time. The renderer also spent 15.31 ms per frame waiting for commands and 0.69 ms waiting for vertices. We have no separate measurement of GPU execution time.
 
 ### How did the shared index build handle Cairo Station boarding?
+
+These earlier tests used a fixed team number for targeting. See the [corrected boarding test](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) for the new baseline.
 
 **A1255 averaged 36.15 fps across the fight and missed 104 frame deadlines in a row.** Its slowest five seconds averaged **23.39 fps** and its slowest second averaged **17.80 fps**. A1231 and its repeat A1233 still have the best five-second lows in this group.
 
@@ -522,7 +567,7 @@ We also sampled thread CPU use in 12-second windows where the tank moved for at 
 | A1231 Wake at first clear and draw | 33.07 | 27.77 | 510 of 2,156 | 51.54 ms | 112.44 ms | 19 | 39 |
 | A1233 Same binary as A1231 | 34.93 | 28.71 | 420 of 2,101 | 48.20 ms | 61.60 ms | 19 | 43 |
 
-On the original RG CubeXX we loaded the same Normal checkpoint, approached the door and fired at the boarding party. A1231 added the [earlier notifications tested in Metropolis](#does-waking-the-renderer-earlier-speed-up-the-metropolis-tank-fight) to A1225. We verified that A1233 used the same executable and controls as A1231. Every run reached two subsequent autosaves. No new materials compiled during combat. The last worker reports for A1231 and A1233 showed 195,892 and 121,244 sampled vertices respectively, with zero differences.
+On the original RG CubeXX we loaded the same Normal checkpoint, approached the door and fired during the boarding sequence. A1231 added the [earlier notifications tested in Metropolis](#does-waking-the-renderer-earlier-speed-up-the-metropolis-tank-fight) to A1225. We verified that A1233 used the same executable and controls as A1231. Every run reached two subsequent autosaves. No new materials compiled during combat. The last worker reports for A1231 and A1233 showed 195,892 and 121,244 sampled vertices respectively, with zero differences.
 
 **Did the length of the fight affect the result?** Counting only frames completed within the first minute gave 522 late frames out of 1,995 in A1225 (26.17%), 471 out of 1,991 in A1231 (23.66%) and 418 out of 2,096 in A1233 (19.94%). All three five-second lows and longest streaks stayed the same. A late frame took longer than 1/30 second.
 
@@ -541,7 +586,7 @@ The new runs encountered 581 and 568 frames with at least 300 draws over the ful
 | A1215 Combined worker and renderer | 30.71 | 26.48 | 761 of 2,002 | 53.00 ms | 72.11 ms | 22 | 46 |
 | A1225 Retain buffers and submit completed work | 33.25 | 26.34 | 527 of 2,002 | 53.15 ms | 76.37 ms | 47 | 53 |
 
-We used the same Normal checkpoint on the RG CubeXX. The player moved up to the door and fired at the boarding party. A1225 applies both A1224 rendering changes from the [Metropolis test](#how-smooth-is-the-metropolis-bridge-fight-at-2955-fps). All four runs reached two later autosaves. No new materials compiled during the fight. The last A1225 worker report showed 118,474 sampled vertices with zero differences.
+We used the same Normal checkpoint on the RG CubeXX. The player moved up to the door and fired during the boarding sequence. A1225 applies both A1224 rendering changes from the [Metropolis test](#how-smooth-is-the-metropolis-bridge-fight-at-2955-fps). All four runs reached two later autosaves. No new materials compiled during the fight. The last A1225 worker report showed 118,474 sampled vertices with zero differences.
 
 A1225 encountered 460 frames with at least 300 draws, compared with 752 in A1215. At the 41 heavy draw counts shared by all four runs, A1225 averaged 33.99 ms per frame and A1215 averaged 35.40 ms. We weighted each draw count by its smallest sample across the four runs, for a total weight of 209. Even in this comparison, 45.11% of A1225 frames took longer than 1/30 second. The lower count of heavy frames makes the full-fight average hard to compare.
 
@@ -555,7 +600,7 @@ A1225 encountered 460 frames with at least 300 draws, compared with 752 in A1215
 | A1187 Thumb-2 | 31.50 | 21.82 | 619 of 1,896 | 55.07 ms | 83.13 ms | 44 | 58 |
 | A1215 Combined changes | 30.71 | 26.48 | 761 of 2,002 | 53.00 ms | 72.11 ms | 22 | 46 |
 
-We started at the same Normal checkpoint, faced the boarding door and fired at live targets. Each run played out differently. A1215 encountered 752 frames with at least 300 draws, compared with 644 in A1187 and 462 in A1101. The last worker report in A1215 showed 201,446 sampled vertices with zero differences. No new material compiled during the measured fight.
+We started at the same Normal checkpoint, faced the boarding door and fired in bursts. Each run played out differently. A1215 encountered 752 frames with at least 300 draws, compared with 644 in A1187 and 462 in A1101. The last worker report in A1215 showed 201,446 sampled vertices with zero differences. No new material compiled during the measured fight.
 
 Across the 41 heavy draw counts shared by all three runs, the weighted mean frame times were 36.26 ms in A1101, 34.39 ms in A1187 and 35.43 ms in A1215. We gave each draw count the smallest of its three sample sizes, for a total weight of 260. The shorter streak is encouraging, but one run cannot establish a consistent gain.
 
@@ -1981,7 +2026,7 @@ All four recordings start at the same Cairo Station checkpoint on the RG CubeXX 
 | repeat_640 | 640 | 4.23 | 31.79 | 11.40 | 23.72 | 115.66 | 637 / 1914 | 64 | 816 | 38.41 |
 | repeat_896 | 896 | 3.49 | 34.87 | 19.74 | 26.63 | 100.62 | 424 / 2098 | 26 | 135 | 42.69 |
 
-The repeat tests use the same two executables. All four recordings reached at least two later autosaves with no new material compilations in the measured minute. Sampled texture and vertex checks reported no differences. The same gamepad routine can point at different enemies. Compare the heavy frame counts before interpreting the averages.
+The repeat tests use the same two executables. All four recordings reached at least two later autosaves with no new material compilations in the measured minute. Sampled texture and vertex checks reported no differences. The same gamepad routine can point at different units. Compare the heavy frame counts before interpreting the averages.
 
 The last column compares frames with at least 300 draws. Each shared draw count is weighted by the smallest number of times it appears in any of the four recordings. The effective sample weight is 50 frames at 349.36 draws per frame. Use `python tools/cairo_load.py --section boarding --min-draws 300 linear_640 linear_896 repeat_640 repeat_896` to reproduce it.
 
@@ -2007,7 +2052,7 @@ Run `python tools/cairo_load.py --section boarding --min-draws 300 boarding_96 d
 
 **The worst frame fell from 1,332.01 ms to 370.61 ms. Both runs still dropped below 30 fps.** The second run created no new materials during the timed fight and still paused near the breach. The player reached two later autosaves in each run without a reset.
 
-These are two experimental RG CubeXX runs at 480×360. Both start at tick 1,669 of the same Normal save. The test controller steps out from cover, aims at nearby enemies and pulls the trigger in bursts. The player sometimes faces the pillar. The HUD showed reserve ammunition falling from 180 to 120 in each run. The separate magazine probe in the second build returned no valid readings. The controller is confined to the experiment. The public tester is unchanged.
+These are two experimental RG CubeXX runs at 480×360. Both start at tick 1,669 of the same Normal save. The test controller steps out from cover, aims at nearby units by team number and pulls the trigger in bursts. The player sometimes faces the pillar. The HUD showed reserve ammunition falling from 180 to 120 in each run. The separate magazine probe in the second build returned no valid readings. The controller is confined to the experiment. The public tester is unchanged.
 
 | Trial | Startup preparation | Fight duration | Mean fps | Lowest 1 s | Lowest 5 s | Late / total | Longest late streak | New materials in fight |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
