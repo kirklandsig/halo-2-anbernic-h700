@@ -253,6 +253,31 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 
 ### Can Halo 2 hold 30 fps in the first Delta Halo battle?
 
+#### Does reusing texture palettes help?
+
+**The first test with palette reuse averaged 30.34 fps across eight courtyard fights. The follow-up averaged 29.65 fps across seven.** The slowest five seconds averaged 25.38 and 25.56 fps respectively. A1289 missed 66 deadlines in a row even after excluding screen captures.
+
+| Courtyard test | Time | Mean fps | Late frames | Longest late streak | 99th percentile | Worst frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1283 Preloaded materials | 98.21 s | 29.49 | 1,378 of 2,896 | 23 | 55.02 ms | 70.97 ms |
+| A1285 Upload timing enabled | 87.32 s | 28.66 | 1,312 of 2,503 | 43 | 58.82 ms | 92.19 ms |
+| A1287 Reuse texture versions | 93.60 s | 30.34 | 1,122 of 2,840 | 43 | 56.09 ms | 68.97 ms |
+| A1289 Reuse plus one startup material | 87.27 s | 29.65 | 1,124 of 2,588 | 66 | 54.74 ms | 88.98 ms |
+
+We used the same route, graphics settings and audio. We timed the courtyard fight while the player was alive, excluding deaths and reloads. A1283 is the baseline. A1285 recorded extra timings. A1287 enabled texture reuse. A1289 kept reuse and prepared one additional material at startup. Checkpoints, enemies and camera angles vary between fights.
+
+A texture can keep the same image data while switching between color palettes. The renderer was discarding the previous version on each switch. In A1285, **18,886 of 18,901 indexed texture uploads** in the fight matched one of the eight most recent distinct versions in our tracking list. We compared every byte for versions up to 32 KiB, including the palette. Two larger uploads counted as misses. Uploading those repeats took an average of **5.95 ms per frame**. That includes time spent finishing queued draws and can overlap work on the game thread.
+
+The reuse build keeps up to 16 alternate versions within the existing texture budget. It checks the layout, image data and entire palette before reusing a version. Through their final reports, A1287 recorded 34,003 reuses and A1289 recorded 27,430. All 783 additional byte checks in A1287 and 680 in A1289 passed. The player release is unchanged.
+
+In A1283, 11 complete five-second reports inside the fight covered 1,646 frames and 13,124 uploads. In A1287, 11 such reports covered 1,648 frames and 254 uploads. That is **7.97 down to 0.15 uploads per frame**. Across 12 full reports in A1289 we saw 2,189 uploads in 1,796 frames, or **1.22 uploads per frame**. The same measure was already 0.05 for Cairo boarding and 0.09 to 0.10 on the two Metropolis drives. We have no evidence of a similar saving there.
+
+**Did the same view get faster?** We compared the first three builds near the same spot in the courtyard. We excluded captures and quick camera turns, then grouped frames by aim direction in 15-degree steps, trigger state and draw count in steps of ten. Each group had the weight of its smallest sample. Only 22 groups overlapped, with a total weight of 145. In that smaller comparison, the graphics thread used 26.0 ms per frame in A1283 and 24.0 ms in A1287. The display intervals were 35.26 and 35.52 ms, respectively. We can confirm the reduction in uploads, but these samples don't establish a speedup for the same view.
+
+The climb had a **393 ms hitch** in A1287, outside the courtyard measurement. It coincided with first use of a material missing from the 127 prepared at startup. The same material first appeared outside the opening climb in A1281 and A1285. A1289 prepared that material at startup. Preparation took 17.24 seconds, up from 17.02 seconds. The first climb had no new material compilations and its longest frame was 65.18 ms. We have one repeat so far.
+
+#### How did the original two builds handle this route?
+
 **The first five courtyard fights averaged 30.10 fps. The fourth fell to 27.42 fps and missed 43 deadlines in a row.** With 17 more materials prepared at startup, the worst frame on the climb fell from 430.90 ms to 73.57 ms. The eight courtyard fights on that build averaged **29.49 fps**.
 
 Climb from the landing, take the sharp left and walk straight until the first firefight comes into view in front of the ruins. We used the same gamepad script, Normal difficulty, 480 x 360 renderer and stereo audio on the RG CubeXX in both tests.
