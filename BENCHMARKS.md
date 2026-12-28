@@ -251,6 +251,25 @@ On December 24, the **combined** build averaged **22.37 fps** while driving the 
 
 We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled/commit/6f2a777c18b306d80a09c280986099bd4c818baf), Normal difficulty, sound, 480×360 viewport and automated inputs on Knulli. A separate test profile enters the mission directly. The **approach** measures driving under fire. The **tank** window includes that approach and a longer stretch firing at the obstacle. Count the two windows separately because they overlap.
 
+### Does reusing vertex layouts keep Halo 2 at 30 fps on the Metropolis bridge?
+
+**The latest Scorpion drive averaged 27.30 fps while moving.** In A1210, 2,301 of 3,280 moving frames took longer than 1/30 second. The slowest 60 consecutive frames of driving and firing averaged 46.10 ms per frame. Only one met the deadline. We kept the usual player build.
+
+| Test | Moving fps | Late moving frames | Moving p99 | Worst moving frame | Longest late streak | Matched firing interval | Late in slowest 60 firing frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1042 Reference | 29.46 | 1,958 of 4,008 | 50.67 ms | 113.83 ms | 33 | 35.12 ms | 56 |
+| A1080 Reference repeat | 27.48 | 2,336 of 3,520 | 54.88 ms | 112.95 ms | 140 | 36.78 ms | 60 |
+| A1206 Earlier shader test | 28.51 | 1,977 of 3,427 | 53.07 ms | 148.89 ms | 146 | 36.80 ms | 60 |
+| A1208 Index bounds (path inactive) | 28.25 | 2,088 of 3,395 | 54.12 ms | 151.08 ms | 91 | 37.28 ms | 60 |
+| A1210 Repeated stream layout | 27.30 | 2,301 of 3,280 | 55.27 ms | 120.02 ms | 83 | 36.31 ms | 59 |
+
+We measured the first bridge approach on the RG CubeXX at 480 by 360 with reduced model detail and effects. We excluded stops and restarts. Moving p99 is the time within which 99% of moving frames finished. For the matched firing intervals, we grouped frames by position and draw count. The table uses the smallest sample at each of 34 groups shared by all five drives, for a total weight of 246. A1042 and A1080 used the same executable. Their spread shows how much a single run can vary.
+
+* **A1208** tested a quicker way to check vertex index bounds. The new code recorded no calls on this route. Its timing tells us about the rest of the build only.
+* **A1210** reused the way vertex data was laid out when all 16 entries matched. It checked the current addresses and bounds on every draw. The last reports recorded 2,684,206 layout matches, 2,877 layout comparisons against the original code and 211,079 sampled vertices. All samples matched.
+
+In nine 12-second windows covering 2,943 moving frames in A1210, the game thread used **34.73 ms of CPU time per frame** on average. The graphics thread used **25.94 ms**. The game thread averaged over 33.33 ms in seven windows. The threads run concurrently, so their times overlap. The graphics thread averaged less than 33.33 ms in each window.
+
 ### Does moving graphics work to another core help Halo 2 in Metropolis?
 
 **The three new tests averaged 27.92 to 28.51 fps while the tank was moving.** A1206 had the highest average of the three, but 1,977 of 3,427 frames took more than 33.33 ms. All three dipped below 30 fps during combat. The differences in their averages were smaller than the gap between two runs of the same reference build. The player build stays unchanged.
