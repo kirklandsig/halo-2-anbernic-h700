@@ -264,8 +264,16 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | A1329 Shorter pause at the wall, same renderer as A1325 | 4 | 35.83 | 187 of 1,340 | 32.83 | 34.30 | 97 of 441 | 30.64 |
 | A1347 Same route as A1329, refreshed index storage | 9 | 34.70 | 654 of 4,057 | 30.65 | 33.67 | 423 of 2,018 | 27.11 |
 | A1349 Smaller batches while waiting for vertices | 3 + 1 partial | 33.28 | 263 of 1,155 | 30.92 | 33.09 | 160 of 634 | 29.42 |
+| A1434 Skip resource searches in unused memory regions | 9 | 32.66 | 671 of 2,908 | 28.57 | 31.02 | 370 of 1,137 | 26.12 |
+| A1436 Repeat A1434 after cooling at the menu | 11 | 32.71 | 893 of 3,736 | 29.03 | 30.79 | 552 of 1,596 | 27.10 |
 
 The combat clock runs from the courtyard crossing until the last active sample in each attempt. The entrance column includes only intervals between two camera samples near the ramp that both point within 20 degrees of the entrance horizontally, with a vertical aim component no greater than 0.25 in magnitude. Captures confirm enemies and incoming fire in that view. The camera check cannot guarantee a clear line of sight on every frame. The figures include capture time. The 60-frame windows stay inside one uninterrupted view.
+
+**How steady is the first fight with the whole entrance in view?** Two runs of the same executable produced similar dips. In A1434, the slowest uninterrupted 60 frames outside screen captures averaged **28.54 fps** with 37 late. A1436 averaged **28.59 fps** over its slowest 60 outside captures with 33 late. Both runs showed enemies firing from the ramp and lower entrance as the player's shields dropped. The clock stops at a break in player control. Death screens and checkpoint reloads do not join two attempts into one stretch.
+
+For frames with at least 160 draws while facing the entrance, A1434 averaged 30.47 fps with 339 of 941 frames late. A1436 averaged 30.31 fps with 512 of 1,344 late. The CPU cooling indicator was active in five readings during A1434 and one during A1436. The reported CPU and GPU clocks were unchanged at those readings. These measurements cannot isolate a temperature effect.
+
+**Did skipping unnecessary resource searches help?** A1434 added a check for memory regions that have never held a registered graphics resource. We compared 162 frames per run at matching draw counts of 160 or more, looking toward the entrance and excluding captures. Average frame time was 33.63 ms in A1349, 31.53 ms in A1434 and 32.01 ms in A1436. Once we also matched position, view angle and nearby enemy counts, there was no group shared by all three runs. The lower times warrant further testing before changing the player build.
 
 A1349 reached the battle after the climb, sharp left and straight walk to the ruins. The climb alone averaged 45.29 fps. We saw an enemy at the foot of the ramp, fire from the entrance and a second attacker on the right. The three complete fights covered 1,135 frames at 33.31 fps with 257 late. The recording ended 20 frames into another fight, with six late. The table includes those frames.
 
