@@ -408,6 +408,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1417 Group completed draws and protect the newest draw | 57 of 57 | 992 | 29.31 | 22.68 / 24.63 | 849 of 1,766 | 76 | 54.69 ms | 73.12 ms |
 | A1419 Measure CPU use across all game threads | 59 of 59 | 744 | 29.96 | 21.89 / 24.37 | 759 of 1,806 | 74 | 53.38 ms | 71.71 ms |
 | A1421 Signal only a waiting renderer | 62 of 62 | 802 | 30.54 | 18.85 / 24.15 | 675 of 1,840 | 52 | 55.40 ms | 74.74 ms |
+| A1423 Sample the cost of preparing draws | 58 of 58 | 979 | 29.84 | 22.86 / 24.58 | 782 of 1,796 | 57 | 53.39 ms | 74.71 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -481,6 +482,10 @@ After the first draw, a single helper could have used up to about 13.8 ms per fr
 
 **What happened on a clean repeat of A1415?** A1421 used the same executable and reached three checkpoints without a restart. The renderer needed a semaphore signal on 41,700 of 1,409,024 completed vertex jobs. All 126,319 vertex checks matched. In the slowest five seconds the main thread exceeded 33.33 ms on 80 of 121 frames. Matching A1391 and A1421 by draw count gave 1,155 frames per build and averages of 33.13 and 32.89 ms. Matching by similar draw counts, geometry counts and elapsed time gave 754 frames per build and averages of 32.04 and 32.77 ms. Neither comparison shows a consistent improvement.
 
+**What happens when the boarding party fills the screen?** A1423 measured how the main thread prepares draws. In the slowest five seconds, each frame took 40.67 ms on average. The main thread used 15.32 ms of CPU time before sending the first geometry to the renderer and another 21.90 ms after that. Its own work exceeded 33.33 ms on 96 of 123 frames. The player stayed facing the door in all 58 recorded checks after the approach.
+
+Timing each stage added a measurable cost. A pair of consecutive clock readings was about 3 microseconds apart, close to the duration of some individual steps. The test pinpoints the busy stretch but cannot tell us exactly how much time a new renderer would save.
+
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
 ### Does loading the combat shader early keep Halo 2 at 30 fps?
@@ -504,6 +509,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1384 Share unchanged vertex constants | 30.14 | 1,644 of 3,799 | 49.40 ms | 69.67 ms | 60 | 25.46 fps | 59 |
 | A1396 Double the vertex queue | 29.76 | 1,539 of 3,335 | 53.22 ms | 74.38 ms | 68 | 24.30 fps | 59 |
 | A1406 Measure audio waits during the tank fight | 29.96 | 1,707 of 3,835 | 51.74 ms | 78.13 ms | 166 | 23.62 fps | 58 |
+| A1422 Measure CPU use during the tank fight | 29.54 | 1,651 of 3,547 | 52.39 ms | 67.37 ms | 111 | 22.87 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -548,6 +554,10 @@ For a closer comparison we used the drive that went farthest in each run. We mat
 While moving and firing, 1,070 of 2,335 frames were late. The slowest 60 consecutive firing frames fell outside screenshot capture. The game thread spent an average of 38.15 ms of CPU time preparing those frames and exceeded its own budget on all 60. At the display, 59 of the 60 frames missed their deadlines. The player download is unchanged.
 
 **How much time does sound take during the tank fight?** In A1406 the slowest 60 consecutive firing frames averaged 42.35 ms. The game thread used 39.25 ms of CPU time per frame, including 1.33 ms inside the audio mixer. Waiting for the audio worker during mixing added another 1.56 ms of elapsed time. Even removing those two costs would leave frames above the 33.33 ms target. This diagnostic adds timing work and saves screenshots. With intervals around the captures excluded, the slowest uninterrupted 60 firing frames still averaged just 24.18 fps.
+
+**Does the tank fight use all four CPU cores?** In A1422, the slowest 60 consecutive firing frames outside screenshot captures averaged 24.00 fps. Of those 60 frames, 59 missed the deadline. The main thread alone used more than 33.33 ms on 56 frames. Across the same stretch the game used 101.71 ms of CPU time per frame on average, and none of those frames exceeded the combined 133.33 ms budget. Other processes and dependencies limit how much of that spare time a worker could use.
+
+The table includes captures. Ten frames in the slowest firing stretch overlapped a capture. Excluding captures still left a run of 60 consecutive moving frames below 30 fps, averaging 23.74 fps.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
