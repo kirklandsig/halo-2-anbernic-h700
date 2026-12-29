@@ -572,6 +572,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1448 Store the vertex data separately | 30.28 | 1,222 of 3,090 | 51.18 ms | 73.33 ms | 59 | 22.75 fps | 58 |
 | A1450 Profile the game thread before and after the first draw | 29.58 | 1,169 of 2,608 | 54.07 ms | 100.14 ms | 95 | 23.16 fps | 58 |
 | A1452 Share equal audio contributions in the tank fight | 29.63 | 2,016 of 4,270 | 50.47 ms | 74.52 ms | 81 | 24.15 fps | 59 |
+| A1454 Measure work before and after the first draw | 30.41 | 1,310 of 3,406 | 49.49 ms | 64.87 ms | 88 | 24.46 fps | 60 |
+| A1456 Move less common drawing cases into a separate routine | 29.47 | 1,484 of 3,242 | 52.22 ms | 106.83 ms | 54 | 24.20 fps | 56 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -638,6 +640,10 @@ The profiler had complete samples on both sides of the first draw for 48 of thos
 **Does sharing work between the two audio channels help in the tank fight?** A1452 reused a mono contribution to the room effect when both channels had identical gains. The channel sums stayed separate. The tank went farther on this ride than in A1448. Of 3,023 firing frames, 1,447 missed the 30 fps deadline.
 
 On 130 firing frames per run matched by location, geometry and draw count, A1452 took 32.17 ms per frame against 33.99 ms for A1448. Matching by draw count alone covered 1,499 frames per run and reversed the result, at 33.43 and 33.16 ms. This is too sensitive to the route to call a win. In the slowest 60 firing frames outside captures, the game thread averaged 13.94 ms before the first draw and 25.05 ms after it. It exceeded 33.33 ms on all 60 frames. The table includes captures.
+
+**What makes the tank fight dip below 30 fps?** A1454 recorded CPU instructions before and after the first draw of each frame. We compared 369 firing frames on each side of the 33.33 ms game thread budget, matching by draw count and geometry. Frames over budget averaged 17.80 million instructions, up from 15.39 million. The extra work split almost evenly between the two parts of the frame. In the slowest 60 firing frames, the game thread alone averaged 36.95 ms and went over budget 57 times.
+
+A1456 moved less common cases out of the routine that sends geometry to the renderer. The routine shrank from 4,848 to 1,488 bytes. Matching by draw count and geometry gave 33.32 ms per frame against 33.60 ms in A1454. Adding position to the match left 264 frames per run and reversed the result, at 33.58 and 33.31 ms. The smaller routine showed no consistent advantage. The two tests also differed in combat load. Their slowest 60 firing frames averaged 397 draws in A1456 and 307 in A1454.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
