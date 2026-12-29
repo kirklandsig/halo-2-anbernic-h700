@@ -587,6 +587,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1478 Measure CPU time near the end of drawing | 30.17 | 1,417 of 3,442 | 51.65 ms | 71.81 ms | 109 | 23.85 fps | 60 |
 | A1480 Time simulation and view preparation | 30.10 | 1,617 of 3,913 | 50.55 ms | 74.38 ms | 79 | 22.67 fps | 60 |
 | A1482 Store sampler flags with the material key | 30.38 | 1,516 of 4,253 | 49.89 ms | 72.14 ms | 52 | 24.26 fps | 53 |
+| A1484 Send segmented and scattered vertex layouts to the worker | 29.96 | 1,648 of 3,716 | 53.53 ms | 81.54 ms | 54 | 25.34 fps | 49 |
+| A1486 Simplify flat texture setup | 29.89 | 1,441 of 3,408 | 51.49 ms | 75.44 ms | 60 | 25.10 fps | 54 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -689,6 +691,16 @@ A1480 averaged 30.14 fps while firing. The slowest 60 consecutive firing frames 
 **Do faster material checks help in Metropolis?** A1482 kept shader and sampler flags next to the saved material settings. All 39,872 checks against the original descriptors agreed. While firing, the tank run averaged 30.14 fps. Its slowest 60 consecutive firing frames averaged 24.26 fps with 12 frames during a screen capture. Outside captures the slowest 60 averaged 24.58 fps, with 58 late. The game thread averaged 38.01 ms in that stretch.
 
 Compared with the same setup without this change (A1474), 382 firing frames per run matched by position, draw count and geometry took 33.43 ms each in A1482 and 33.93 ms in A1474. Matching 1,089 frames per run by position alone reversed the result at 34.15 ms versus 33.71 ms. The faster figure needs a repeat. The player build is unchanged.
+
+**Does moving vertex work off the game thread improve the tank fight?** A1484 sent another 1,102,293 jobs to the vertex worker, covering 57,738,722 vertices across segmented or scattered inputs. All 5,276 extra spot checks agreed with the original output. The tank averaged 29.74 fps while firing. The slowest 60 firing frames averaged 25.34 fps with 12 frames during a screen capture. Away from captures the slowest 60 averaged 25.37 fps. Of those, 59 were late and 36 exceeded the budget on game-thread CPU time alone.
+
+On 374 firing frames per run matched by position, draw count and geometry, A1484 averaged 34.17 ms versus 34.60 ms on A1474. On 1,126 frames per run matched by position alone, A1484 averaged 34.95 ms versus 34.08 ms on A1474. The run does not establish a consistent speedup.
+
+**How much work can a simpler texture path handle?** A1486 used the normal mip chain directly for eligible flat textures. It handled 2,666,798 of 6,881,280 sampler calls through the last report. All 57,796 checks matched the ordinary path byte for byte. With 329 firing frames per run matched by position, draw count and geometry, A1486 averaged 33.83 ms versus 34.17 ms on A1474. Matching by draw count and geometry alone reversed the result at 33.76 versus 33.39 ms across 1,163 frames each.
+
+A1486 averaged 29.83 fps while firing. The slowest 60 firing frames averaged 25.10 fps, including 12 frames during a screen capture. Away from captures the slowest 60 averaged 25.56 fps. Game-thread CPU time alone exceeded 33.33 ms in 58 of the 60, averaging 36.83 ms. Neither trial replaces the player build.
+
+After [the upstream Android menu report](https://github.com/kirklandsig/halo2-decompiled/pull/2564), we checked the CubeXX's Mali-G31 separately. On OpenGL ES 3.2 we drew the same triangles with shared and expanded corners in 512 offscreen comparisons. These included 256 cases that stopped halfway through a quad and draws ending exactly at a buffer page boundary. All 524,288 pixels matched. This checks the index path in isolation. It does not cover every menu.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
