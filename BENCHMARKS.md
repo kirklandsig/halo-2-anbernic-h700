@@ -395,6 +395,10 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1379 Game thread timing | 58 of 58 | 969 | 29.15 | 19.23 / 22.12 | 822 of 1,755 | 98 | 57.87 ms | 66.94 ms |
 | A1381 Game thread samples | 58 of 59 | 263 | 30.50 | 16.76 / 22.89 | 680 of 1,836 | 70 | 58.97 ms | 95.72 ms |
 | A1383 Compact mixer | 57 of 57 | 749 | 29.68 | 22.28 / 24.24 | 786 of 1,787 | 97 | 56.06 ms | 75.46 ms |
+| A1385 Skip redundant audio updates | 57 of 57 | 739 | 30.06 | 19.44 / 23.69 | 725 of 1,809 | 61 | 53.67 ms | 83.63 ms |
+| A1387 Repeat the compact mixer | 62 of 62 | 223 | 30.37 | 23.23 / 24.73 | 706 of 1,828 | 57 | 54.64 ms | 77.65 ms |
+| A1389 Count audio requests more often | 58 of 58 | 652 | 29.61 | 17.67 / 23.29 | 806 of 1,783 | 84 | 57.52 ms | 79.41 ms |
+| A1391 Time the audio blocks | 56 of 57 | 949 | 30.69 | 22.11 / 24.05 | 661 of 1,846 | 64 | 53.65 ms | 66.87 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -420,6 +424,20 @@ Across the full fight, the game thread used **14.24 ms before the first draw on 
 
 A1383 used the compact mixer from the tank tests with the same 116 prepared materials and the same controls as A1379. Through the last complete report it processed 458,752 groups of speaker gains. All 960 sampled comparisons matched. The slowest five seconds averaged 24.24 fps, up from 22.12 fps in A1379. The game thread used 36.51 ms per frame there, down from 39.19 ms. The two fights had different numbers of heavy frames, so a repeat is needed to measure the gain. A1383 reached all three checkpoints, recorded 198 firing observations against hostiles, and matched all 122,792 sampled vertex results.
 
+**Does skipping repeated sound settings keep boarding at 30 fps?** The compact mixer repeat in A1387 averaged 30.37 fps. That was the very same executable used for A1383, which averaged 29.68 fps. Both had 960 matching comparisons of the direct speaker sums. The number of frames with at least 300 draws varied from 749 to 223. A small change in average fps alone does not establish a gain.
+
+A1385 and A1389 tested part of the [main port's audio work](https://github.com/kirklandsig/halo2-decompiled/pull/2545) on the 32-bit H700 build. They skipped mixer requests for unchanged settings and deferred positions while keeping the same lock and honoring outstanding flushes. A1385 produced no complete request report, so we have only frame timings for that test. A1389 reported more frequently. Across the last complete count, 24,730 out of 33,792 settings calls skipped a mixer request. The existing sound clock already combines some requests, so that number cannot tell us how much mixing we saved.
+
+A1391 timed the actual audio blocks. The 60.15-second boarding window contained about 19,456 blocks, or 10.54 per displayed frame. Only 365 were shorter than 32 audio frames. At 48 kHz the average block contained 148.42 audio frames. We assigned each group of 64 blocks to the time it finished. On the full window the edges differ by up to 68 ms, and on the slowest five seconds by up to 211 ms.
+
+| Mixer work per displayed frame | Whole fight | Slowest five seconds |
+| --- | ---: | ---: |
+| Sound clock thread | 12.87 ms | 23.24 ms |
+| Calls that deliver completions | 1.15 ms | 2.04 ms |
+| Other calls | 0.07 ms | 0.16 ms |
+
+These are CPU times. The clock thread runs alongside the game. The game thread alone took 36.98 ms per frame during those five seconds, missing the deadline on 96 of 121 frames. A1391 reached three checkpoints and matched all 119,171 sampled vertex results. These builds remain private tests.
+
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
 ### Does loading the combat shader early keep Halo 2 at 30 fps?
@@ -440,6 +458,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1378 Prepare more vertex data on a worker | 32.25 | 1,068 of 4,130 | 47.25 ms | 92.85 ms | 23 | 26.16 fps | 47 |
 | A1380 Measure queue limits | 32.13 | 231 of 963 | 47.51 ms | 65.97 ms | 27 | 28.60 fps | 36 |
 | A1382 Separate pixel settings from commands | 29.60 | 1,859 of 4,148 | 53.31 ms | 96.38 ms | 147 | 23.10 fps | 60 |
+| A1384 Share unchanged vertex constants | 30.14 | 1,644 of 3,799 | 49.40 ms | 69.67 ms | 60 | 25.46 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -472,6 +491,10 @@ The table includes every recorded frame in each moving segment. We also checked 
 Outside screenshot capture, the slowest 60 consecutive firing frames on that second drive averaged **27.29 fps** and 54 ran late. The game thread used **35.32 ms** per frame, split between 12.54 ms before the first draw and 22.78 ms from that draw through the frame copy. The 30 fps budget is 33.33 ms. The game thread alone exceeded the budget in 55 of those 60 frames. None waited for command or vertex space. Across all 2,474 firing frames outside capture, only 21 waited for that space. Rendering overlaps game work, so a late display can reflect earlier work.
 
 A1382 moved the 2,956 bytes of pixel settings out of each queue entry, leaving a 384-byte command. All 237,283 sampled vertex results matched. We grouped frames by tank position and exact draw count while moving and firing. Weighting each group by the smaller sample gave 687 matched frames per build. Renderer CPU time fell from 27.10 ms in A1350 to 26.69 ms. The renderer waited longer for commands, and frame time went from 34.23 to 34.36 ms. The slowest 60 firing frames clear of screenshot capture still averaged **24.01 fps**. Both builds remain experiments.
+
+**Does reusing vertex constants prevent tank fight drops?** A1384 reused the constants on 1,319,021 of 3,211,264 draws in complete reporting groups. That avoided copying 19.5% of the requested bytes. All 25,039 checks on those groups and 237,403 sampled vertex comparisons passed.
+
+While the tank moved and fired, 1,159 of 2,714 frames ran late. Outside screenshot capture the slowest 60 firing frames averaged 26.82 fps, with 57 late. In a comparison with A1350 at the same positions and draw counts, 984 matched frames per build took 33.14 ms before the change and 33.27 ms after. Renderer CPU time fell from 27.11 to 26.15 ms, but time waiting for commands rose from 4.29 to 5.53 ms. The change did not improve frame pacing.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
