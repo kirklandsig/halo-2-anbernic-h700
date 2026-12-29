@@ -595,6 +595,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1494 Locate vertex data during tank combat | 29.74 | 1,705 of 3,690 | 50.80 ms | 71.03 ms | 43 | 25.77 fps | 44 |
 | A1496 Compare live geometry with the copy made at load time | 28.20 | 2,300 of 3,785 | 54.08 ms | 75.19 ms | 161 | 22.60 fps | 60 |
 | A1498 Prepare verified vertex data on the worker | 29.99 | 1,362 of 3,237 | 52.05 ms | 77.55 ms | 54 | 24.98 fps | 53 |
+| A1500 Let the worker read verified vertex streams directly | 28.66 | 2,120 of 3,901 | 53.94 ms | 76.45 ms | 275 | 22.02 fps | 60 |
+| A1502 Sample checks on unchanged vertex data | 29.32 | 1,978 of 4,280 | 53.47 ms | 75.88 ms | 136 | 22.65 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -727,6 +729,18 @@ A1496 copied each eligible vertex range when the game loaded it and compared the
 A1498 averaged 29.74 fps while firing. Of 2,258 firing frames, 1,007 missed the deadline. Its slowest 60 firing frames averaged 24.98 fps, with 15 frames overlapping screen captures. Away from captures the slowest 60 averaged 25.39 fps, with 54 late. The game thread alone exceeded 33.33 ms in 35 of those frames.
 
 We grouped firing frames by position, draw count and geometry. Against A1484, the earlier version of the same path, the common sample weight was 205 frames per run. Frame time rose from 33.34 to 34.10 ms. Against A1492, which reads several vertex streams together, the common weight was 288 per run. Frame time rose from 31.65 to 32.95 ms and the share of late frames rose from 28.5% to 41.4%. The two comparisons cover different parts of the battle. Neither supports moving this change into the download.
+
+**Did reading the saved vertex streams directly help?** The Metropolis tank fight still fell below 30 fps. A1500 let the worker read 900,860 contiguous inputs directly through the last full report. That included 427,745 inputs that needed padding on the last block. The game thread still compared the source bytes before handing them over. No differences turned up.
+
+While firing on the move, A1500 averaged 28.35 fps and missed the deadline on 1,528 of 2,670 frames. The slowest 60 consecutive firing frames averaged 22.02 fps, including 11 frames during screen capture. Away from captures the slowest 60 averaged 23.52 fps. All 60 ran late. The game thread alone used 39.23 ms per frame, split between 15.88 ms before the first draw and 23.35 ms from that draw onward.
+
+We grouped firing frames away from screen captures by tank position, draw count and geometry. Against A1484 the common weight was 247 frames per run. Frame time rose from 34.69 to 35.44 ms in A1500. Against A1492, which copies several streams together, the common weight was 320 per run. Frame time rose from 32.69 to 33.28 ms and late frames rose from 34.0% to 46.9%. The two comparisons cover different samples.
+
+**What if the same vertex data could be reused with fewer checks?** A1502 tested that upper limit. It checked the first few reads, sampled later reads and compared data again when retiring buffers. The checks found no mismatches, but a change between samples could go undetected. This build stays in the lab.
+
+While firing on the move A1502 averaged 29.25 fps. It missed 1,373 of 2,985 deadlines. The slowest 60 consecutive firing frames averaged 22.65 fps with 11 frames during screen captures. Away from captures the slowest 60 averaged 23.61 fps. The game thread alone took 38.71 ms per frame, split between 15.67 ms before the first draw and 23.03 ms from then on. All 60 frames ran late.
+
+The comparison depends on which fights we can match. With position, draws and geometry held in narrow ranges, the common weight across three runs was 117 firing frames per run. Frame times averaged 32.62 ms in A1492, 33.25 ms in A1500 and 31.80 ms in A1502. Matching draws and geometry alone raised the common weight to 782. In that wider sample the same builds averaged 32.50, 34.20 and 33.01 ms. There is no consistent advantage over A1492.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
