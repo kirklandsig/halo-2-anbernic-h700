@@ -589,6 +589,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1482 Store sampler flags with the material key | 30.38 | 1,516 of 4,253 | 49.89 ms | 72.14 ms | 52 | 24.26 fps | 53 |
 | A1484 Send segmented and scattered vertex layouts to the worker | 29.96 | 1,648 of 3,716 | 53.53 ms | 81.54 ms | 54 | 25.34 fps | 49 |
 | A1486 Simplify flat texture setup | 29.89 | 1,441 of 3,408 | 51.49 ms | 75.44 ms | 60 | 25.10 fps | 54 |
+| A1488 Measure vertex copying with extra timing enabled | 28.21 | 1,851 of 3,047 | 56.63 ms | 71.14 ms | 121 | 21.58 fps | 60 |
+| A1490 Combine texture setup with shared vertex shader constants | 29.21 | 1,477 of 2,865 | 50.70 ms | 64.21 ms | 71 | 24.52 fps | 59 |
+| A1492 Read several vertex streams in one pass | 31.87 | 1,072 of 4,013 | 48.65 ms | 73.79 ms | 26 | 26.13 fps | 46 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -701,6 +704,16 @@ On 374 firing frames per run matched by position, draw count and geometry, A1484
 A1486 averaged 29.83 fps while firing. The slowest 60 firing frames averaged 25.10 fps, including 12 frames during a screen capture. Away from captures the slowest 60 averaged 25.56 fps. Game-thread CPU time alone exceeded 33.33 ms in 58 of the 60, averaging 36.83 ms. Neither trial replaces the player build.
 
 After [the upstream Android menu report](https://github.com/kirklandsig/halo2-decompiled/pull/2564), we checked the CubeXX's Mali-G31 separately. On OpenGL ES 3.2 we drew the same triangles with shared and expanded corners in 512 offscreen comparisons. These included 256 cases that stopped halfway through a quad and draws ending exactly at a buffer page boundary. All 524,288 pixels matched. This checks the index path in isolation. It does not cover every menu.
+
+**Where does the tank spend time copying vertices?** A1488 timed one randomly selected draw in each group of 32. The 2,031 firing frames away from screen captures included 30,386 samples. They put the amount of geometry copied at about 856 kB per frame. One group of vertex layouts accounted for about 487 kB. The measured step used an estimated 4.29 ms of game-thread CPU time per frame. Adjacent timer calls alone cost about 0.96 ms at that scale. The extra timing and logging affect the test, so the 28.21 fps result is a diagnostic.
+
+**Does sharing constants speed up the combined build?** A1490 reused vertex shader constants on 1,126,653 of 3,014,656 jobs. This avoided copying 362,354,784 bytes. All 23,506 checks matched. The simplified texture path also matched in 59,977 checks.
+
+A1490 averaged 29.11 fps firing and 24.52 fps during its slowest 60 consecutive firing frames. None overlapped a screenshot. The game thread used 38.82 ms per frame in that stretch and exceeded the budget in 57 of the 60. With 251 firing frames per run matched by position, draw count and geometry, A1490 took 34.35 ms per frame versus 33.42 ms on A1474. The combined build saved copies but took longer in this comparison.
+
+**Did reading several vertex streams together speed up the tank fight?** A1492 scanned each group of vertex indices once for 11 layouts. This covered 2,264,075 of the first 3,407,872 vertex jobs. It averaged 31.76 fps while firing, with 747 of 2,671 frames late. The slowest 60 firing frames averaged 26.13 fps and included 13 frames that overlapped screen captures. Away from captures, the slowest 60 averaged 26.74 fps. In that stretch, the game thread used 34.86 ms per frame and the renderer used 29.14 ms. Those times overlap.
+
+The tank traveled a different distance in each run. Matching position, draw count and geometry gave a common weight of 264 firing frames per run. On that comparison, frame time went from 33.50 ms on A1484 to 33.16 ms on A1492. The share of late frames fell from 42.4% to 39.2%. The game thread spent 20.51 ms after drawing began, compared with 20.28 ms on A1484. The higher average for the whole ride overstates the evidence for this change.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
