@@ -391,6 +391,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1267 Live alliances | 57 of 57 | 766 | 29.31 | 20.88 / 24.29 | 811 of 1,765 | 111 | 57.53 ms | 82.05 ms |
 | A1315 Updated renderer | 56 of 56 | 807 | 30.04 | 18.68 / 25.16 | 702 of 1,810 | 53 | 56.49 ms | 87.54 ms |
 | A1327 Palette checks | 59 of 59 | 765 | 29.40 | 18.66 / 20.60 | 738 of 1,771 | 114 | 58.47 ms | 72.08 ms |
+| A1351 Rotating index buffers | 56 of 56 | 428 | 29.75 | 21.30 / 23.95 | 804 of 1,791 | 95 | 57.02 ms | 82.34 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -402,6 +403,10 @@ The slowest five seconds contained 103 frames and averaged 337 draws per frame. 
 
 For a closer comparison we grouped frames by estimated mission time in 60-tick intervals, draw count in groups of ten and batch count in pairs. We used only frames between nearby controller observations and weighted both runs by the smaller sample in each group. With a common weight of 517 frames, A1315 averaged 33.90 ms and A1327 averaged 34.40 ms. This run gives no evidence of a speedup at the door.
 
+A1351 rotated index buffers 40 times without a wait or failure. All 119,672 sampled vertex calculations matched the reference. The controller aimed at enemies in all 232 firing samples.
+
+The slowest five seconds improved from 20.60 to 23.95 fps, but A1351 saw fewer frames with at least 300 draws. To compare the heavier scenes, we grouped those frames by 60 ticks of mission time and ten draws, weighting each group by the smaller count. With a common weight of 172 frames, A1327 averaged 32.97 ms and A1351 averaged 39.37 ms. The renderer spent 0.78 and 6.86 ms per frame waiting for commands, respectively. Just one buffer rotation fell in or next to the slowest five seconds of A1351. This test leaves the cause of the slowdown open.
+
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
 ### Does loading the combat shader early keep Halo 2 at 30 fps?
@@ -412,10 +417,15 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | A1336 First approach | 31.92 | 867 of 3,514 | 47.81 ms | 152.07 ms | 20 | 27.44 fps | 38 |
 | A1350 Early blend setup | 30.08 | 1,738 of 4,212 | 51.38 ms | 70.76 ms | 88 | 24.17 fps | 60 |
+| A1356 Fetch mesh records early | 31.33 | 1,275 of 4,385 | 48.89 ms | 65.74 ms | 34 | 25.00 fps | 46 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
 The two fights differed. A1350 averaged 320 draws while firing, up from 287 in A1336. To compare similar scenes, we grouped firing frames by 10 units of bridge position and exact draw count. Each of 365 groups received the smaller frame count of the two runs, for a total weight of 709. Average frame time fell from 32.80 to 31.74 ms and the late share fell from 37.4% to 25.7% in that subset. The full runs above include every moving frame on each first approach. The slower sections still need work.
+
+A1356 fetched mesh records earlier. Moving fire averaged **31.23 fps**, with 939 of 3,065 frames late. The slowest 60 firing frames included 11 frames during screenshot capture. After excluding capture windows, the slowest 60 consecutive firing frames averaged **26.36 fps** with 56 late. All 232,785 sampled vertex calculations matched. The index buffer rotated 89 times without an added wait or failure.
+
+Draws per frame while firing fell from 320 in A1350 to 303 in A1356. Matching position and exact draw count as above gave 344 shared groups with a total weight of 634 frames. Frame time changed from 33.29 to 33.25 ms and the late share fell from 40.8% to 39.2%. Renderer CPU time fell from 26.68 to 26.10 ms, while the wait for commands grew from 4.78 to 5.41 ms. The higher average over the full drive does not establish a speedup at comparable load.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
