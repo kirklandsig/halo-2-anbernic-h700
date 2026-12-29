@@ -582,6 +582,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1468 Change distant model detail sooner | 29.08 | 2,142 of 4,078 | 53.14 ms | 102.89 ms | 126 | 23.29 fps | 60 |
 | A1470 Share unchanged shader constants | 31.17 | 903 of 3,113 | 49.19 ms | 66.63 ms | 33 | 25.54 fps | 58 |
 | A1472 Group renderer notifications | 29.40 | 1,204 of 2,648 | 54.33 ms | 74.92 ms | 107 | 23.48 fps | 60 |
+| A1474 Separate transform counters and group notifications | 29.36 | 1,337 of 2,821 | 56.47 ms | 82.67 ms | 76 | 23.81 fps | 58 |
+| A1476 Copy three vertex streams together | 30.64 | 1,324 of 3,676 | 51.55 ms | 73.65 ms | 64 | 25.09 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -670,6 +672,12 @@ In A1466 the tank averaged 30.50 fps while moving, but 1,370 of 3,659 frames too
 The slowest 60 consecutive firing frames in A1472 averaged 23.48 fps. Nine overlapped a screen capture. The slowest uninterrupted stretch of 60 firing frames outside captures averaged 25.62 fps. The game thread alone exceeded the 33.33 ms budget on 53 of those frames and averaged 36.14 ms.
 
 A1470 reused unchanged shader constants on the current queue. It averaged 31.17 fps while moving, but 903 of 3,113 frames were late. On 355 firing frames per run matched by position, draw count and geometry, A1470 took 33.42 ms per frame against 32.47 ms in A1454. The test avoided copying about 369 MiB through the last complete report while increasing the reserved memory by about 167 KiB.
+
+**Does the Metropolis tank fight hold 30 fps?** A1476 averaged 30.64 fps while moving and 30.48 fps while firing. The slowest 60 consecutive firing frames averaged 25.09 fps, including 12 frames during a screen capture. Away from captures the slowest 60 averaged 26.49 fps. The game thread used 34.83 ms per frame in that stretch and exceeded 33.33 ms on 33 of the 60 frames.
+
+A1476 copied three streams of vertex data together on 461,077 of the first 1,638,400 eligible packing calls. All 1,156 spot checks matched the original bytes. Matching the rides only by position favored A1476, which had about 16 fewer draws per frame. On 312 firing frames per run matched by position, draw count and geometry, A1476 took 32.88 ms against 32.02 ms for A1454. The share of late frames rose from 30.3% to 41.2%. The player build stays unchanged.
+
+A1474 combined grouped render notifications with separate counters for the threads that submit and finish vertex transforms. We matched 223 firing frames per run by position, draw count and geometry. A1474 averaged 33.59 ms per frame against 34.09 ms for A1454. Matching only by position gave 999 frames per run and reversed the result, at 34.19 ms against 33.59 ms. The slowest 60 consecutive firing frames included nine frames during a capture. Outside captures the slowest 60 averaged 24.97 fps, with 58 late. The game thread exceeded its 33.33 ms budget on 50 of those frames.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
