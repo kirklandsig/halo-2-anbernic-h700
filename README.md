@@ -12,9 +12,9 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-**Can Halo 2 hold 30 fps in combat?** The [Metropolis tank fight](BENCHMARKS.md#do-audio-optimizations-keep-halo-2-at-30-fps-on-the-metropolis-bridge) averaged **31.04 and 31.08 fps** on two approaches with the A1324 material changes. The slowest 60 consecutive firing frames averaged **27.38 and 26.67 fps**. Neither approach held 30 fps. The [Cairo Station boarding fight](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) averaged **30.04 fps** with the alliance-aware controller. Its slowest five seconds averaged **25.16 fps**.
+**Can Halo 2 hold 30 fps in combat?** The [Metropolis tank fight](BENCHMARKS.md#do-audio-optimizations-keep-halo-2-at-30-fps-on-the-metropolis-bridge) averaged **31.04 and 31.08 fps** on two approaches with the A1324 material changes. The slowest 60 consecutive firing frames averaged **27.38 and 26.67 fps**. Neither approach held 30 fps. The [Cairo Station boarding fight](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) averaged **29.40 fps** in A1327. The slowest five seconds averaged **20.60 fps** and 114 consecutive frames missed the 30 fps deadline.
 
-[Delta Halo at the first battle](BENCHMARKS.md#can-halo-2-hold-30-fps-in-the-first-delta-halo-battle) averaged **32.00 fps** across nine fights with the new indexed draw. The slowest five seconds averaged **29.25 fps**. That still leaves 917 of 3,333 frames over budget.
+[Delta Halo at the first battle](BENCHMARKS.md#can-halo-2-hold-30-fps-in-the-first-delta-halo-battle) averaged **35.83 fps** across four fights in A1329. With the camera facing the ruins entrance, the game averaged **34.30 fps** with 97 of 441 frames over 33.33 ms.
 
 Earlier [vertex tests](BENCHMARKS.md#can-faster-vertex-reads-keep-the-metropolis-tank-battle-at-30-fps) averaged **26.73 to 28.78 fps** on the first Scorpion approach. Even the fastest missed 50 of 60 deadlines in its slowest firing stretch. We used 480×360 with reduced model detail and effects on an RG CubeXX.
 

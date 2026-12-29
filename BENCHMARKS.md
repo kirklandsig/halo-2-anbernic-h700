@@ -253,6 +253,22 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 
 ### Can Halo 2 hold 30 fps in the first Delta Halo battle?
 
+#### Does the first firefight stay above 30 fps while facing the ruins?
+
+**Frames still run late.** Climb from the landing, take the left hairpin, then walk straight until the ramp and the upper openings come into view. Look for incoming plasma fire at the entrance. The climb itself is lighter.
+
+| RG CubeXX test | Fights | Combat fps | Late frames | Slowest 5 s (fps) | Facing entrance (fps) | Late while facing entrance | Slowest 60 facing entrance (fps) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1311 Indexed draw | 9 | 32.00 | 917 of 3,333 | 29.25 | 30.77 | 157 of 444 | 28.34 |
+| A1325 Reuse materials with a verified palette | 9 | 34.96 | 602 of 3,987 | 30.19 | 33.87 | 102 of 528 | 29.56 |
+| A1329 Shorter pause at the wall, same renderer as A1325 | 4 | 35.83 | 187 of 1,340 | 32.83 | 34.30 | 97 of 441 | 30.64 |
+
+The combat clock runs from the courtyard crossing until the last active sample in each attempt. The entrance column includes only intervals between two camera samples near the ramp that both point within 20 degrees of the entrance horizontally, with a vertical aim component no greater than 0.25 in magnitude. Captures confirm enemies and incoming fire in that view. The camera check cannot guarantee a clear line of sight on every frame. The figures include capture time. The 60-frame windows stay inside one uninterrupted view.
+
+The A1329 route spent **12.86 seconds** facing the entrance across four fights. Its slowest continuous 60 frames there averaged 30.64 fps, yet 21 missed the deadline. Among the 56 frames in that view with at least 160 draw calls, 28 were late and the average was 28.40 fps. Those frames came from several bursts.
+
+A1325 used the original route. It averaged 144 draws per combat frame compared with 160 in A1311. After excluding captures and matching groups of ten draw counts at 160 or above, mean frame time fell from 31.33 to 29.32 ms across a common weight of 978 frames. The comparison cannot control for every enemy or effect. A1329 changed the test controller, so its higher average does not establish another renderer improvement. All three used 128 preloaded materials. The player download is unchanged.
+
 #### Did the large draw at the ruins cause the long stalls?
 
 It explains one kind of stall. At 480 x 360 on the original RG CubeXX, the control had a burst of **27 consecutive frames above 66.67 ms** away from screen captures. The revised builds had isolated frames that slow, with no consecutive pair. **None held 30 fps throughout combat.** These are development tests. The downloadable build has not changed.
@@ -362,10 +378,17 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1255 Earlier targeting | 35 of 59 | 129 | 36.15 | 17.80 / 23.39 | 392 of 2,177 | 104 | 52.13 ms | 77.20 ms |
 | A1267 Live alliances | 57 of 57 | 766 | 29.31 | 20.88 / 24.29 | 811 of 1,765 | 111 | 57.53 ms | 82.05 ms |
 | A1315 Updated renderer | 56 of 56 | 807 | 30.04 | 18.68 / 25.16 | 702 of 1,810 | 53 | 56.49 ms | 87.54 ms |
+| A1327 Palette checks | 59 of 59 | 765 | 29.40 | 18.66 / 20.60 | 738 of 1,771 | 114 | 58.47 ms | 72.08 ms |
 
-All three runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
+All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
 A1315 kept the same route, targeting rules and 116 preloaded materials. All 139 firing samples had an enemy selected. The game reached checkpoints at ticks 2,868 and 3,233 after the start at 1,669. The new large-quad path never ran in this encounter, so it cannot explain the difference. All 116,912 worker checks matched.
+
+**How did the Delta Halo material change perform at the Cairo door?** A1327 averaged 29.40 fps and reached subsequent checkpoints at ticks 2,944 and 3,281. The controller had a hostile target in all 172 firing samples. All 126,414 sampled vertex results agreed through the last report. The game needed no new materials during the measured fight.
+
+The slowest five seconds contained 103 frames and averaged 337 draws per frame. During that stretch the graphics thread averaged 31.77 ms of CPU time and spent 12.94 ms waiting for commands. A1315's slowest five seconds averaged 308 draws, 28.89 ms of graphics CPU time and 8.05 ms waiting.
+
+For a closer comparison we grouped frames by estimated mission time in 60-tick intervals, draw count in groups of ten and batch count in pairs. We used only frames between nearby controller observations and weighted both runs by the smaller sample in each group. With a common weight of 517 frames, A1315 averaged 33.90 ms and A1327 averaged 34.40 ms. This run gives no evidence of a speedup at the door.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
