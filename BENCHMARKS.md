@@ -428,6 +428,8 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1441 Use shorter ARM instructions in 559 routines | 59 of 59 | 897 | 29.82 | 22.18 / 24.91 | 754 of 1,796 | 35 | 54.47 ms | 68.39 ms |
 | A1443 Remove unused copies of the 559 routines | 57 of 57 | 1,047 | 29.97 | 21.81 / 25.52 | 806 of 1,805 | 54 | 54.37 ms | 77.02 ms |
 | A1445 Combine the eight room echo calculations | 62 of 62 | 944 | 30.58 | 22.67 / 24.10 | 687 of 1,840 | 102 | 53.56 ms | 72.92 ms |
+| A1447 Separate vertex data from job headers | 58 of 58 | 911 | 31.03 | 20.58 / 25.55 | 689 of 2,021 | 46 | 52.35 ms | 73.72 ms |
+| A1449 Repeat A1447 with the same executable | 59 of 59 | 490 | 30.54 | 22.30 / 25.64 | 667 of 1,840 | 54 | 51.38 ms | 103.78 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -525,6 +527,12 @@ The 256-slot queue in A1435 filled 45,595 times in 1,441,792 attempts. Its slowe
 
 A1445 tested a separate change to how the game calculates room echoes. All four channels matched the reference across 5,120 test blocks on the host and again under ARM emulation. Periodic checks of the saved audio state also matched. In the boarding fight, the main thread alone took longer than 33.33 ms on 87 of the 121 frames in the slowest five seconds. Across 428 comparable frames, A1429 took 33.65 ms and A1445 took 34.44 ms. Neither test sustained 30 fps.
 
+**Can the boarding fight average 30 fps and still stutter?** A1447 and A1449 ran the same executable twice. The slowest 60 frames averaged 24.06 fps in the first run and 23.86 fps in the second. Those stretches started 38.2 and 8.2 seconds into combat. The second run included a 103.78 ms frame with 95.01 ms of render thread CPU time and no new material recorded.
+
+Both runs stored the vertex data separately from the 256 job headers. Each header shrank from 69,152 to 3,648 bytes. Every packet in the completed log groups fit in the 2 MiB circular buffer. Keeping full overflow storage increased the total reserved space by about 1 MiB compared with A1435.
+
+The two runs had 911 and 490 heavy frames. Matching by time in combat, geometry and number of draws gave 263 comparable frames per run. Their mean times were 32.79 ms in A1435, 32.67 ms in A1447 and 32.94 ms in A1449. The two repeats landed on opposite sides of the earlier result.
+
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
 ### Does loading the combat shader early keep Halo 2 at 30 fps?
@@ -550,6 +558,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1406 Measure audio waits during the tank fight | 29.96 | 1,707 of 3,835 | 51.74 ms | 78.13 ms | 166 | 23.62 fps | 58 |
 | A1422 Measure CPU use during the tank fight | 29.54 | 1,651 of 3,547 | 52.39 ms | 67.37 ms | 111 | 22.87 fps | 59 |
 | A1438 Share queue storage while keeping 256 slots | 29.37 | 2,222 of 4,468 | 50.69 ms | 75.29 ms | 67 | 25.03 fps | 56 |
+| A1448 Store the vertex data separately | 30.28 | 1,222 of 3,090 | 51.18 ms | 73.33 ms | 59 | 22.75 fps | 58 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -602,6 +611,12 @@ The table includes captures. Ten frames in the slowest firing stretch overlapped
 **Did the smaller queue improve the tank fight?** A1438 kept 256 job slots and shared storage for comparison data. On the bridge approach, 1,627 of 3,224 firing frames ran late. The main thread alone took over 33.33 ms on 42 of the slowest 60 consecutive firing frames outside screenshot captures.
 
 Those 60 frames came from a different part of the bridge than the slowest stretch in A1422. Matching the two runs by position, draw count and geometry gave 232 comparable firing frames per run. They averaged 33.37 ms in A1422 and 32.91 ms in A1438. Matching by distance along the bridge alone gave 1,987 frames per run and nearly identical times of 33.68 and 33.69 ms. Both comparisons exclude captures and cover only the measured approach.
+
+**Did A1448 keep the tank fight above 30 fps?** The farthest ride averaged 30.28 fps while moving and 30.24 fps while firing. It covered a shorter stretch of the bridge than A1438. Of 2,175 firing frames, 877 took more than 33.33 ms.
+
+Outside screenshots, the slowest 60 consecutive firing frames averaged 23.68 fps. The game thread used 38.28 ms of CPU per frame on average in that stretch and exceeded the entire frame budget 52 times. The 256 job slots filled on 1,508 of 3,211,264 attempts across the run.
+
+Matching only by distance along the bridge gave 1,835 firing frames per run and favored A1448 by 0.90 ms. Those frames averaged 301 draws in A1448 and 325 in A1438. Matching by position, draw count and geometry left 268 comparable firing frames per run. A1438 took 32.79 ms per frame and A1448 took 33.26 ms. The higher average fps did not carry over to comparable firing frames.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
