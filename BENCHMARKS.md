@@ -392,6 +392,23 @@ For a closer comparison we grouped frames by estimated mission time in 60-tick i
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
+### Does reusing more materials keep Halo 2 at 30 fps in Metropolis?
+
+**In A1342, 1,374 of 3,530 moving frames missed the 30 fps deadline.** On the Anbernic RG CubeXX, Halo 2 uses a small table of recently used materials to avoid rebuilding the same graphics settings. A1342 kept two choices at each position in that table. It still checked textures, shader inputs and how long each entry could be reused. Both runs used a 480 x 360 internal viewport and stereo sound. These are private tests. The download is unchanged.
+
+| First approach | Moving fps | Late frames | 99th percentile | Longest frame | Longest late streak | Slowest 60 firing frames, fps | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1336 One choice | 31.92 | 867 of 3,514 | 47.81 ms | 152.07 ms | 20 | 27.44 | 38 |
+| A1342 Two choices | 30.39 | 1,374 of 3,530 | 49.91 ms | 145.57 ms | 77 | 24.32 | 58 |
+
+The extra lookup found a match 54,834 times in 1,144,174 attempts (4.8%) through the last report. All 8,831 sampled matches and 221,081 sampled vertex checks passed. The A1342 run averaged 313 draws per moving frame under fire, compared with 287 on A1336.
+
+We grouped firing frames by 10-unit sections of the bridge and exact draw count. Each group counted only as much as its smaller sample. Across 356 shared groups with a combined weight of 697, mean frame time was 31.689 ms for A1336 and 31.635 ms for A1342. The share of late frames fell from 29.8% to 26.4% in that subset. A difference of 0.05 ms in a single comparison is too small to justify changing the download.
+
+### Does loading a shader early prevent the first combat hitch?
+
+Halo 2 had already compiled the shader in both tests. A1338 still took 116.79 ms on the first indexed draw with that shader. A1340 also drew it to a private 4 x 4 surface at startup. The first in-game call took 82.90 ms and the same draw path took 0.042 ms on the next frame. The two runs recorded five and four major page faults during the slow calls. The first calls drew different numbers of indices, so this comparison cannot establish a speedup.
+
 ### Does refreshing the index buffer prevent stalls in the Metropolis tank fight?
 
 **It removed one recurring stall pattern in the instrumented run. The tank fight still drops below 30 fps.** In Halo 2 on the Anbernic RG CubeXX, the renderer uses a buffer of indices to tell the GPU which vertices form each triangle. A1334 replaced that buffer after every 32 page changes. It waited on the same four page fences before releasing the previous buffer. The internal image remained 480 by 360 with stereo sound and the same 110 prepared materials.
