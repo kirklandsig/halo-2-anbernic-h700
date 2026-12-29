@@ -403,6 +403,8 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1395 Double the vertex queue | 56 of 56 | 687 | 30.91 | 20.86 / 23.22 | 633 of 1,860 | 123 | 53.27 ms | 72.56 ms |
 | A1399 Align the sound clock with recent updates | 57 of 57 | 263 | 31.50 | 21.33 / 25.09 | 581 of 1,897 | 38 | 54.25 ms | 74.15 ms |
 | A1405 Shorten busy audio cycles | 54 of 57 | 258 | 29.91 | 20.39 / 23.88 | 757 of 1,799 | 101 | 55.37 ms | 74.99 ms |
+| A1409 Allow audio calls to finish together | 57 of 58 | 847 | 30.36 | 23.26 / 25.08 | 693 of 1,829 | 69 | 53.20 ms | 73.51 ms |
+| A1411 Track vertex jobs separately | 57 of 57 | 792 | 31.07 | 23.57 / 26.09 | 650 of 1,871 | 47 | 53.08 ms | 67.06 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -458,6 +460,12 @@ Each group of eight display swaps supplied one frame to fill the comparison buff
 
 **What happened with shorter audio cycles?** A1405 shortened the worker cycle during heavy mixing while retaining the 48 kHz clock. The game still waited 4.48 ms per frame for the sound lock in the slowest five seconds, up from 3.89 ms in A1399. On 75 of those 120 frames, game CPU time alone exceeded 33.33 ms. At matched draw counts covering 1,261 frames per build, A1399 averaged 32.37 ms and A1405 averaged 33.66 ms. Enemy activity and camera direction can vary between runs. The player build remains unchanged.
 
+**Can audio scheduling prevent the slowdown?** A1409 gave game calls up to 1 ms after each audio update before the background mixer could start its next block. The mixer still accounted for every elapsed sample. During the slowest five seconds, regular calls waited 1.10 ms per frame on average, down from 2.72 ms in A1399. Those stretches both averaged about 25 fps. A1409 reached three checkpoints and the game thread alone exceeded 33.33 ms on 96 of the 126 frames in its slowest stretch.
+
+**Did the new vertex queue help in combat?** In A1411 the game and the vertex worker each tracked their own place in the queue. The worker could report several completions together. The camera faced the boarding area in 57 of 57 observations after the approach. Three checkpoints saved and all 122,904 vertex comparisons matched. The slowest five seconds improved from 24.05 fps in A1391 to 26.09 fps here, but enemy activity varied. Matching by draw count gave 1,083 frames per run and almost identical times of 32.90 and 32.85 ms. In the slowest five seconds, game CPU time alone exceeded the budget on 64 of 131 frames.
+
+A separate experiment, A1413, tried returning groups of completed draws to the queue. It aborted during startup on the CubeXX. We excluded it from the results. The installed game is unchanged.
+
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
 ### Does loading the combat shader early keep Halo 2 at 30 fps?
@@ -480,6 +488,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1382 Separate pixel settings from commands | 29.60 | 1,859 of 4,148 | 53.31 ms | 96.38 ms | 147 | 23.10 fps | 60 |
 | A1384 Share unchanged vertex constants | 30.14 | 1,644 of 3,799 | 49.40 ms | 69.67 ms | 60 | 25.46 fps | 59 |
 | A1396 Double the vertex queue | 29.76 | 1,539 of 3,335 | 53.22 ms | 74.38 ms | 68 | 24.30 fps | 59 |
+| A1406 Measure audio waits during the tank fight | 29.96 | 1,707 of 3,835 | 51.74 ms | 78.13 ms | 166 | 23.62 fps | 58 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -522,6 +531,8 @@ While the tank moved and fired, 1,159 of 2,714 frames ran late. Outside screensh
 For a closer comparison we used the drive that went farthest in each run. We matched frames while firing by tank position and exact draw count. The 721 frames per build took **33.45 ms in A1380 and 34.64 ms in A1396** on average. Renderer CPU time fell from 26.56 to 25.94 ms, while time waiting for commands rose from 5.17 to 6.95 ms.
 
 While moving and firing, 1,070 of 2,335 frames were late. The slowest 60 consecutive firing frames fell outside screenshot capture. The game thread spent an average of 38.15 ms of CPU time preparing those frames and exceeded its own budget on all 60. At the display, 59 of the 60 frames missed their deadlines. The player download is unchanged.
+
+**How much time does sound take during the tank fight?** In A1406 the slowest 60 consecutive firing frames averaged 42.35 ms. The game thread used 39.25 ms of CPU time per frame, including 1.33 ms inside the audio mixer. Waiting for the audio worker during mixing added another 1.56 ms of elapsed time. Even removing those two costs would leave frames above the 33.33 ms target. This diagnostic adds timing work and saves screenshots. With intervals around the captures excluded, the slowest uninterrupted 60 firing frames still averaged just 24.18 fps.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
