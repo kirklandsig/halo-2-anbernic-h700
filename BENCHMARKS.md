@@ -406,6 +406,8 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1409 Allow audio calls to finish together | 57 of 58 | 847 | 30.36 | 23.26 / 25.08 | 693 of 1,829 | 69 | 53.20 ms | 73.51 ms |
 | A1411 Track vertex jobs separately | 57 of 57 | 792 | 31.07 | 23.57 / 26.09 | 650 of 1,871 | 47 | 53.08 ms | 67.06 ms |
 | A1417 Group completed draws and protect the newest draw | 57 of 57 | 992 | 29.31 | 22.68 / 24.63 | 849 of 1,766 | 76 | 54.69 ms | 73.12 ms |
+| A1419 Measure CPU use across all game threads | 59 of 59 | 744 | 29.96 | 21.89 / 24.37 | 759 of 1,806 | 74 | 53.38 ms | 71.71 ms |
+| A1421 Signal only a waiting renderer | 62 of 62 | 802 | 30.54 | 18.85 / 24.15 | 675 of 1,840 | 52 | 55.40 ms | 74.74 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -472,6 +474,12 @@ A separate experiment, A1413, tried returning groups of completed draws to the q
 In 917 frames per build matched by draw count, A1391 averaged 33.59 ms and A1417 averaged 34.14 ms. In A1417's slowest five seconds, the game thread used 36.45 ms of CPU time per frame. It exceeded 33.33 ms in 101 of those 124 frames. Grouping the draws did not solve the slowdown.
 
 **Why is A1415 missing from the frame rate table?** The automated player died and restarted at checkpoint 1669. We kept the worker counts separate from the performance comparison. Of 2,326,528 completed vertex jobs in the log, 52,507 needed a semaphore signal to the renderer.
+
+**Can another core help during the Cairo boarding fight?** A1419 measured CPU time across the game process. In the slowest five seconds, the main thread used 36.47 ms per frame. All the threads together used 118.58 ms per frame. Four cores have 133.33 ms of combined CPU time at 30 fps. The game alone exceeded that on 16 of 122 frames.
+
+After the first draw, a single helper could have used up to about 13.8 ms per frame on average. This estimate uses intervals of 64 commands, assumes that work can move freely and leaves out system load. It is an estimate of unused CPU capacity. It does not measure time saved.
+
+**What happened on a clean repeat of A1415?** A1421 used the same executable and reached three checkpoints without a restart. The renderer needed a semaphore signal on 41,700 of 1,409,024 completed vertex jobs. All 126,319 vertex checks matched. In the slowest five seconds the main thread exceeded 33.33 ms on 80 of 121 frames. Matching A1391 and A1421 by draw count gave 1,155 frames per build and averages of 33.13 and 32.89 ms. Matching by similar draw counts, geometry counts and elapsed time gave 754 frames per build and averages of 32.04 and 32.77 ms. Neither comparison shows a consistent improvement.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
