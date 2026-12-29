@@ -401,6 +401,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1391 Time the audio blocks | 56 of 57 | 949 | 30.69 | 22.11 / 24.05 | 661 of 1,846 | 64 | 53.65 ms | 66.87 ms |
 | A1393 Shorten the minimum audio sleep | 60 of 61 | 474 | 31.41 | 21.49 / 23.13 | 560 of 1,892 | 87 | 53.23 ms | 74.15 ms |
 | A1395 Double the vertex queue | 56 of 56 | 687 | 30.91 | 20.86 / 23.22 | 633 of 1,860 | 123 | 53.27 ms | 72.56 ms |
+| A1399 Align the sound clock with recent updates | 57 of 57 | 263 | 31.50 | 21.33 / 25.09 | 581 of 1,897 | 38 | 54.25 ms | 74.15 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -445,6 +446,10 @@ These are CPU times. The clock thread runs alongside the game. The game thread a
 A1395 still had **123 consecutive late frames over 5.27 seconds**. In the slowest five seconds, the game thread alone ran over budget on 96 of 117 frames. In both runs we grouped combat frames by draw count in steps of five and geometry command count in steps of 25. Weighting each group by the smaller count gave 1,001 frames per build. Mean frame time went from 32.80 to 32.74 ms. The two runs reached their slowest points at different times. These results give us little reason to spend more memory on this queue.
 
 A1393 kept the original queue and shortened the minimum sleep for the 3 ms sound clock from 1 ms to 250 microseconds. Across the boarding window, 271 of 20,416 blocks were shorter than 32 audio frames. The game thread missed its budget on 101 of 116 frames in the slowest five seconds. All three checkpoints were reached in both new tests. All 124,381 sampled vertex comparisons in A1393 and 121,476 in A1395 matched. The player build is unchanged.
+
+**Does aligning the sound clock help at the Cairo boarding door?** In A1399, the sound thread rescheduled 3,634 of 65,536 recorded ticks because the game had already advanced the mixer within the previous 2 ms. Callbacks and flushes still ran immediately. The test reached all three checkpoints. A separate exploratory run, A1397, reloaded a checkpoint during combat and is excluded from the comparison.
+
+A1399 had only 263 frames with at least 300 draws, compared with 949 in A1391. **Matching by draw count removed the apparent improvement.** Weighting each exact draw count by its lower frequency across the two runs gave 934 frames per build. The mean interval was 32.40 ms in A1391 and 32.52 ms in A1399. During A1399’s slowest five seconds the game thread spent an average of 3.9 ms per frame waiting for the mixer lock. It also used more than 33.33 ms of CPU time on 78 of those 126 frames. The public build is unchanged.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
