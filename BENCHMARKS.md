@@ -421,6 +421,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1360 Index shader plans | 30.65 | 1,180 of 3,312 | 51.87 ms | 82.51 ms | 52 | 23.14 fps | 59 |
 | A1362 Inline mip level copies | 31.56 | 1,223 of 4,228 | 47.93 ms | 76.30 ms | 37 | 26.50 fps | 42 |
 | A1364 Screen unregistered regions | 31.48 | 684 of 2,391 | 48.42 ms | 69.22 ms | 22 | 28.11 fps | 40 |
+| A1366 Separate mesh headers | 31.18 | 1,154 of 3,927 | 48.28 ms | 62.23 ms | 81 | 24.54 fps | 58 |
+| A1368 Compare graphics state in pairs | 31.94 | 980 of 3,767 | 47.11 ms | 62.88 ms | 30 | 27.71 fps | 43 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -439,6 +441,10 @@ A1364 checked which memory regions could contain registered graphics resources b
 The second approach reached farther across the bridge. Movement averaged **29.89 fps**. Of 2,568 frames, 1,136 missed the deadline. While moving and firing, 766 of 1,798 ran late. The slowest 60 firing frames averaged **25.97 fps** with 55 late, all outside screenshot capture. One of 36 temperature samples showed CPU cooling active. Comparing this farther drive to A1350 at the same positions and draw counts gave 296 shared groups with a combined weight of 489 frames. Frame time rose from 32.34 to 33.43 ms. The table above uses the first approach throughout.
 
 We saw slow frames well after shader preparation. In A1350, A1356, A1358, A1360 and A1362, all 14,412 moving and firing frames on the first approach came after the last change in material count or nonzero compile time. The slowest 60 consecutive firing frames in each run averaged between 23.14 and 26.50 fps. A1358 recorded CPU samples, so we use it only to locate the slowdown.
+
+A1366 separated mesh lookup records from index data. Even after excluding screenshot intervals, all 60 frames in its slowest firing stretch missed the deadline. That stretch averaged **25.515 fps**.
+
+A1368 compared two groups of graphics settings at a time. Its slowest 60 firing frames averaged **27.71 fps** without a screenshot overlap. During moving fire, A1368 averaged 296 draws per frame against 320 in A1350. At matching bridge positions and draw counts, the weighted frame time was **33.145 ms in A1368** and **32.686 ms in A1350** across 386 groups. The higher overall average does not establish a speedup. All 4,160 sampled settings comparisons and 245,147 checked vertices agreed with the original calculation.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
