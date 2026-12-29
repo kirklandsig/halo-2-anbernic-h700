@@ -402,6 +402,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1393 Shorten the minimum audio sleep | 60 of 61 | 474 | 31.41 | 21.49 / 23.13 | 560 of 1,892 | 87 | 53.23 ms | 74.15 ms |
 | A1395 Double the vertex queue | 56 of 56 | 687 | 30.91 | 20.86 / 23.22 | 633 of 1,860 | 123 | 53.27 ms | 72.56 ms |
 | A1399 Align the sound clock with recent updates | 57 of 57 | 263 | 31.50 | 21.33 / 25.09 | 581 of 1,897 | 38 | 54.25 ms | 74.15 ms |
+| A1405 Shorten busy audio cycles | 54 of 57 | 258 | 29.91 | 20.39 / 23.88 | 757 of 1,799 | 101 | 55.37 ms | 74.99 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -450,6 +451,12 @@ A1393 kept the original queue and shortened the minimum sleep for the 3 ms sound
 **Does aligning the sound clock help at the Cairo boarding door?** In A1399, the sound thread rescheduled 3,634 of 65,536 recorded ticks because the game had already advanced the mixer within the previous 2 ms. Callbacks and flushes still ran immediately. The test reached all three checkpoints. A separate exploratory run, A1397, reloaded a checkpoint during combat and is excluded from the comparison.
 
 A1399 had only 263 frames with at least 300 draws, compared with 949 in A1391. **Matching by draw count removed the apparent improvement.** Weighting each exact draw count by its lower frequency across the two runs gave 934 frames per build. The mean interval was 32.40 ms in A1391 and 32.52 ms in A1399. During A1399’s slowest five seconds the game thread spent an average of 3.9 ms per frame waiting for the mixer lock. It also used more than 33.33 ms of CPU time on 78 of those 126 frames. The public build is unchanged.
+
+**Can Halo 2 reuse geometry at the boarding door?** The same vertices often return with different shader inputs. In the slowest five seconds of the A1403 diagnostic, we compared 15,271 vertex jobs containing 1,131,110 vertices. Geometry matched for 91.37% of vertices. Including the program and input registers left 77.11%. **Zero jobs matched once we included the shader constants.** Reusing a previous transformed result on geometry alone could put it in the wrong place.
+
+Each group of eight display swaps supplied one frame to fill the comparison buffer and two to measure. That gave us 26 measured swaps in this stretch. The diagnostic compared bytes and ran the original transforms. Its extra work excludes it from the frame rate table.
+
+**What happened with shorter audio cycles?** A1405 shortened the worker cycle during heavy mixing while retaining the 48 kHz clock. The game still waited 4.48 ms per frame for the sound lock in the slowest five seconds, up from 3.89 ms in A1399. On 75 of those 120 frames, game CPU time alone exceeded 33.33 ms. At matched draw counts covering 1,261 frames per build, A1399 averaged 32.37 ms and A1405 averaged 33.66 ms. Enemy activity and camera direction can vary between runs. The player build remains unchanged.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
