@@ -382,6 +382,10 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1274 Group speaker contributions by ear | 31.42 | 1,410 of 3,958 | 52.61 ms | 106.57 ms | 73 | 25.19 | 58 |
 | A1276 Repeat A1274 | 29.85 | 1,728 of 4,066 | 51.94 ms | 149.00 ms | 108 | 24.12 | 57 |
 | A1314 Indexed geometry and expanded vertex programs | 30.37 | 1,438 of 3,704 | 50.78 ms | 72.21 ms | 172 | 23.06 | 60 |
+| A1318 Index hints, first approach | 31.92 | 369 of 1,405 | 47.01 ms | 96.25 ms | 21 | 26.36 | 44 |
+| A1318 Index hints, second approach | 30.79 | 1,162 of 3,386 | 49.75 ms | 113.56 ms | 54 | 26.83 | 48 |
+| A1320 Recheck earlier materials, first approach | 30.20 | 881 of 2,238 | 50.37 ms | 71.46 ms | 51 | 25.91 | 51 |
+| A1320 Recheck earlier materials, second approach | 30.75 | 550 of 1,664 | 49.56 ms | 114.38 ms | 31 | 25.89 | 48 |
 
 We measured display intervals while moving on the first Scorpion approach at 480 by 360 with the same reduced detail and effects. A frame is late if it exceeds 1/30 second. The p99 column gives the time within which 99% of moving frames finished. The firing test uses 60 consecutive frames with the tank moving and firing. These development builds keep the 48 kHz output, voices and room effects.
 
@@ -390,6 +394,16 @@ We measured display intervals while moving on the first Scorpion approach at 480
 A1314 kept the A1274 route, sound, 110 preloaded materials and display settings. It added the verified vertex programs, texture handling and large indexed draws used on Delta Halo. The last reported group of large indexed draws ended around frame 7,316. The slowest stretch ran from frame 8,338 to 8,397. All 234,901 vertex checks and 1,664 sound comparisons passed.
 
 To compare similar firing scenes, we grouped samples by bridge position and draw count. In 61 groups shared by A1264, A1274, A1276 and A1314, the weighted mean frame times were 35.38, 33.95, 34.25 and 33.25 ms respectively. A1314 improved that comparison but had a worse 60-frame low than either drive with the earlier executable. It remains experimental.
+
+**How much of the tank fight runs on the main thread?** We measured CPU time on each side of the first draw request in A1316. We matched both measurements to all 4,392 moving frames over two approaches. In the slower 60-frame firing stretch, the game thread averaged **39.74 ms** of CPU work per frame. On average, the first draw request came after 16.84 ms of CPU work, with 22.90 ms still to do. The graphics thread used 28.50 ms in parallel. The game thread alone exceeded 33.33 ms on all 60 frames. This build included extra timing code.
+
+**Did reusing geometry help?** A1318 used the input address to suggest a previous index list. Before using it, the game still compared the starting offset, length and every index. The last cumulative report showed that the shortcut worked for **95.47%** of eligible small lists. All 249,432 sampled vertex checks agreed with the reference.
+
+The first attempt ended early. The second covered more of the bridge and averaged 30.87 fps while moving and firing. Of those 2,408 frames, 789 were late. Only 93 firing frames had at least 350 draws, compared with 355 in A1314. Of those 93, 78 were late. The difference in workload makes the overall frame rate a poor measure of the shortcut's effect.
+
+**Can a draw reuse a material from before a break in the command sequence?** A1320 tested this independently of the index hints. Each lookup required the same frame, a valid owner in the queue, a matching material and at most 255 commands since the original draw. Only 259 of 187,626 extra checks found a match. All 259 matched a fresh build of the material. The first approach averaged 29.66 fps while moving and firing, with 661 of 1,487 frames late. The second averaged 30.69 fps while moving and firing, with 389 of 1,169 late. Neither approach reached as far along the bridge as the second A1318 run.
+
+The table keeps both attempts for each build separate. Neither experiment held 30 fps, and neither changes the download.
 
 **Speaker routing.** In A1270 the new loop expected alternating left and right sends. All 1,114,112 groups in its last report used the fallback. The approach stopped early, followed by another run from the checkpoint. The second attempt is excluded.
 
