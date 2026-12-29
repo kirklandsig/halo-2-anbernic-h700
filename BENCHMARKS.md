@@ -263,8 +263,15 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | A1325 Reuse materials with a verified palette | 9 | 34.96 | 602 of 3,987 | 30.19 | 33.87 | 102 of 528 | 29.56 |
 | A1329 Shorter pause at the wall, same renderer as A1325 | 4 | 35.83 | 187 of 1,340 | 32.83 | 34.30 | 97 of 441 | 30.64 |
 | A1347 Same route as A1329, refreshed index storage | 9 | 34.70 | 654 of 4,057 | 30.65 | 33.67 | 423 of 2,018 | 27.11 |
+| A1349 Smaller batches while waiting for vertices | 3 + 1 partial | 33.28 | 263 of 1,155 | 30.92 | 33.09 | 160 of 634 | 29.42 |
 
 The combat clock runs from the courtyard crossing until the last active sample in each attempt. The entrance column includes only intervals between two camera samples near the ramp that both point within 20 degrees of the entrance horizontally, with a vertical aim component no greater than 0.25 in magnitude. Captures confirm enemies and incoming fire in that view. The camera check cannot guarantee a clear line of sight on every frame. The figures include capture time. The 60-frame windows stay inside one uninterrupted view.
+
+A1349 reached the battle after the climb, sharp left and straight walk to the ruins. The climb alone averaged 45.29 fps. We saw an enemy at the foot of the ramp, fire from the entrance and a second attacker on the right. The three complete fights covered 1,135 frames at 33.31 fps with 257 late. The recording ended 20 frames into another fight, with six late. The table includes those frames.
+
+Facing the entrance, **82 of 174 frames with at least 160 draws ran late**. Excluding screen captures, 77 of 168 frames ran late at 29.64 fps. Across all loads outside captures, the slowest 60 consecutive entrance frames averaged 29.56 fps with 27 late. The longest streak was seven late frames.
+
+A1349 submitted smaller groups of queued draws while the CPU prepared vertices. It recorded 9,172 extra submissions by the last report. All 178,791 sampled vertex checks matched. We compared A1347 and A1349 outside captures by draw count, position, camera angle, nearby enemies and enemies ahead. The 26 shared groups had a combined weight of 371 frames using the smaller count in each group. Frame time rose from 28.90 to 29.33 ms and the late share from 16.4% to 21.1%. This test gave us no reason to ship the change.
 
 A1347 spent **59.93 seconds facing the entrance**. The view included incoming fire from the balcony and enemies near the ramp. The slowest uninterrupted 60 frames averaged 27.11 fps with 31 late. Thirteen of those frames overlapped a screenshot capture. Keeping only continuous stretches outside captures, the slowest 60 averaged 30.33 fps with 23 late. Nine consecutive frames still missed the deadline during the fight.
 
@@ -396,6 +403,19 @@ The slowest five seconds contained 103 frames and averaged 337 draws per frame. 
 For a closer comparison we grouped frames by estimated mission time in 60-tick intervals, draw count in groups of ten and batch count in pairs. We used only frames between nearby controller observations and weighted both runs by the smaller sample in each group. With a common weight of 517 frames, A1315 averaged 33.90 ms and A1327 averaged 34.40 ms. This run gives no evidence of a speedup at the door.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
+
+### Does loading the combat shader early keep Halo 2 at 30 fps?
+
+**The Metropolis tank fight still drops below 30 fps.** A1350 prepared the maximum blend mode before the mission. That step took 26.68 ms at startup. We turned off the individual draw timers for the drive and kept the original effects and stereo output.
+
+| Original RG CubeXX | Moving fps | Late while moving | 99th percentile | Longest frame | Most late in a row | Slowest 60 while firing | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1336 First approach | 31.92 | 867 of 3,514 | 47.81 ms | 152.07 ms | 20 | 27.44 fps | 38 |
+| A1350 Early blend setup | 30.08 | 1,738 of 4,212 | 51.38 ms | 70.76 ms | 88 | 24.17 fps | 60 |
+
+A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
+
+The two fights differed. A1350 averaged 320 draws while firing, up from 287 in A1336. To compare similar scenes, we grouped firing frames by 10 units of bridge position and exact draw count. Each of 365 groups received the smaller frame count of the two runs, for a total weight of 709. Average frame time fell from 32.80 to 31.74 ms and the late share fell from 37.4% to 25.7% in that subset. The full runs above include every moving frame on each first approach. The slower sections still need work.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
