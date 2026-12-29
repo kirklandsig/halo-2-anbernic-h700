@@ -592,6 +592,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1488 Measure vertex copying with extra timing enabled | 28.21 | 1,851 of 3,047 | 56.63 ms | 71.14 ms | 121 | 21.58 fps | 60 |
 | A1490 Combine texture setup with shared vertex shader constants | 29.21 | 1,477 of 2,865 | 50.70 ms | 64.21 ms | 71 | 24.52 fps | 59 |
 | A1492 Read several vertex streams in one pass | 31.87 | 1,072 of 4,013 | 48.65 ms | 73.79 ms | 26 | 26.13 fps | 46 |
+| A1494 Locate vertex data during tank combat | 29.74 | 1,705 of 3,690 | 50.80 ms | 71.03 ms | 43 | 25.77 fps | 44 |
+| A1496 Compare live geometry with the copy made at load time | 28.20 | 2,300 of 3,785 | 54.08 ms | 75.19 ms | 161 | 22.60 fps | 60 |
+| A1498 Prepare verified vertex data on the worker | 29.99 | 1,362 of 3,237 | 52.05 ms | 77.55 ms | 54 | 24.98 fps | 53 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -714,6 +717,16 @@ A1490 averaged 29.11 fps firing and 24.52 fps during its slowest 60 consecutive 
 **Did reading several vertex streams together speed up the tank fight?** A1492 scanned each group of vertex indices once for 11 layouts. This covered 2,264,075 of the first 3,407,872 vertex jobs. It averaged 31.76 fps while firing, with 747 of 2,671 frames late. The slowest 60 firing frames averaged 26.13 fps and included 13 frames that overlapped screen captures. Away from captures, the slowest 60 averaged 26.74 fps. In that stretch, the game thread used 34.86 ms per frame and the renderer used 29.14 ms. Those times overlap.
 
 The tank traveled a different distance in each run. Matching position, draw count and geometry gave a common weight of 264 firing frames per run. On that comparison, frame time went from 33.50 ms on A1484 to 33.16 ms on A1492. The share of late frames fell from 42.4% to 39.2%. The game thread spent 20.51 ms after drawing began, compared with 20.28 ms on A1484. The higher average for the whole ride overstates the evidence for this change.
+
+**How often can the tank renderer reuse vertex data?** A1494 sampled one vertex job in each group of 32. In 2,478 firing frames away from screenshots, about 762 of the estimated 770 kB copied per frame came from a single geometry cache. That suggested testing whether the game could keep one copy of the data until the resource changed.
+
+A1496 copied each eligible vertex range when the game loaded it and compared the live bytes in one randomly selected job per 64. During 2,307 firing frames away from screenshots, all 12,530 sampled jobs that used the specialized vertex path matched. The estimated volume was 697 kB per frame. All 370 such samples matched during the slowest 60 firing frames. Those frames averaged 22.60 fps, and every one ran late. The game thread used 40.92 ms per frame. Both A1494 and A1496 added diagnostic work. Matching those samples alone cannot guarantee that future jobs will always match.
+
+**Did moving the copies to the worker help?** A1498 checked each range against the current bytes before allowing the worker to read the saved copy. The game retained the old copy until its last reader finished. Of the first 2,883,584 jobs, 928,324 qualified. The guard prevented two attempts to reuse storage with a possible reader. None of the byte comparisons found a change.
+
+A1498 averaged 29.74 fps while firing. Of 2,258 firing frames, 1,007 missed the deadline. Its slowest 60 firing frames averaged 24.98 fps, with 15 frames overlapping screen captures. Away from captures the slowest 60 averaged 25.39 fps, with 54 late. The game thread alone exceeded 33.33 ms in 35 of those frames.
+
+We grouped firing frames by position, draw count and geometry. Against A1484, the earlier version of the same path, the common sample weight was 205 frames per run. Frame time rose from 33.34 to 34.10 ms. Against A1492, which reads several vertex streams together, the common weight was 288 per run. Frame time rose from 31.65 to 32.95 ms and the share of late frames rose from 28.5% to 41.4%. The two comparisons cover different parts of the battle. Neither supports moving this change into the download.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
