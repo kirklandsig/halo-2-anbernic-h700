@@ -392,6 +392,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1315 Updated renderer | 56 of 56 | 807 | 30.04 | 18.68 / 25.16 | 702 of 1,810 | 53 | 56.49 ms | 87.54 ms |
 | A1327 Palette checks | 59 of 59 | 765 | 29.40 | 18.66 / 20.60 | 738 of 1,771 | 114 | 58.47 ms | 72.08 ms |
 | A1351 Rotating index buffers | 56 of 56 | 428 | 29.75 | 21.30 / 23.95 | 804 of 1,791 | 95 | 57.02 ms | 82.34 ms |
+| A1379 Game thread timing | 58 of 58 | 969 | 29.15 | 19.23 / 22.12 | 822 of 1,755 | 98 | 57.87 ms | 66.94 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -406,6 +407,12 @@ For a closer comparison we grouped frames by estimated mission time in 60-tick i
 A1351 rotated index buffers 40 times without a wait or failure. All 119,672 sampled vertex calculations matched the reference. The controller aimed at enemies in all 232 firing samples.
 
 The slowest five seconds improved from 20.60 to 23.95 fps, but A1351 saw fewer frames with at least 300 draws. To compare the heavier scenes, we grouped those frames by 60 ticks of mission time and ten draws, weighting each group by the smaller count. With a common weight of 172 frames, A1327 averaged 32.97 ms and A1351 averaged 39.37 ms. The renderer spent 0.78 and 6.86 ms per frame waiting for commands, respectively. Just one buffer rotation fell in or next to the slowest five seconds of A1351. This test leaves the cause of the slowdown open.
+
+**Where does Cairo Station lose time?** A1379 repeated the Normal boarding fight with the same route and 116 prepared materials. The controller aimed at enemies on all 181 firing samples and reached checkpoints at ticks 2,879 and 3,228. The fight included 969 frames with at least 300 draws, compared with 428 in A1351.
+
+In the slowest five seconds, the game thread used an average of **39.19 ms of CPU per frame**. That breaks down into 18.26 ms before the first geometry command and 20.93 ms from there to the display copy. In 98 of the 111 frames, that one thread exceeded the entire 33.33 ms budget. The graphics thread spent 11.63 ms per frame waiting for commands. The threads overlap, so their times cannot be added together.
+
+Across the full fight, the game thread used **14.24 ms before the first draw on late frames** and **10.08 ms on frames that met the deadline**. After that draw, the difference was smaller at 18.48 and 17.80 ms. The timing check accounts for the initial copy made before the first display return. All 39 renderer summaries showed the same one-copy lead.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
@@ -423,6 +430,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1364 Screen unregistered regions | 31.48 | 684 of 2,391 | 48.42 ms | 69.22 ms | 22 | 28.11 fps | 40 |
 | A1366 Separate mesh headers | 31.18 | 1,154 of 3,927 | 48.28 ms | 62.23 ms | 81 | 24.54 fps | 58 |
 | A1368 Compare graphics state in pairs | 31.94 | 980 of 3,767 | 47.11 ms | 62.88 ms | 30 | 27.71 fps | 43 |
+| A1376 Fixed vertex constant ranges | 30.21 | 1,047 of 2,724 | 51.98 ms | 83.45 ms | 83 | 21.53 fps | 58 |
+| A1378 Prepare more vertex data on a worker | 32.25 | 1,068 of 4,130 | 47.25 ms | 92.85 ms | 23 | 26.16 fps | 47 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -445,6 +454,10 @@ We saw slow frames well after shader preparation. In A1350, A1356, A1358, A1360 
 A1366 separated mesh lookup records from index data. Even after excluding screenshot intervals, all 60 frames in its slowest firing stretch missed the deadline. That stretch averaged **25.515 fps**.
 
 A1368 compared two groups of graphics settings at a time. Its slowest 60 firing frames averaged **27.71 fps** without a screenshot overlap. During moving fire, A1368 averaged 296 draws per frame against 320 in A1350. At matching bridge positions and draw counts, the weighted frame time was **33.145 ms in A1368** and **32.686 ms in A1350** across 386 groups. The higher overall average does not establish a speedup. All 4,160 sampled settings comparisons and 245,147 checked vertices agreed with the original calculation.
+
+A1378 moved more vertex preparation to a worker. During moving fire it averaged 284 draws per frame, compared with 320 in A1350. At the same positions and draw counts, the weighted mean rose from **31.965 to 32.262 ms** across 417 groups. In the smaller sample of 63 groups with at least 350 draws, it fell from **35.470 to 34.829 ms**. Both times exceed the 33.33 ms budget. All 239,194 sampled vertex checks agreed with the original calculation.
+
+The table includes every recorded frame in each moving segment. We also checked the slowest consecutive firing stretches outside screenshot capture. In A1376, all 60 frames in the slowest stretch ran late, averaging **21.71 fps**. In A1378, 47 of 60 were late at **27.60 fps**. The drives reached different points on the bridge, so the averages alone cannot tell us whether the change helped.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
