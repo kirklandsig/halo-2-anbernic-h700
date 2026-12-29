@@ -580,6 +580,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1464 Group frequently used functions | 29.92 | 1,704 of 4,009 | 50.16 ms | 77.74 ms | 47 | 25.36 fps | 53 |
 | A1466 Sample the time to send each part of a draw | 30.50 | 1,370 of 3,659 | 49.78 ms | 71.58 ms | 49 | 25.99 fps | 54 |
 | A1468 Change distant model detail sooner | 29.08 | 2,142 of 4,078 | 53.14 ms | 102.89 ms | 126 | 23.29 fps | 60 |
+| A1470 Share unchanged shader constants | 31.17 | 903 of 3,113 | 49.19 ms | 66.63 ms | 33 | 25.54 fps | 58 |
+| A1472 Group renderer notifications | 29.40 | 1,204 of 2,648 | 54.33 ms | 74.92 ms | 107 | 23.48 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -662,6 +664,12 @@ In A1462 the slowest 60 firing frames included 11 during screen captures. Outsid
 We matched 1,071 firing frames per ride by position. A1468 took 33.95 ms per frame against 33.44 ms in A1454. Matching by position, draw count and geometry gave 221 frames per ride and nearly identical results at 32.93 and 32.95 ms. The slowest 60 firing frames averaged 23.29 fps in A1468. The game thread alone took 39.17 ms per frame over that stretch. We left the player's detail settings unchanged.
 
 In A1466 the tank averaged 30.50 fps while moving, but 1,370 of 3,659 frames took longer than 33.33 ms. Sampling one draw in 32 during the slowest 60 firing frames put the time spent preparing and sending deferred draws at about 12.40 ms per frame. That estimate includes waiting and the cost of the timers. A1464 placed frequently used functions closer together in memory. On 226 firing frames per run matched by position, draw count and geometry, A1464 took 32.94 ms against 32.40 ms in A1454.
+
+**Does grouping renderer notifications keep Metropolis above 30 fps?** A1472 let the renderer pick up several commands at once. It avoided taking the queue lock for 5,083,111 of 6,684,672 commands through the last complete report. On 408 firing frames per run matched by position, draw count and geometry, A1472 took 33.37 ms per frame against 33.48 ms in A1454. The share of late frames fell from 41.8% to 40.1%. Matching only by position gave 1,217 frames per run and reversed the result, at 33.85 ms against 33.40 ms. We need more evidence before changing the player build.
+
+The slowest 60 consecutive firing frames in A1472 averaged 23.48 fps. Nine overlapped a screen capture. The slowest uninterrupted stretch of 60 firing frames outside captures averaged 25.62 fps. The game thread alone exceeded the 33.33 ms budget on 53 of those frames and averaged 36.14 ms.
+
+A1470 reused unchanged shader constants on the current queue. It averaged 31.17 fps while moving, but 903 of 3,113 frames were late. On 355 firing frames per run matched by position, draw count and geometry, A1470 took 33.42 ms per frame against 32.47 ms in A1454. The test avoided copying about 369 MiB through the last complete report while increasing the reserved memory by about 167 KiB.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
