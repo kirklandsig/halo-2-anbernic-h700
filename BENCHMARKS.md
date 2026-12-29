@@ -586,6 +586,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1476 Copy three vertex streams together | 30.64 | 1,324 of 3,676 | 51.55 ms | 73.65 ms | 64 | 25.09 fps | 60 |
 | A1478 Measure CPU time near the end of drawing | 30.17 | 1,417 of 3,442 | 51.65 ms | 71.81 ms | 109 | 23.85 fps | 60 |
 | A1480 Time simulation and view preparation | 30.10 | 1,617 of 3,913 | 50.55 ms | 74.38 ms | 79 | 22.67 fps | 60 |
+| A1482 Store sampler flags with the material key | 30.38 | 1,516 of 4,253 | 49.89 ms | 72.14 ms | 52 | 24.26 fps | 53 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -684,6 +685,10 @@ A1474 combined grouped render notifications with separate counters for the threa
 **How much of a Metropolis frame goes to simulation?** In A1480 the game thread spent an average of 5.25 ms on simulation ticks and 22.42 ms preparing the view across 2,572 firing frames outside screen captures. In the slowest 60 of those frames the averages rose to 6.51 ms and 23.87 ms. Nine of the 60 frames ran two ticks. Even the other 51 frames averaged 34.78 ms of game-thread work each, already above the 33.33 ms frame budget.
 
 A1480 averaged 30.14 fps while firing. The slowest 60 consecutive firing frames averaged 22.67 fps and included 11 frames during a screen capture. Excluding captures, the slowest 60 averaged 26.14 fps and 51 were late. In A1478 all 60 frames in the slowest firing stretch were late, with no capture in progress. Both runs measured the A1474 code with additional timers. The player build is unchanged.
+
+**Do faster material checks help in Metropolis?** A1482 kept shader and sampler flags next to the saved material settings. All 39,872 checks against the original descriptors agreed. While firing, the tank run averaged 30.14 fps. Its slowest 60 consecutive firing frames averaged 24.26 fps with 12 frames during a screen capture. Outside captures the slowest 60 averaged 24.58 fps, with 58 late. The game thread averaged 38.01 ms in that stretch.
+
+Compared with the same setup without this change (A1474), 382 firing frames per run matched by position, draw count and geometry took 33.43 ms each in A1482 and 33.93 ms in A1474. Matching 1,089 frames per run by position alone reversed the result at 34.15 ms versus 33.71 ms. The faster figure needs a repeat. The player build is unchanged.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
