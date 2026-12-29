@@ -420,6 +420,9 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1425 Check saved pixel settings against fresh ones | 61 of 61 | 752 | 29.84 | 22.12 / 24.32 | 718 of 1,798 | 64 | 54.25 ms | 70.45 ms |
 | A1427 Reuse saved settings while protecting queued draws | 58 of 58 | 814 | 30.43 | 20.60 / 22.87 | 714 of 1,831 | 103 | 54.63 ms | 73.26 ms |
 | A1429 Skip searches in regions with no registered resource | 59 of 59 | 855 | 30.69 | 21.64 / 23.99 | 637 of 1,847 | 88 | 52.92 ms | 64.26 ms |
+| A1431 Combine the resource lookup with ordered vertex jobs | 55 of 55 | 986 | 29.42 | 20.70 / 22.25 | 782 of 1,772 | 103 | 57.08 ms | 80.78 ms |
+| A1435 Share comparison storage across 256 jobs | 57 of 59 | 644 | 29.98 | 17.59 / 21.88 | 681 of 1,805 | 74 | 57.29 ms | 77.75 ms |
+| A1437 Share comparison storage across 512 jobs | 59 of 59 | 1,115 | 29.60 | 20.51 / 23.42 | 768 of 1,781 | 56 | 55.93 ms | 67.50 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -502,6 +505,12 @@ Timing each stage added a measurable cost. A pair of consecutive clock readings 
 **Does a faster resource lookup keep Cairo at 30 fps?** A1429 marked each 64 KiB memory region where the game had registered a graphics resource. In the busiest thread's last complete report, this avoided 9,921,879 locked searches out of 9,961,472 requests. Every possible match still got the full search. The player reached three checkpoints and faced the door in all 59 checks after the approach.
 
 The headline average hides a long dip. The main thread alone used more than 33.33 ms on 83 of the 121 frames in the slowest five seconds. In a comparison with A1391 that matched 611 frames by draw count, geometry and time in the fight, average frame time was 33.91 ms in A1429 and 33.79 ms in A1391. The difference is too small to call this a speedup.
+
+**Does a larger queue fix the slowdown at the boarding door?** The 512-slot queue in A1437 peaked at 507 jobs. It never filled in 1,507,328 recorded attempts. The main thread still took more than 33.33 ms on 99 of the 118 frames in the slowest five seconds. The player faced the entrance in all 59 checks after the approach and reached three checkpoints.
+
+A1435 and A1437 share storage for the extra copy used to check vertex results. Each job now reserves 69,152 bytes instead of 253,456. Including the space for comparisons, A1435 reserves 25.13 MiB less than the old 256-slot queue. A1437 fits twice as many jobs while reserving 8.25 MiB less than the old queue. These numbers describe reserved space. The device can keep fewer pages in physical memory.
+
+The 256-slot queue in A1435 filled 45,595 times in 1,441,792 attempts. Its slowest five seconds averaged 21.88 fps, but it also had fewer frames with 300 or more draws than A1437. Matching 517 frames from each run by draw count, geometry and time in combat gave 35.12 ms per frame in A1435 and 33.05 ms in A1437. Against the earlier A1429, a separate 690-frame comparison gave 33.82 ms for A1429 and 33.54 ms for A1437. The memory savings are clear. A lasting speed gain needs another test.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
