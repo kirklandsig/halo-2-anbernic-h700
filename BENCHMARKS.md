@@ -386,6 +386,10 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1318 Index hints, second approach | 30.79 | 1,162 of 3,386 | 49.75 ms | 113.56 ms | 54 | 26.83 | 48 |
 | A1320 Recheck earlier materials, first approach | 30.20 | 881 of 2,238 | 50.37 ms | 71.46 ms | 51 | 25.91 | 51 |
 | A1320 Recheck earlier materials, second approach | 30.75 | 550 of 1,664 | 49.56 ms | 114.38 ms | 31 | 25.89 | 48 |
+| A1322 Sampled draw preparation, first approach | 30.39 | 981 of 2,491 | 49.87 ms | 72.90 ms | 43 | 26.51 | 56 |
+| A1322 Sampled draw preparation, second approach | 29.92 | 1,080 of 2,446 | 49.81 ms | 111.46 ms | 41 | 25.24 | 57 |
+| A1324 Reuse checked palette bindings, first approach | 31.04 | 689 of 2,112 | 49.02 ms | 73.01 ms | 28 | 27.38 | 41 |
+| A1324 Reuse checked palette bindings, second approach | 31.08 | 923 of 2,981 | 48.94 ms | 155.89 ms | 37 | 26.67 | 48 |
 
 We measured display intervals while moving on the first Scorpion approach at 480 by 360 with the same reduced detail and effects. A frame is late if it exceeds 1/30 second. The p99 column gives the time within which 99% of moving frames finished. The firing test uses 60 consecutive frames with the tank moving and firing. These development builds keep the 48 kHz output, voices and room effects.
 
@@ -404,6 +408,12 @@ The first attempt ended early. The second covered more of the bridge and average
 **Can a draw reuse a material from before a break in the command sequence?** A1320 tested this independently of the index hints. Each lookup required the same frame, a valid owner in the queue, a matching material and at most 255 commands since the original draw. Only 259 of 187,626 extra checks found a match. All 259 matched a fresh build of the material. The first approach averaged 29.66 fps while moving and firing, with 661 of 1,487 frames late. The second averaged 30.69 fps while moving and firing, with 389 of 1,169 late. Neither approach reached as far along the bridge as the second A1318 run.
 
 The table keeps both attempts for each build separate. Neither experiment held 30 fps, and neither changes the download.
+
+**How long does it take to prepare a tank battle frame?** A1322 timed about one in 32 draw requests on the deferred path. In complete blocks of 16 firing frames, preparing materials took an estimated **3.57 and 3.74 ms** per frame across the two approaches. Gathering vertex data and handing it to the worker took **3.55 and 3.86 ms**. These are estimates of work already included in the game thread's time. The timing code itself adds overhead.
+
+**Did the new material checks help on Metropolis?** A1324 let the renderer reuse earlier material settings when the current palette binding and all other required inputs still matched. Through the last report this avoided **976,312 rebuilds**. All 28,535 extra comparisons against newly built materials agreed. The two moving approaches averaged **31.04 and 31.08 fps**. The second had a **155.89 ms** frame while firing. Graphics submission alone took 136.59 ms of elapsed time in that frame. The renderer used 40.25 ms of CPU time across the whole frame.
+
+We compared firing frames on the approach that went farthest in A1314 and A1324. We grouped frames by the same ten-unit stretch of bridge and exact draw count. Each group was weighted by the smaller of the two frame counts. With a combined weight of 687, the mean interval fell from 33.82 to 32.76 ms. At 350 draws or more, the combined weight fell to just 43, and the mean went from 37.20 to 37.94 ms. The heaviest scenes need more testing. These builds are private experiments. The download is unchanged.
 
 **Speaker routing.** In A1270 the new loop expected alternating left and right sends. All 1,114,112 groups in its last report used the fallback. The approach stopped early, followed by another run from the checkpoint. The second attempt is excluded.
 
