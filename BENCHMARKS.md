@@ -392,6 +392,37 @@ For a closer comparison we grouped frames by estimated mission time in 60-tick i
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
+### Does refreshing the index buffer prevent stalls in the Metropolis tank fight?
+
+**It removed one recurring stall pattern in the instrumented run. The tank fight still drops below 30 fps.** In Halo 2 on the Anbernic RG CubeXX, the renderer uses a buffer of indices to tell the GPU which vertices form each triangle. A1334 replaced that buffer after every 32 page changes. It waited on the same four page fences before releasing the previous buffer. The internal image remained 480 by 360 with stereo sound and the same 110 prepared materials.
+
+| Metropolis diagnostic | Draws in full recording | Longest recorded indexed step | Largest minor fault count in a recorded batch | Available memory at 360 seconds |
+| --- | ---: | ---: | ---: | ---: |
+| A1328 Original index buffer | 2,225,115 | 115.21 ms | 16,385 | 303,560 KiB |
+| A1334 Periodic replacement | 2,313,314 | 119.09 ms | 1,103 | 390,000 KiB |
+
+The control recorded batches with 513, 1,025, 2,049, 4,097, 8,197 and 16,385 minor page faults. In each case an indexed draw was the slowest step. The last three of those steps took 22.28, 44.52 and 84.69 ms. The sequence disappeared with periodic replacement. Through the last report all 89 replacements succeeded and none required an extra wait for a page. All 255,215 sampled vertices matched.
+
+A separate hitch remained. The same program number appeared in both recordings on a draw with six indices. Each surrounding batch had five major page faults. The counters cover the whole batch and cannot identify which call caused those faults. A1334 had 84.41 MiB more available system memory at the final sample. The combat and route lengths differed, so these figures include differences in the rest of the system.
+
+On the first approach, A1334 missed all 60 deadlines in its slowest continuous firing stretch. Only one of those frames had a measured rendering step of at least 2 ms. The long hitches and the sustained slowdown need separate fixes.
+
+#### How did the tank handle without the extra timing probes?
+
+A1336 used the same buffer replacement in the A1324 build without the batch probes. A1330 tried a different approach, reading index lookup data ahead of time. We kept the same Scorpion controls, audio and resolution. Each row covers movement on the bridge. A late frame took more than 1/30 of a second.
+
+| Private test | Moving fps | Late frames | 99th percentile | Longest frame | Longest late streak | Slowest 60 firing frames, fps | Late in those 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1324 Original, first approach | 31.04 | 689 of 2,112 | 49.02 ms | 73.01 ms | 28 | 27.38 | 41 |
+| A1324 Original, second approach | 31.08 | 923 of 2,981 | 48.94 ms | 155.89 ms | 37 | 26.67 | 48 |
+| A1330 Prefetch index slot metadata | 30.23 | 1,429 of 3,628 | 50.35 ms | 110.10 ms | 36 | 26.53 | 49 |
+| A1336 Refresh index buffer, first approach | 31.92 | 867 of 3,514 | 47.81 ms | 152.07 ms | 20 | 27.44 | 38 |
+| A1336 Refresh index buffer, second approach | 29.75 | 608 of 1,369 | 51.26 ms | 57.78 ms | 97 | 25.66 | 55 |
+
+The first A1336 approach reached the far end of the measured section. The second covered about 80 of 183 distance units. The available memory readings at 360 seconds were 387,176 KiB for A1336 and 295,324 KiB for A1324, a difference of 89.70 MiB. All 88 buffer replacements succeeded through the last report and all 241,672 sampled vertices matched. The 152.07 ms frame happened while moving with the trigger released. Graphics calls accounted for 134.35 ms.
+
+The longer A1336 drive averaged 287 draws per firing frame compared with 307 on the farthest A1324 drive. To compare similar workloads, we grouped moving firing frames by 10-unit bridge section and exact draw count, then weighted each group by the smaller count. Across 827 matched samples, mean frame time was 31.82 ms for A1324 and 32.15 ms for A1336. The late share rose from 25.1% to 30.1%. A1330 also lost ground in its separate 603-sample comparison, from 32.09 to 33.03 ms. Neither change earned a player release.
+
 ### Do audio optimizations keep Halo 2 at 30 fps on the Metropolis bridge?
 
 **Two drives with the same executable averaged 31.42 and 29.85 fps while moving.** In the slowest 60 consecutive firing frames, A1274 averaged 25.19 fps with 58 late. Its repeat, A1276, averaged 24.12 fps with 57 late. The tank reached the far end of the measured approach on both drives. We are keeping the current player build.
