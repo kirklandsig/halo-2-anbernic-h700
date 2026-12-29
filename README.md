@@ -12,9 +12,9 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-**Can Halo 2 hold 30 fps in combat?** The [Metropolis tank fight](BENCHMARKS.md#does-reusing-more-materials-keep-halo-2-at-30-fps-in-metropolis) averaged **30.39 fps** in A1342. The slowest 60 consecutive firing frames averaged **24.32 fps**, with 58 of those frames over 33.33 ms. The [Cairo Station boarding fight](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) averaged **29.40 fps** in A1327. The slowest five seconds averaged **20.60 fps** and 114 consecutive frames missed the 30 fps deadline.
+**Can Halo 2 hold 30 fps in combat?** The [Metropolis tank fight](BENCHMARKS.md#does-reusing-more-materials-keep-halo-2-at-30-fps-in-metropolis) averaged **30.39 fps** in A1342. The slowest 60 consecutive firing frames averaged **24.32 fps**, with 58 of those frames over 33.33 ms. [One combat draw](BENCHMARKS.md#what-changed-the-first-draw-time-in-the-metropolis-tank-fight) took 0.077 ms in a separate A1348 diagnostic. The [Cairo Station boarding fight](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) averaged **29.40 fps** in A1327. The slowest five seconds averaged **20.60 fps** and 114 consecutive frames missed the 30 fps deadline.
 
-[Delta Halo at the first battle](BENCHMARKS.md#can-halo-2-hold-30-fps-in-the-first-delta-halo-battle) averaged **35.83 fps** across four fights in A1329. With the camera facing the ruins entrance, the game averaged **34.30 fps** with 97 of 441 frames over 33.33 ms.
+[Delta Halo at the first battle](BENCHMARKS.md#can-halo-2-hold-30-fps-in-the-first-delta-halo-battle) averaged **33.67 fps facing the ruins entrance** in A1347. Across nine fights, 423 of 2,018 frames in that view ran late. At 160 or more draws, 170 of 423 frames ran late.
 
 Earlier [vertex tests](BENCHMARKS.md#can-faster-vertex-reads-keep-the-metropolis-tank-battle-at-30-fps) averaged **26.73 to 28.78 fps** on the first Scorpion approach. Even the fastest missed 50 of 60 deadlines in its slowest firing stretch. We used 480×360 with reduced model detail and effects on an RG CubeXX.
 

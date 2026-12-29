@@ -262,8 +262,13 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | A1311 Indexed draw | 9 | 32.00 | 917 of 3,333 | 29.25 | 30.77 | 157 of 444 | 28.34 |
 | A1325 Reuse materials with a verified palette | 9 | 34.96 | 602 of 3,987 | 30.19 | 33.87 | 102 of 528 | 29.56 |
 | A1329 Shorter pause at the wall, same renderer as A1325 | 4 | 35.83 | 187 of 1,340 | 32.83 | 34.30 | 97 of 441 | 30.64 |
+| A1347 Same route as A1329, refreshed index storage | 9 | 34.70 | 654 of 4,057 | 30.65 | 33.67 | 423 of 2,018 | 27.11 |
 
 The combat clock runs from the courtyard crossing until the last active sample in each attempt. The entrance column includes only intervals between two camera samples near the ramp that both point within 20 degrees of the entrance horizontally, with a vertical aim component no greater than 0.25 in magnitude. Captures confirm enemies and incoming fire in that view. The camera check cannot guarantee a clear line of sight on every frame. The figures include capture time. The 60-frame windows stay inside one uninterrupted view.
+
+A1347 spent **59.93 seconds facing the entrance**. The view included incoming fire from the balcony and enemies near the ramp. The slowest uninterrupted 60 frames averaged 27.11 fps with 31 late. Thirteen of those frames overlapped a screenshot capture. Keeping only continuous stretches outside captures, the slowest 60 averaged 30.33 fps with 23 late. Nine consecutive frames still missed the deadline during the fight.
+
+The entrance view averaged **30.04 fps** on the 423 frames with at least 160 draws, with 170 late. Excluding captures left 385 of those frames at 30.91 fps, with 143 late. A1329 had only 56 frames at that load. Different enemies, effects and time spent in view make the two runs hard to compare. On A1347, the first climb alone averaged 44.70 fps. All nine fights are in the table. All 227,252 sampled vertex comparisons matched. One thermal sample showed CPU cooling active.
 
 The A1329 route spent **12.86 seconds** facing the entrance across four fights. Its slowest continuous 60 frames there averaged 30.64 fps, yet 21 missed the deadline. Among the 56 frames in that view with at least 160 draw calls, 28 were late and the average was 28.40 fps. Those frames came from several bursts.
 
@@ -391,6 +396,17 @@ The slowest five seconds contained 103 frames and averaged 337 draws per frame. 
 For a closer comparison we grouped frames by estimated mission time in 60-tick intervals, draw count in groups of ten and batch count in pairs. We used only frames between nearby controller observations and weighted both runs by the smaller sample in each group. With a common weight of 517 frames, A1315 averaged 33.90 ms and A1327 averaged 34.40 ms. This run gives no evidence of a speedup at the door.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
+
+### What changed the first draw time in the Metropolis tank fight?
+
+In a private diagnostic build, A1348 used the same blend mode at startup that the game uses in combat. This mode takes the larger value for each color component. The renderer exercised the shader on its own small surface, then restored the previous graphics settings. The startup step took 26.14 ms in this test. The scene still used its original effects.
+
+| Diagnostic build | First in-game call | Minor page faults | Major page faults |
+| --- | ---: | ---: | ---: |
+| A1344 Other blend combinations | 117.327 ms | 1,084 | 5 |
+| A1348 Matching maximum blend | 0.077 ms | 0 | 0 |
+
+These are individual draw calls measured on separate runs. Neither fell in its run's slowest 60 consecutive firing frames. A1348 still missed 57 of those 60 deadlines at 26.21 fps. Loading the blend mode early addresses one hitch. Sustained combat needs more work.
 
 ### Does reusing more materials keep Halo 2 at 30 fps in Metropolis?
 
