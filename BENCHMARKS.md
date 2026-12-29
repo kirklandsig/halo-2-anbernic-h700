@@ -426,6 +426,8 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1433 Share audio filter calculations | 60 of 60 | 931 | 30.43 | 20.54 / 22.68 | 687 of 1,833 | 123 | 55.64 ms | 66.88 ms |
 | A1439 Reduce queue locking on ordinary draws | 58 of 58 | 1,010 | 30.57 | 21.49 / 23.95 | 641 of 1,841 | 88 | 53.27 ms | 71.29 ms |
 | A1441 Use shorter ARM instructions in 559 routines | 59 of 59 | 897 | 29.82 | 22.18 / 24.91 | 754 of 1,796 | 35 | 54.47 ms | 68.39 ms |
+| A1443 Remove unused copies of the 559 routines | 57 of 57 | 1,047 | 29.97 | 21.81 / 25.52 | 806 of 1,805 | 54 | 54.37 ms | 77.02 ms |
+| A1445 Combine the eight room echo calculations | 62 of 62 | 944 | 30.58 | 22.67 / 24.10 | 687 of 1,840 | 102 | 53.56 ms | 72.92 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -518,6 +520,10 @@ The 256-slot queue in A1435 filled 45,595 times in 1,441,792 attempts. Its slowe
 **What still slows the boarding fight?** A1433 shared filter calculations across audio samples and checked 1,237 results against the original path. It still had 123 late frames in a row. A1439 let the game send ordinary draw commands without taking the queue lock on every draw. That avoided the lock on 65.3% of commands in the last cumulative report. In its slowest five seconds, the main thread alone exceeded the frame budget on 92 of 120 frames. For 570 frames matched by time, geometry and draw count, A1429 averaged 33.11 ms and A1439 averaged 33.60 ms.
 
 **Did shorter ARM instructions help?** A1441 included 559 routines compiled in Thumb-2 mode. They used 198,876 bytes of instructions, down from 261,496. The linker also kept unused code, so the complete executable grew by 224,212 bytes. The slowest five seconds improved from 23.99 fps in A1429 to 24.91 fps in A1441. Across 818 frames matched by combat time, geometry and draw count, A1429 averaged 32.69 ms and A1441 averaged 33.19 ms. The shorter instructions alone did not give a consistent speedup.
+
+**Does the smaller executable improve frame pacing?** A1443 removed the unused copies of the 559 routines tested in A1441. The executable was 55,340 bytes smaller than A1429. In 661 frames matched by combat time, geometry and number of draws, average frame time went from 33.74 to 33.56 ms. The share over 33.33 ms rose from 42.0% to 43.9%.
+
+A1445 tested a separate change to how the game calculates room echoes. All four channels matched the reference across 5,120 test blocks on the host and again under ARM emulation. Periodic checks of the saved audio state also matched. In the boarding fight, the main thread alone took longer than 33.33 ms on 87 of the 121 frames in the slowest five seconds. Across 428 comparable frames, A1429 took 33.65 ms and A1445 took 34.44 ms. Neither test sustained 30 fps.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
