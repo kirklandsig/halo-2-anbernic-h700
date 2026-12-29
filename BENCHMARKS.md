@@ -405,6 +405,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1405 Shorten busy audio cycles | 54 of 57 | 258 | 29.91 | 20.39 / 23.88 | 757 of 1,799 | 101 | 55.37 ms | 74.99 ms |
 | A1409 Allow audio calls to finish together | 57 of 58 | 847 | 30.36 | 23.26 / 25.08 | 693 of 1,829 | 69 | 53.20 ms | 73.51 ms |
 | A1411 Track vertex jobs separately | 57 of 57 | 792 | 31.07 | 23.57 / 26.09 | 650 of 1,871 | 47 | 53.08 ms | 67.06 ms |
+| A1417 Group completed draws and protect the newest draw | 57 of 57 | 992 | 29.31 | 22.68 / 24.63 | 849 of 1,766 | 76 | 54.69 ms | 73.12 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -465,6 +466,12 @@ Each group of eight display swaps supplied one frame to fill the comparison buff
 **Did the new vertex queue help in combat?** In A1411 the game and the vertex worker each tracked their own place in the queue. The worker could report several completions together. The camera faced the boarding area in 57 of 57 observations after the approach. Three checkpoints saved and all 122,904 vertex comparisons matched. The slowest five seconds improved from 24.05 fps in A1391 to 26.09 fps here, but enemy activity varied. Matching by draw count gave 1,083 frames per run and almost identical times of 32.90 and 32.85 ms. In the slowest five seconds, game CPU time alone exceeded the budget on 64 of 131 frames.
 
 A separate experiment, A1413, tried returning groups of completed draws to the queue. It aborted during startup on the CubeXX. We excluded it from the results. The installed game is unchanged.
+
+**Does returning several completed draws together help at the boarding door?** The game can still add vertices to the newest draw. A1417 left that draw out of each group. The revised build completed the test, saved two checkpoints and matched all 128,081 vertex comparisons. In the recorded batches, the renderer returned 2,464,297 commands in 720,896 groups. This saved 1,743,401 lock acquisitions across the run.
+
+In 917 frames per build matched by draw count, A1391 averaged 33.59 ms and A1417 averaged 34.14 ms. In A1417's slowest five seconds, the game thread used 36.45 ms of CPU time per frame. It exceeded 33.33 ms in 101 of those 124 frames. Grouping the draws did not solve the slowdown.
+
+**Why is A1415 missing from the frame rate table?** The automated player died and restarted at checkpoint 1669. We kept the worker counts separate from the performance comparison. Of 2,326,528 completed vertex jobs in the log, 52,507 needed a semaphore signal to the renderer.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
