@@ -577,6 +577,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1458 Time material preparation and game updates | 28.29 | 2,100 of 3,513 | 53.53 ms | 84.57 ms | 168 | 23.37 fps | 60 |
 | A1460 Sample drawing costs by stage | 28.66 | 1,865 of 3,275 | 52.25 ms | 86.28 ms | 55 | 25.20 fps | 54 |
 | A1462 Reuse settings when only colors change | 28.90 | 1,900 of 3,586 | 53.22 ms | 67.55 ms | 82 | 24.24 fps | 53 |
+| A1464 Group frequently used functions | 29.92 | 1,704 of 4,009 | 50.16 ms | 77.74 ms | 47 | 25.36 fps | 53 |
+| A1466 Sample the time to send each part of a draw | 30.50 | 1,370 of 3,659 | 49.78 ms | 71.58 ms | 49 | 25.99 fps | 54 |
+| A1468 Change distant model detail sooner | 29.08 | 2,142 of 4,078 | 53.14 ms | 102.89 ms | 126 | 23.29 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -653,6 +656,12 @@ A1456 moved less common cases out of the routine that sends geometry to the rend
 Two earlier tests added timers to find where the game thread spends its time. In the slowest 60 firing frames of A1458, preparing materials took 4.43 ms per frame including the cost of timing it. In A1460, we sampled one draw per 32 calls. Across 734 firing frames where game CPU time exceeded 33.33 ms outside captures, preparing and submitting deferred draws took an estimated 8.29 ms per frame. That includes several steps and time spent waiting. The two measurements overlap and come from different runs.
 
 In A1462 the slowest 60 firing frames included 11 during screen captures. Outside capture windows, the slowest 60 averaged 25.06 fps. The game thread alone averaged 37.35 ms and took over 33.33 ms on 53 of those frames.
+
+**Does switching distant models to a lower detail level sooner help the tank fight?** A1468 tried this while keeping nearby models, fixed levels and effects on their existing paths. The adjustment crossed one distance threshold in 27,118 of 499,712 checks (5.43%) through the last complete report. The game can still keep the previous level to avoid flickering, so those counts describe decisions before that final check.
+
+We matched 1,071 firing frames per ride by position. A1468 took 33.95 ms per frame against 33.44 ms in A1454. Matching by position, draw count and geometry gave 221 frames per ride and nearly identical results at 32.93 and 32.95 ms. The slowest 60 firing frames averaged 23.29 fps in A1468. The game thread alone took 39.17 ms per frame over that stretch. We left the player's detail settings unchanged.
+
+In A1466 the tank averaged 30.50 fps while moving, but 1,370 of 3,659 frames took longer than 33.33 ms. Sampling one draw in 32 during the slowest 60 firing frames put the time spent preparing and sending deferred draws at about 12.40 ms per frame. That estimate includes waiting and the cost of the timers. A1464 placed frequently used functions closer together in memory. On 226 firing frames per run matched by position, draw count and geometry, A1464 took 32.94 ms against 32.40 ms in A1454.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
