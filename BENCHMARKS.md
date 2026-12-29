@@ -574,6 +574,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1452 Share equal audio contributions in the tank fight | 29.63 | 2,016 of 4,270 | 50.47 ms | 74.52 ms | 81 | 24.15 fps | 59 |
 | A1454 Measure work before and after the first draw | 30.41 | 1,310 of 3,406 | 49.49 ms | 64.87 ms | 88 | 24.46 fps | 60 |
 | A1456 Move less common drawing cases into a separate routine | 29.47 | 1,484 of 3,242 | 52.22 ms | 106.83 ms | 54 | 24.20 fps | 56 |
+| A1458 Time material preparation and game updates | 28.29 | 2,100 of 3,513 | 53.53 ms | 84.57 ms | 168 | 23.37 fps | 60 |
+| A1460 Sample drawing costs by stage | 28.66 | 1,865 of 3,275 | 52.25 ms | 86.28 ms | 55 | 25.20 fps | 54 |
+| A1462 Reuse settings when only colors change | 28.90 | 1,900 of 3,586 | 53.22 ms | 67.55 ms | 82 | 24.24 fps | 53 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -644,6 +647,12 @@ On 130 firing frames per run matched by location, geometry and draw count, A1452
 **What makes the tank fight dip below 30 fps?** A1454 recorded CPU instructions before and after the first draw of each frame. We compared 369 firing frames on each side of the 33.33 ms game thread budget, matching by draw count and geometry. Frames over budget averaged 17.80 million instructions, up from 15.39 million. The extra work split almost evenly between the two parts of the frame. In the slowest 60 firing frames, the game thread alone averaged 36.95 ms and went over budget 57 times.
 
 A1456 moved less common cases out of the routine that sends geometry to the renderer. The routine shrank from 4,848 to 1,488 bytes. Matching by draw count and geometry gave 33.32 ms per frame against 33.60 ms in A1454. Adding position to the match left 264 frames per run and reversed the result, at 33.58 and 33.31 ms. The smaller routine showed no consistent advantage. The two tests also differed in combat load. Their slowest 60 firing frames averaged 397 draws in A1456 and 307 in A1454.
+
+**Can Halo 2 reuse more drawing settings on the bridge?** A1462 reused the previous settings when only the colors changed. This shortcut applied to 155,779 of 7,208,960 requests (2.16%). All 25,096 spot checks agreed with a full rebuild. We matched 248 firing frames per run by tank position, draw count and geometry. Frame time averaged 34.17 ms with the change and 33.76 ms in A1454. We left it out of the player build.
+
+Two earlier tests added timers to find where the game thread spends its time. In the slowest 60 firing frames of A1458, preparing materials took 4.43 ms per frame including the cost of timing it. In A1460, we sampled one draw per 32 calls. Across 734 firing frames where game CPU time exceeded 33.33 ms outside captures, preparing and submitting deferred draws took an estimated 8.29 ms per frame. That includes several steps and time spent waiting. The two measurements overlap and come from different runs.
+
+In A1462 the slowest 60 firing frames included 11 during screen captures. Outside capture windows, the slowest 60 averaged 25.06 fps. The game thread alone averaged 37.35 ms and took over 33.33 ms on 53 of those frames.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
