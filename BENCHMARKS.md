@@ -292,11 +292,11 @@ The entrance view averaged **30.04 fps** on the 423 frames with at least 160 dra
 
 The A1329 route spent **12.86 seconds** facing the entrance across four fights. Its slowest continuous 60 frames there averaged 30.64 fps, yet 21 missed the deadline. Among the 56 frames in that view with at least 160 draw calls, 28 were late and the average was 28.40 fps. Those frames came from several bursts.
 
-A1325 used the original route. It averaged 144 draws per combat frame compared with 160 in A1311. After excluding captures and matching groups of ten draw counts at 160 or above, mean frame time fell from 31.33 to 29.32 ms across a common weight of 978 frames. The comparison cannot control for every enemy or effect. A1329 changed the test controller, so its higher average does not establish another renderer improvement. All three used 128 preloaded materials. The player download is unchanged.
+A1325 used the original route. It averaged 144 draws per combat frame compared with 160 in A1311. After excluding captures and matching groups of ten draw counts at 160 or above, mean frame time fell from 31.33 to 29.32 ms across a common weight of 978 frames. The comparison cannot control for every enemy or effect. A1329 changed the test controller, so its higher average does not establish another renderer improvement. All three used 128 preloaded materials. The installed build is unchanged.
 
 #### Did the large draw at the ruins cause the long stalls?
 
-It explains one kind of stall. At 480 x 360 on the original RG CubeXX, the control had a burst of **27 consecutive frames above 66.67 ms** away from screen captures. The revised builds had isolated frames that slow, with no consecutive pair. **None held 30 fps throughout combat.** These are development tests. The downloadable build has not changed.
+It explains one kind of stall. At 480 x 360 on the original RG CubeXX, the control had a burst of **27 consecutive frames above 66.67 ms** away from screen captures. The revised builds had isolated frames that slow, with no consecutive pair. **None held 30 fps throughout combat.** These are development tests. The installed build has not changed.
 
 | Test | Fights | Live combat | Mean fps | Late frames | Longest late streak | Slowest 5 s (fps) | 99th percentile | Worst frame |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -390,13 +390,13 @@ Screen captures confirmed the open ruins, incoming plasma and shield damage. The
 
 We collected 17 material descriptions from three earlier routes. The list covered 16 of the 17 new materials encountered during A1281, which we kept separate when building the list. A1283 prepared the 17 extra materials alongside the original 110. Preparation took 15.63 seconds in A1281 and 17.08 seconds in A1283, adding 1.45 seconds at startup.
 
-A1283 encountered no new material during the timed fights. In the fourth fight, 117 of 164 frames ran late during a six-second sample. The game thread used 33.58 ms of CPU time per frame, the graphics thread 27.93 ms and the sound mixer 19.83 ms. The threads overlap, so these times cannot be added together. The graphics thread spent 7.02 ms per frame waiting for commands. That makes the time spent producing those commands worth investigating. The player download is unchanged.
+A1283 encountered no new material during the timed fights. In the fourth fight, 117 of 164 frames ran late during a six-second sample. The game thread used 33.58 ms of CPU time per frame, the graphics thread 27.93 ms and the sound mixer 19.83 ms. The threads overlap, so these times cannot be added together. The graphics thread spent 7.02 ms per frame waiting for commands. That makes the time spent producing those commands worth investigating. The installed build is unchanged.
 
 ### How does Halo 2 perform at the Cairo Station boarding door with hostile targets?
 
 **A1315 averaged 30.04 fps, with 702 of 1,810 frames over 1/30 second.** Its slowest five seconds averaged **25.16 fps**. The earlier A1267 run averaged 29.31 fps and hit a five-second low of 24.29 fps. Both runs reached two later checkpoints.
 
-We corrected the automated gamepad used in these tests. The old routine followed units on team 2. The campaign lists that team as friendly here. A1267 reads the current alliances before aiming and firing. In all 162 samples with the trigger down, it had selected a hostile unit on team 3. Cover could still block a shot. This correction affects the test controller only. The player download is unchanged.
+We corrected the automated gamepad used in these tests. The old routine followed units on team 2. The campaign lists that team as friendly here. A1267 reads the current alliances before aiming and firing. In all 162 samples with the trigger down, it had selected a hostile unit on team 3. Cover could still block a shot. This correction affects the test controller only. The installed build is unchanged.
 
 | RG CubeXX boarding run | Door in front after approach | Frames with 300+ draws | Mean fps | Lowest 1 s / 5 s fps | Late frames | Longest late streak | 99th percentile | Worst frame |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -648,6 +648,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1582 Measure mission copies and changes during rendering | 28.46 | 2,775 of 4,503 | 51.79 ms | 67.12 ms | 83 | 25.12 fps | 57 |
 | A1584 Read the common four-vertex command in one pass | 29.06 | 2,347 of 4,362 | 51.74 ms | 71.10 ms | 109 | 25.13 fps | 60 |
 | A1586 Check vertex bounds during remapping | 30.78 | 1,397 of 3,756 | 51.45 ms | 75.17 ms | 75 | 23.57 fps | 57 |
+| A1588 Interleave vertex streams in groups of eight | 28.93 | 1,961 of 3,588 | 52.53 ms | 68.36 ms | 51 | 24.32 fps | 57 |
+| A1590 Share matching audio filters and overlap input calculations | 29.02 | 1,853 of 3,487 | 54.60 ms | 72.56 ms | 90 | 24.80 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -689,7 +691,7 @@ While the tank moved and fired, 1,159 of 2,714 frames ran late. Outside screensh
 
 For a closer comparison we used the drive that went farthest in each run. We matched frames while firing by tank position and exact draw count. The 721 frames per build took **33.45 ms in A1380 and 34.64 ms in A1396** on average. Renderer CPU time fell from 26.56 to 25.94 ms, while time waiting for commands rose from 5.17 to 6.95 ms.
 
-While moving and firing, 1,070 of 2,335 frames were late. The slowest 60 consecutive firing frames fell outside screenshot capture. The game thread spent an average of 38.15 ms of CPU time preparing those frames and exceeded its own budget on all 60. At the display, 59 of the 60 frames missed their deadlines. The player download is unchanged.
+While moving and firing, 1,070 of 2,335 frames were late. The slowest 60 consecutive firing frames fell outside screenshot capture. The game thread spent an average of 38.15 ms of CPU time preparing those frames and exceeded its own budget on all 60. At the display, 59 of the 60 frames missed their deadlines. The installed build is unchanged.
 
 **How much time does sound take during the tank fight?** In A1406 the slowest 60 consecutive firing frames averaged 42.35 ms. The game thread used 39.25 ms of CPU time per frame, including 1.33 ms inside the audio mixer. Waiting for the audio worker during mixing added another 1.56 ms of elapsed time. Even removing those two costs would leave frames above the 33.33 ms target. This diagnostic adds timing work and saves screenshots. With intervals around the captures excluded, the slowest uninterrupted 60 firing frames still averaged just 24.18 fps.
 
@@ -779,7 +781,7 @@ A1496 copied each eligible vertex range when the game loaded it and compared the
 
 A1498 averaged 29.74 fps while firing. Of 2,258 firing frames, 1,007 missed the deadline. Its slowest 60 firing frames averaged 24.98 fps, with 15 frames overlapping screen captures. Away from captures the slowest 60 averaged 25.39 fps, with 54 late. The game thread alone exceeded 33.33 ms in 35 of those frames.
 
-We grouped firing frames by position, draw count and geometry. Against A1484, the earlier version of the same path, the common sample weight was 205 frames per run. Frame time rose from 33.34 to 34.10 ms. Against A1492, which reads several vertex streams together, the common weight was 288 per run. Frame time rose from 31.65 to 32.95 ms and the share of late frames rose from 28.5% to 41.4%. The two comparisons cover different parts of the battle. Neither supports moving this change into the download.
+We grouped firing frames by position, draw count and geometry. Against A1484, the earlier version of the same path, the common sample weight was 205 frames per run. Frame time rose from 33.34 to 34.10 ms. Against A1492, which reads several vertex streams together, the common weight was 288 per run. Frame time rose from 31.65 to 32.95 ms and the share of late frames rose from 28.5% to 41.4%. The two comparisons cover different parts of the battle. Neither supports moving this change into the installed build.
 
 **Did reading the saved vertex streams directly help?** The Metropolis tank fight still fell below 30 fps. A1500 let the worker read 900,860 contiguous inputs directly through the last full report. That included 427,745 inputs that needed padding on the last block. The game thread still compared the source bytes before handing them over. No differences turned up.
 
@@ -829,7 +831,7 @@ Three independent experiments used the same A1492 starting point. Each compariso
 | A1530 Reuse decoded instructions | 232 | 32.21 ms | 32.13 ms | 24.77 fps |
 | A1532 Shorter addressing | 477 | 31.89 ms | 33.03 ms | 23.70 fps |
 
-The A1530 cache served 83.47% of requests. Its small difference in mean time came with a larger share of late frames, rising from 28.2% to 31.0% in the matched sample. These results give us no reason to change the download.
+The A1530 cache served 83.47% of requests. Its small difference in mean time came with a larger share of late frames, rising from 28.2% to 31.0% in the matched sample. These results give us no reason to change the installed build.
 
 **Does batching short audio loops help in the Metropolis tank fight?** The mixer combined work on just 796 of 1,966,080 recorded calls in A1536, about 0.04%. The tank ride averaged 30.06 fps, yet 43% of its moving frames ran late. During the slowest 60 consecutive firing frames clear of captures, the main thread used 40.14 ms per frame on average. It exceeded 33.33 ms on every frame in that stretch.
 
@@ -853,7 +855,7 @@ A1538 avoided more than six million comparisons of unused texture stages across 
 | A1538 Texture stage checks | 302 | 31.70 ms | 32.50 ms | 27.7% | 31.9% |
 | A1540 Vertex scan, inactive | 203 | 32.57 ms | 32.56 ms | 37.2% | 31.6% |
 
-Neither result supports changing the download.
+Neither result supports changing the installed build.
 
 **Did smaller index tables speed up the tank fight?** A1546 cut the space reserved for index data from 14.88 MiB to 2.36 MiB at the last full report. These figures cover the table contents only. We recorded 3,098 successful checks and no allocation failures. Frame times stayed above the 30 fps budget during heavy fire. In the slowest 60 firing frames clear of screenshots, the game thread averaged 38.90 ms and exceeded 33.33 ms on 57 frames.
 
@@ -972,6 +974,18 @@ The slowest 60 frames in motion averaged **23.82 fps**. The slowest 60 while fir
 
 The worst 60 consecutive firing frames averaged **23.57 fps**. Eleven frames in that stretch overlapped a capture. Excluding all captures, the worst 60 still averaged **24.22 fps**, with 59 late. The game thread used 38.13 ms per frame there, including 15.87 ms before drawing started.
 
+**Did copying the vertex streams together help?** A1588 interleaved reads from different vertex streams in groups of eight. It used the usual copy for short or scattered runs. By the last full report the new loop had copied 144,461,064 vertices, about 68% of those on the measured path.
+
+The answer depended on which firing frames we compared. Matching position, draws and geometry left a common weight of only 80 frames. A1492 took 34.62 ms per frame and A1588 took 33.65 ms. Matching on work before the first draw, draw count and geometry gave 229 frames per run. The two runs of the control averaged 33.60 and 32.99 ms, while A1588 averaged 34.37 ms.
+
+In the slowest 60 firing frames outside captures, A1588 averaged **24.53 fps** with 56 late. The game thread used 37.01 ms per frame, with 14.22 ms before the first draw and 22.79 ms from that point onward.
+
+**Did sharing audio filters free enough game thread time?** A1590 processed a single filter when the room and direct sound used the same samples, coefficients and history. It did this in 88,787 of 1,176,421 compact blocks. In the other 1,087,634 blocks it started work on the next pair of inputs while keeping separate histories. All 342 checks of the shared filter matched the original. Both implementations also matched on the PC and emulated ARM across 24,576 test blocks.
+
+With similar tank position, draws and geometry, 253 firing frames per run took 32.96 ms on A1492 and 33.13 ms on A1590. Matching by work before the first draw, draws and geometry gave 372 frames per run. The controls took 32.62 and 32.62 ms. A1590 took 33.36 ms.
+
+The slowest 60 consecutive moving frames averaged **23.13 fps**. The slowest 60 while moving and firing averaged **24.80 fps**. Neither window overlapped a screen capture. In the firing window, the game thread used 37.70 ms per frame and exceeded 33.33 ms on 59 frames.
+
 ### What changed the first draw time in the Metropolis tank fight?
 
 In a private diagnostic build, A1348 used the same blend mode at startup that the game uses in combat. This mode takes the larger value for each color component. The renderer exercised the shader on its own small surface, then restored the previous graphics settings. The startup step took 26.14 ms in this test. The scene still used its original effects.
@@ -985,7 +999,7 @@ These are individual draw calls measured on separate runs. Neither fell in its r
 
 ### Does reusing more materials keep Halo 2 at 30 fps in Metropolis?
 
-**In A1342, 1,374 of 3,530 moving frames missed the 30 fps deadline.** On the Anbernic RG CubeXX, Halo 2 uses a small table of recently used materials to avoid rebuilding the same graphics settings. A1342 kept two choices at each position in that table. It still checked textures, shader inputs and how long each entry could be reused. Both runs used a 480 x 360 internal viewport and stereo sound. These are private tests. The download is unchanged.
+**In A1342, 1,374 of 3,530 moving frames missed the 30 fps deadline.** On the Anbernic RG CubeXX, Halo 2 uses a small table of recently used materials to avoid rebuilding the same graphics settings. A1342 kept two choices at each position in that table. It still checked textures, shader inputs and how long each entry could be reused. Both runs used a 480 x 360 internal viewport and stereo sound. These are private tests. The installed build is unchanged.
 
 | First approach | Moving fps | Late frames | 99th percentile | Longest frame | Longest late streak | Slowest 60 firing frames, fps | Late in those 60 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -994,7 +1008,7 @@ These are individual draw calls measured on separate runs. Neither fell in its r
 
 The extra lookup found a match 54,834 times in 1,144,174 attempts (4.8%) through the last report. All 8,831 sampled matches and 221,081 sampled vertex checks passed. The A1342 run averaged 313 draws per moving frame under fire, compared with 287 on A1336.
 
-We grouped firing frames by 10-unit sections of the bridge and exact draw count. Each group counted only as much as its smaller sample. Across 356 shared groups with a combined weight of 697, mean frame time was 31.689 ms for A1336 and 31.635 ms for A1342. The share of late frames fell from 29.8% to 26.4% in that subset. A difference of 0.05 ms in a single comparison is too small to justify changing the download.
+We grouped firing frames by 10-unit sections of the bridge and exact draw count. Each group counted only as much as its smaller sample. Across 356 shared groups with a combined weight of 697, mean frame time was 31.689 ms for A1336 and 31.635 ms for A1342. The share of late frames fell from 29.8% to 26.4% in that subset. A difference of 0.05 ms in a single comparison is too small to justify changing the installed build.
 
 ### Does loading a shader early prevent the first combat hitch?
 
@@ -1069,13 +1083,13 @@ The first attempt ended early. The second covered more of the bridge and average
 
 **Can a draw reuse a material from before a break in the command sequence?** A1320 tested this independently of the index hints. Each lookup required the same frame, a valid owner in the queue, a matching material and at most 255 commands since the original draw. Only 259 of 187,626 extra checks found a match. All 259 matched a fresh build of the material. The first approach averaged 29.66 fps while moving and firing, with 661 of 1,487 frames late. The second averaged 30.69 fps while moving and firing, with 389 of 1,169 late. Neither approach reached as far along the bridge as the second A1318 run.
 
-The table keeps both attempts for each build separate. Neither experiment held 30 fps, and neither changes the download.
+The table keeps both attempts for each build separate. Neither experiment held 30 fps, and neither changes the installed build.
 
 **How long does it take to prepare a tank battle frame?** A1322 timed about one in 32 draw requests on the deferred path. In complete blocks of 16 firing frames, preparing materials took an estimated **3.57 and 3.74 ms** per frame across the two approaches. Gathering vertex data and handing it to the worker took **3.55 and 3.86 ms**. These are estimates of work already included in the game thread's time. The timing code itself adds overhead.
 
 **Did the new material checks help on Metropolis?** A1324 let the renderer reuse earlier material settings when the current palette binding and all other required inputs still matched. Through the last report this avoided **976,312 rebuilds**. All 28,535 extra comparisons against newly built materials agreed. The two moving approaches averaged **31.04 and 31.08 fps**. The second had a **155.89 ms** frame while firing. Graphics submission alone took 136.59 ms of elapsed time in that frame. The renderer used 40.25 ms of CPU time across the whole frame.
 
-We compared firing frames on the approach that went farthest in A1314 and A1324. We grouped frames by the same ten-unit stretch of bridge and exact draw count. Each group was weighted by the smaller of the two frame counts. With a combined weight of 687, the mean interval fell from 33.82 to 32.76 ms. At 350 draws or more, the combined weight fell to just 43, and the mean went from 37.20 to 37.94 ms. The heaviest scenes need more testing. These builds are private experiments. The download is unchanged.
+We compared firing frames on the approach that went farthest in A1314 and A1324. We grouped frames by the same ten-unit stretch of bridge and exact draw count. Each group was weighted by the smaller of the two frame counts. With a combined weight of 687, the mean interval fell from 33.82 to 32.76 ms. At 350 draws or more, the combined weight fell to just 43, and the mean went from 37.20 to 37.94 ms. The heaviest scenes need more testing. These builds are private experiments. The installed build is unchanged.
 
 **Speaker routing.** In A1270 the new loop expected alternating left and right sends. All 1,114,112 groups in its last report used the fallback. The approach stopped early, followed by another run from the checkpoint. The second attempt is excluded.
 
