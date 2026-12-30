@@ -639,6 +639,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1564 Combine four-vertex draws without locking the queue | 31.02 | 1,238 of 3,846 | 50.30 ms | 69.09 ms | 58 | 25.02 fps | 59 |
 | A1566 Count short draws inside each batch | 29.26 | 2,234 of 4,450 | 51.71 ms | 77.97 ms | 82 | 22.41 fps | 60 |
 | A1568 Repeat A1492 with the same executable and controls | 28.56 | 1,973 of 3,431 | 55.00 ms | 78.15 ms | 98 | 22.52 fps | 60 |
+| A1570 Reserve the final draw only once when space is available | 28.88 | 2,119 of 3,871 | 55.04 ms | 83.48 ms | 249 | 22.18 fps | 60 |
+| A1572 Compare material setup on the game and vertex threads | 30.04 | 1,836 of 4,087 | 52.22 ms | 70.70 ms | 131 | 24.21 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -906,6 +908,20 @@ The graphics queue already combined about 344 draws per frame in that slow stret
 **How much can the same build vary?** A1492 averaged 31.87 fps while moving. A1568 ran the byte-identical executable with the same control script and averaged 28.56 fps. The worst 60 consecutive firing frames in the repeat took 2.66 seconds, with no screenshot captures. Every frame in that stretch missed the deadline.
 
 Matching moving fire by tank position, draw count and geometry gave a common weight of 202 frames. Mean frame times were **32.58 ms in A1492 and 32.06 ms in A1568**. The repeat missed 29.8% of deadlines in this smaller comparison versus 32.2% in the original. The order reversed when we matched by draw count and geometry alone. A single ride can give a misleading impression of a speed improvement.
+
+**How much did the shorter queue setup save?** A1570 avoided initializing a draw slot twice on 3,858,130 of 3,866,624 requests. We compared it with both runs of the same reference executable. Grouping firing frames away from captures by draw count and geometry gave a common weight of 663 frames.
+
+| RG CubeXX run | Mean frame time | Late frames | Game CPU from first draw onward |
+| --- | ---: | ---: | ---: |
+| A1492 reference | 32.33 ms | 35.0% | 20.03 ms |
+| A1568 repeat | 33.20 ms | 40.6% | 20.06 ms |
+| A1570 shorter setup | 32.65 ms | 37.8% | 20.01 ms |
+
+The overall frame time fell between the two reference runs. The slowest 60 consecutive moving frames averaged **21.70 fps** with no screen captures. Only 15 of them included firing. In that stretch the game thread averaged 18.07 ms before drawing began and 24.32 ms afterward. All 60 exceeded the frame budget.
+
+**Can a second CPU thread prepare materials for the tank fight?** A1572 had the vertex worker reconstruct material settings for eligible draws. Through the last complete report it matched **352,256 of 352,256** results byte for byte, covering 831,486 texture stages. The game thread still prepared the originals and the renderer continued to use them.
+
+During the slowest 60 firing frames away from captures, the game thread used 14.61 ms before the first draw and 22.30 ms afterward. It exceeded 33.33 ms on 53 of those frames. Matching firing frames by tank position, draw count and geometry gave a common weight of 277 frames. A1492 took 31.96 ms and A1572 took 32.28 ms. The check establishes agreement on this route. The next test needs to measure how much work can safely leave the game thread.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
