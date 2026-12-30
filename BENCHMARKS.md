@@ -621,6 +621,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1528 Pack vertex constants with each job | 29.01 | 1,621 of 3,192 | 53.51 ms | 63.96 ms | 134 | 21.77 fps | 59 |
 | A1530 Cache decoded vertex instructions | 29.59 | 1,652 of 3,431 | 54.04 ms | 71.82 ms | 147 | 23.44 fps | 60 |
 | A1532 Shorten vertex constant addressing | 29.98 | 1,449 of 3,360 | 53.31 ms | 81.61 ms | 74 | 23.70 fps | 60 |
+| A1534 Walk physics queries with an explicit stack | 30.39 | 1,325 of 3,588 | 51.73 ms | 66.81 ms | 69 | 24.98 fps | 52 |
+| A1536 Batch short audio loops | 30.06 | 1,773 of 4,092 | 51.34 ms | 87.95 ms | 112 | 22.82 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -803,6 +805,17 @@ Three independent experiments used the same A1492 starting point. Each compariso
 | A1532 Shorter addressing | 477 | 31.89 ms | 33.03 ms | 23.70 fps |
 
 The A1530 cache served 83.47% of requests. Its small difference in mean time came with a larger share of late frames, rising from 28.2% to 31.0% in the matched sample. These results give us no reason to change the download.
+
+**Does batching short audio loops help in the Metropolis tank fight?** The mixer combined work on just 796 of 1,966,080 recorded calls in A1536, about 0.04%. The tank ride averaged 30.06 fps, yet 43% of its moving frames ran late. During the slowest 60 consecutive firing frames clear of captures, the main thread used 40.14 ms per frame on average. It exceeded 33.33 ms on every frame in that stretch.
+
+We tested two changes independently against A1492. Each comparison groups firing frames by tank position, draw count and geometry. The two rides yielded different matches.
+
+| Change | Matched frame weight | A1492 mean | Trial mean | A1492 late | Trial late |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A1534 Physics query traversal | 287 | 31.89 ms | 31.90 ms | 31.4% | 28.2% |
+| A1536 Audio loop batching | 272 | 31.59 ms | 32.34 ms | 24.5% | 31.3% |
+
+The physics comparison preserved the order of 341,141 results in 131,118 ARM queries. The mixer produced identical samples and playback state across 65,536 test calls. Neither change showed a clear reduction in frame time. Both remain private experiments.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
