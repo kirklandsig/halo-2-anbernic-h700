@@ -664,6 +664,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1614 Replay full and partial vertex programs | 28.80 | 1,982 of 3,745 | 54.07 ms | 75.95 ms | 66 | 24.92 fps | 57 |
 | A1616 Check single vertices against two sets of inherited values | 27.22 | 1,731 of 3,265 | 85.29 ms | 110.13 ms | 111 | 20.86 fps | 60 |
 | A1618 Track shared rendering state across passes | 29.43 | 1,740 of 3,535 | 53.36 ms | 81.37 ms | 77 | 23.39 fps | 58 |
+| A1622 Run the A1492 executable at 320 x 240 | 30.53 | 1,096 of 3,053 | 52.75 ms | 77.14 ms | 50 | 24.52 fps | 55 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1067,6 +1068,21 @@ The replay repeated each calculation on private copies, which made the sampled f
 **Could two rendering stages run in parallel?** A1618 tracked 39 pieces of rendering state at pass boundaries across 902 sampled frames. Six changed during the opaque pass. The shader, texture and reset data changed again before the end of the frame. In all 179 firing samples outside captures, some of the reset and shader data had changed again by the start of the tenth stage. We need to isolate those writes before moving the work to a different core. This check cannot detect every read or temporary write.
 
 The slowest 60 firing frames averaged 23.39 fps, including 11 frames during screen captures. The slowest 60 outside captures averaged 24.37 fps, with 58 late. The game thread used 37.82 ms of CPU time per frame in that interval, including 15.04 ms before the render phase and 22.78 ms from that point through the rest of the frame. It exceeded 33.33 ms on 54 frames. Across 75 groups of similar firing frames with a common weight of 275, A1492 averaged 31.86 ms and A1618 averaged 32.76 ms. Both A1616 and A1618 measured dependencies for future changes. Neither ran the passes in parallel.
+
+**Does a lower resolution fix the tank fight on the newer renderer?** A1622 used the same executable as A1492. The internal viewport changed from 480 x 360 to 320 x 240, reducing the pixel count by 56%. The picture was softer. The smaller viewport helped in one closely matched sample, but neither run held 30 fps throughout combat.
+
+| Metropolis on RG CubeXX | 480 x 360 | 320 x 240 |
+| --- | ---: | ---: |
+| Moving average | 31.87 fps | 30.53 fps |
+| Firing frames outside captures | 2,525 | 2,080 |
+| Slowest 60 consecutive firing frames outside captures | 26.74 fps | 24.52 fps |
+| Late frames in that interval | 47 | 55 |
+| Mean time per matched firing frame | 32.52 ms | 31.25 ms |
+| Late share in matched firing frames | 33.2% | 21.9% |
+
+The slowest intervals occurred in different places. The one at 320 x 240 averaged 342 draws per frame against 303 at 480 x 360. For the last two rows we excluded screen captures and grouped by tank position, draw count and geometry. The 62 shared groups carried a common weight of 250 frames per run. Matching just draw count and geometry raised the weight to 1,096 and changed the result to 31.56 ms at 480 x 360 and 31.94 ms at 320 x 240. We kept the usual resolution.
+
+**Can the game use more of the four cores?** During the slowest 60 firing frames at 320 x 240, the process used 105.99 ms of CPU time per frame across all threads, equivalent to about 2.60 cores at the observed frame rate. The main thread alone used 36.93 ms per frame. It exceeded the 33.33 ms budget 39 times. In six frames the process also exceeded the 133.33 ms total available on four cores at 30 fps. These totals show why it is worth looking for independent tasks. They do not show how much work can safely overlap.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
