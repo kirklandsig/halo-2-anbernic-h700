@@ -4,6 +4,14 @@
 
 You can help with a PC alone. There is no public game download or complete build kit here. If you already have access to a test build and your own game data, you can also check the port on a handheld.
 
+## Check the P1167 launcher
+
+Use the [P1167 launcher package](https://github.com/kirklandsig/halo-2-anbernic-h700/releases/tag/p1167-launcher-20261230) only if the player, all required libraries and your own game data are already installed. The ZIP includes a README, scripts and file checks. It cannot supply the game or upgrade another player version.
+
+With the handheld powered off, mount the card on your PC. Extract the ZIP to your computer. In the extracted folder, run `py -3 update.py E:\` on Windows or `python3 update.py /media/$USER/SHARE` on Linux. Substitute the correct SHARE drive or mount point. The default check leaves the card untouched. If the check succeeds and you want to apply its listed changes, rerun the same command with `--apply`. The updater backs up the old scripts under `h700-ports/halo2/launcher-backups`.
+
+Eject the card safely, boot Knulli and open **Xbox → Halo 2**. Confirm that the controller works in Campaign and that **FN + Start** takes you back to the menu. Report P1167, your model, firmware and the last step that worked. Keep personal information and game files out of reports.
+
 ## Run the public checks on a PC
 
 From the repository root, use Python 3.10 or newer. On Windows use `py -3` in place of `python3`.
@@ -109,7 +117,7 @@ Expect 1,060 comparisons covering 295,223,328 bytes. If a check fails, include t
 
 ## Choose a campaign mission
 
-On a CubeXX with the **A500 tester build** and your own game data, use a separate test profile. Starting another mission can replace the active checkpoint on that profile.
+On a CubeXX with **P1167 or the A500 tester build** and your own game data, use a separate test profile. Starting another mission can replace the active checkpoint on that profile.
 
 1. Create a test profile and open **Campaign → New Campaign → Select Level**.
 2. Pick a mission. Press Up from **The Heretic** to jump to **The Great Journey**. Select it to open **Choose Difficulty**. You can back out here to check the menu without beginning a mission.

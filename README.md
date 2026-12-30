@@ -2,17 +2,19 @@
 
 **Can the Anbernic RG CubeXX run Halo 2?** Yes. A native ARM build of the original Xbox game runs on the RG CubeXX with Knulli. The opening campaign is playable in testing. It reaches the Armory and the first firefight on Cairo Station with controller input and stereo output.
 
-**Can I download it?** There is no public game build or PortMaster package yet. This repository contains device support code, tests and benchmark data. You need your own copy of the game. The public files here cannot build the complete port on their own.
+**Can I download it?** The [Halo 2 P1167 launcher update](https://github.com/kirklandsig/halo-2-anbernic-h700/releases/tag/p1167-launcher-20261230) is for an existing RG CubeXX installation with Knulli. It checks the player version, refreshes the Xbox shortcut and sets up the controls. You need the matching executable, runtime files and your own game data. A full game build, PortMaster package and complete build kit are unavailable here.
+
+**Which version should I use for normal play?** The P1167 player uses the C1101 renderer and normal gamepad input. It reached Campaign on a new profile and returned to Knulli with **FN + Start**. The measurements below come from separate experimental builds. Combat can still fall below 30 fps.
 
 [Device results](https://kirklandsig.github.io/halo-2-anbernic-h700/) · [Benchmark CSV](docs/cairo.csv) · [Development log](https://github.com/kirklandsig/h700-ports/tree/main/halo2) · [All H700 ports](https://github.com/kirklandsig/h700-ports#games)
 
 **Help test Halo 2.** [Run the public checks or try a handheld test](TESTING.md) and [send a test report](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml). You can verify the benchmark data without a game build.
 
-**How do I test a later mission?** The December 24 A500 tester build shows all 15 entries in the solo campaign menu on a fresh profile. Follow the [mission selection instructions](TESTING.md#choose-a-campaign-mission) to try a level without risking your usual checkpoint. The [campaign menu helper](support/campaign_levels.c) is available here.
+**How do I test a later mission?** P1167 keeps the 15 solo campaign entries from A500. Use a separate profile and follow the [mission selection instructions](TESTING.md#choose-a-campaign-mission) to protect your checkpoint. The [campaign menu helper](support/campaign_levels.c) is available here.
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-**Can Halo 2 hold 30 fps in combat?** The [Metropolis tank fight](BENCHMARKS.md#does-loading-the-combat-shader-early-keep-halo-2-at-30-fps) averaged **31.00 fps while moving** in the A1658 profiling run. In the hardest 60 firing frames away from screen captures, 58 missed the deadline. The game thread alone used more than 33.33 ms on 47. The [Cairo Station boarding fight](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) averaged **30.95 fps** in A1659 with a separate audio decoding worker. The slowest five seconds averaged **25.07 fps**. In a comparison covering 613 frames per build at similar workload, the worker saved about 0.10 ms of sound lock wait but did not improve overall frame time.
+**Can Halo 2 hold 30 fps in combat?** The [Metropolis tank fight](BENCHMARKS.md#does-loading-the-combat-shader-early-keep-halo-2-at-30-fps) averaged **31.00 fps while moving** in the A1658 profiling run. In the hardest 60 firing frames away from screen captures, 58 missed the deadline. The game thread alone used more than 33.33 ms on 47. The [Cairo Station boarding fight](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) averaged **29.31 fps** in A1661. The slowest five seconds averaged **22.75 fps**. The main thread alone exceeded 33.33 ms on 87 of the 114 frames in that interval.
 
 [Delta Halo at the first battle](BENCHMARKS.md#can-halo-2-hold-30-fps-in-the-first-delta-halo-battle) averaged **30.64 fps in busy views of the ruins entrance** in A1527. With 160 or more draws, 61 of 174 frames missed the deadline. The slowest 60 consecutive frames facing the entrance averaged **29.18 fps**, even away from screen captures.
 

@@ -447,6 +447,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1655 Sample the game thread on both sides of the first draw | 60 of 60 | 722 | 30.60 | 22.40 / 24.17 | 692 of 1,844 | 81 | 52.34 ms | 73.24 ms |
 | A1657 Measure source packets and waits for the sound mixer | 58 of 58 | 681 | 30.18 | 21.24 / 24.91 | 708 of 1,816 | 72 | 53.99 ms | 73.81 ms |
 | A1659 Decode independent voices in parallel | 53 of 59 | 122 | 30.95 | 22.51 / 25.07 | 647 of 1,864 | 71 | 54.71 ms | 73.44 ms |
+| A1661 Filter voices and apply volume on the audio worker | 60 of 60 | 1,049 | 29.31 | 20.29 / 22.75 | 815 of 1,764 | 101 | 57.99 ms | 88.07 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -593,6 +594,12 @@ In A1657 the game waited about 3.42 ms per frame to enter the sound mixer over t
 **Did decoding voices in parallel speed up Cairo?** A1659 gave a helper the sample decoding and interpolation for voices that could stay in one packet. The mixer applied the results in the original order. All 304,226 results through the last report were used, and 2,208 comparisons of the output and decoder state agreed. The mixer caught the helper before it finished on 4,466 of 18,279 batches.
 
 The slowest five seconds rose from 24.91 to 25.07 fps. Only 122 frames in A1659 had at least 300 draws, compared with 681 in A1657. We grouped frames by draw count, geometry and number of sound lock requests. With a common weight of 613 frames, mean time went from 33.78 to 33.91 ms. The time waiting to enter the mixer fell by about 0.10 ms. The installed build is unchanged.
+
+**How much did more audio work on a second thread save?** In A1661 the audio worker decoded samples, applied the filter and adjusted volume. The mixer still combined the voices in the original order. The last complete report showed 147,187 results used, 1,594 successful comparisons with the original mixer and no abandoned results. The mixer reached unfinished work in 810 of 15,470 batches.
+
+A1661 had 1,049 frames with at least 300 draws, compared with 681 in A1657 and 122 in A1659. Grouping by draws, geometry and sound lock requests gave a common weight of 361 frames for A1657 and A1661. Waiting for sound locks fell from 2.63 to 2.48 ms per frame. Overall frame time went from 33.32 to 33.72 ms, with 41.4% and 45.9% late. The two builds still differed in scene detail, so this test does not establish a speedup.
+
+During the slowest five seconds, the game thread used 17.15 ms before the first draw and 19.81 ms after it. That left the game thread over budget even if every wait had disappeared. In one two-second sample near the door the whole process used 2.87 cores, including 4.9% of one core on the extra audio worker. All 41 measured frames in that sample ran late.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
