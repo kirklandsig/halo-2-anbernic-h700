@@ -631,6 +631,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1548 Copy and replay full material inputs | 29.04 | 1,786 of 3,598 | 55.14 ms | 78.37 ms | 160 | 22.29 fps | 60 |
 | A1550 Capture smaller material records | 29.12 | 1,799 of 3,616 | 54.91 ms | 86.12 ms | 194 | 22.31 fps | 60 |
 | A1552 Repeat sampled material setup on the vertex worker | 29.13 | 2,374 of 4,493 | 52.48 ms | 93.36 ms | 111 | 23.56 fps | 60 |
+| A1554 Group four vertex positions per call | 29.51 | 1,570 of 3,247 | 52.61 ms | 69.85 ms | 64 | 23.79 fps | 57 |
+| A1556 Look up ADPCM audio decoding steps | 29.60 | 1,611 of 3,372 | 50.92 ms | 65.56 ms | 67 | 24.73 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -865,6 +867,12 @@ We measured moving fire away from screenshots, matching each trial separately wi
 | A1552 Worker comparison | 130 | 31.97 ms | 32.81 ms | 24.0% | 36.6% |
 
 During the slowest 60 consecutive firing frames clear of screenshots in A1552, the game thread used 14.66 ms of CPU time before drawing and 24.13 ms from drawing onward. It exceeded the 33.33 ms budget on all 60 frames. Frame intervals and game thread CPU time cover different boundaries.
+
+**How much time does the game thread need in heavy fire?** In A1556 the slowest 60 consecutive firing frames away from screenshots averaged 24.73 fps. The game thread spent 14.51 ms before drawing and 23.48 ms from drawing onward. That adds up to 38.00 ms on average. The thread alone went over the 33.33 ms budget on 58 of those frames.
+
+A1556 used a lookup table for the ADPCM audio decoder. The last complete reports covered at least 3,342,336 blocks, with 1,328 comparisons to the original and no reported differences. We matched the tank position, draw count and geometry against A1492 during moving fire, excluding screenshots. At a common weight of 214 frames, the average went from 32.23 to 32.06 ms. When we matched by rendering load alone, it went from 32.00 to 32.90 ms over a weight of 1,089. The two comparisons disagree about the gain.
+
+A1554 grouped four vertex positions at a time. Two shaders accounted for 1,736,166 of 1,736,704 groups. All 29,671 checks matched. With position and rendering load matched, the average went from 33.04 to 33.18 ms over a weight of 270. The slowest 60 firing frames outside screenshots averaged 23.79 fps. Both experiments remain in testing.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
