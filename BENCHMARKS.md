@@ -645,6 +645,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1576 Time 26 parts of the simulation | 28.49 | 1,853 of 3,195 | 52.92 ms | 65.65 ms | 131 | 22.19 fps | 60 |
 | A1578 Move material setup to the vertex worker | 29.82 | 1,469 of 3,581 | 52.05 ms | 76.04 ms | 210 | 23.46 fps | 59 |
 | A1580 Sample game CPU time by draw command and vertex layout | 29.39 | 1,993 of 4,179 | 51.23 ms | 89.55 ms | 106 | 26.31 fps | 39 |
+| A1582 Measure mission copies and changes during rendering | 28.46 | 2,775 of 4,503 | 51.79 ms | 67.12 ms | 83 | 25.12 fps | 57 |
+| A1584 Read the common four-vertex command in one pass | 29.06 | 2,347 of 4,362 | 51.74 ms | 71.10 ms | 109 | 25.13 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -952,6 +954,18 @@ We matched firing frames outside captures by tank position, draw count and geome
 Of 7,320 game thread samples in that firing stretch, 2,877 fell inside the two drawing paths. Two versions of the same four-vertex command accounted for 1,077 samples. That works out to roughly **5.15 ms per frame** on the game thread. This is the cost of the whole draw path for those commands. Only part of that time goes to reading the commands themselves.
 
 We discarded two incomplete profiling records. A short sample count also left a diagnostic counter one step behind. We checked the actual frame sequence independently against the display records, command counts and draw counts. All 4,000 moving frames outside screen captures passed those checks. Frame pacing uses the separate display timestamps.
+
+**Could we draw a separate copy of the mission while gameplay moves ahead?** A1582 measured the cost in the Metropolis tank fight. Copying 3,317,208 bytes took a median of **4.02 ms of game thread time** across nine moving frames, before copying anything outside the mission allocation. At 30 fps the entire frame has 33.33 ms.
+
+We also compared a rotating 64 KiB section before and after the view update and the next simulation step. We excluded screen captures and the full copy tests. In 299 of 4,328 moving samples, the view changed data that remained changed at the start of the next step. In 19 samples the simulation then changed some of those same bytes. This measures writes. It cannot tell us what the simulation read, so running the two updates independently could change game behavior.
+
+The diagnostic itself adds work. Its slowest 60 consecutive firing frames averaged **25.12 fps**, with no screen captures in that stretch. Game thread CPU time averaged 36.54 ms and exceeded the frame budget 52 times.
+
+**Did the common four-vertex command get faster?** A1584 reads a complete sequence of 46 words directly when every command header matches. Other commands use the usual reader. By the last report the direct reader had handled 1,933,312 groups. All 15,712 register checks and 76,271 checks of the transformed vertices matched.
+
+That reduced the number of instructions without showing a gain in frame time. Matching tank position, draw count and geometry across the equivalent of 358 firing frames, A1492 and A1584 executed 10.04 and 9.74 million instructions on the game thread after drawing began. Frame time averaged 32.10 and 32.40 ms respectively. A second comparison including the repeat A1568 run and matching work before drawing, draw count and geometry gave 32.19, 32.38 and 32.77 ms for A1492, A1568 and A1584.
+
+The slowest 60 frames in motion averaged **23.82 fps**. The slowest 60 while firing averaged **25.13 fps**. Neither stretch included a screen capture. In the latter, game thread CPU time exceeded 33.33 ms on every frame.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
