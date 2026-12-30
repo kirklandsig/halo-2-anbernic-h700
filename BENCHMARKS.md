@@ -635,6 +635,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1556 Look up ADPCM audio decoding steps | 29.60 | 1,611 of 3,372 | 50.92 ms | 65.56 ms | 67 | 24.73 fps | 59 |
 | A1558 Measure four-vertex draws | 29.33 | 1,752 of 3,696 | 52.34 ms | 77.44 ms | 78 | 24.85 fps | 59 |
 | A1560 Process four positions together in two shaders | 30.33 | 1,631 of 4,005 | 50.16 ms | 70.98 ms | 54 | 24.97 fps | 54 |
+| A1562 Sample CPU work on both threads | 29.13 | 1,751 of 3,494 | 52.86 ms | 82.65 ms | 173 | 21.91 fps | 59 |
+| A1564 Combine four-vertex draws without locking the queue | 31.02 | 1,238 of 3,846 | 50.30 ms | 69.09 ms | 58 | 25.02 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -881,6 +883,19 @@ A1554 grouped four vertex positions at a time. Two shaders accounted for 1,736,1
 A1558 counted about 237 small groups per frame while moving and firing away from screen captures. The slowest 60 frames averaged 417 groups. Each group contained four vertices. A1560 processed the positions together in the two shaders responsible for those groups. The last complete report covered 1,867,776 groups. All 74,234 checks matched.
 
 Matching tank position, draw count and geometry during moving fire away from captures gave a common weight of 424 frames. Frame time went from 31.81 ms in A1492 to 32.10 ms in A1560. Matching draw count and geometry alone gave 31.62 and 32.16 ms over a weight of 1,538. Neither comparison showed a speedup.
+
+**Where does the game thread spend extra time during heavy fire?** A1562 recorded CPU samples on the game and graphics threads for all 3,494 moving frames. This recording adds work. We used it to compare lighter and heavier frames within one ride. Both groups cover moving fire away from screenshot captures.
+
+| Game thread CPU time | Frames | Before first draw | From first draw onward |
+| --- | ---: | ---: | ---: |
+| At most 30 ms | 771 | 9.86 ms | 17.47 ms |
+| At least 36 ms | 370 | 16.35 ms | 23.66 ms |
+
+The heavier group spent an extra 6.49 ms before the first draw and 6.19 ms afterward. Simulation work and the view both change during the fight. In the slowest 60 consecutive firing frames the game thread alone took 41.38 ms on average. It exceeded 33.33 ms in all 60.
+
+**Did removing the lock help?** A1564 let the game thread extend a draw until the graphics thread claimed it. Through the last full report, 1,410,735 of 1,412,629 attempts succeeded. The other 1,894 went through the normal queue. Away from screenshots, 52 of the slowest 60 consecutive firing frames ran late and the game thread averaged 35.83 ms.
+
+Matching moving fire by tank position, draw count and geometry gave a common weight of 474 frames. Mean frame times were 31.80 ms in A1492 and 32.18 ms in A1564. Game thread CPU time from the first draw onward was almost identical at 19.38 and 19.37 ms. The higher overall frame rate relative to the diagnostic run does not establish a gain from removing the lock.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
