@@ -266,8 +266,13 @@ We used the same [game revision](https://github.com/kirklandsig/halo2-decompiled
 | A1349 Smaller batches while waiting for vertices | 3 + 1 partial | 33.28 | 263 of 1,155 | 30.92 | 33.09 | 160 of 634 | 29.42 |
 | A1434 Skip resource searches in unused memory regions | 9 | 32.66 | 671 of 2,908 | 28.57 | 31.02 | 370 of 1,137 | 26.12 |
 | A1436 Repeat A1434 after cooling at the menu | 11 | 32.71 | 893 of 3,736 | 29.03 | 30.79 | 552 of 1,596 | 27.10 |
+| A1527 Group vertex work and command notifications | 6 | 34.77 | 415 of 2,583 | 31.68 | 35.36 | 189 of 1,222 | 29.18 |
 
 The combat clock runs from the courtyard crossing until the last active sample in each attempt. The entrance column includes only intervals between two camera samples near the ramp that both point within 20 degrees of the entrance horizontally, with a vertical aim component no greater than 0.25 in magnitude. Captures confirm enemies and incoming fire in that view. The camera check cannot guarantee a clear line of sight on every frame. The figures include capture time. The 60-frame windows stay inside one uninterrupted view.
+
+**How close is the newer build in a busy view?** A1527 brought the newer vertex and command workers to the same climb and left turn. The camera faced the entrance for 1,222 frames, but only 174 contained at least 160 draws. Those 174 frames averaged 30.64 fps, with 61 late. The slowest uninterrupted 60 frames facing the entrance averaged 29.18 fps, with 28 late and no overlap with screenshots.
+
+A1434 had 941 frames with at least 160 draws while facing the entrance. That difference helps explain the higher overall average in A1527. Grouping by ten draws and excluding screenshots gave a common weight of 173 busy frames. Mean frame times were 31.19 ms in A1434, 31.67 ms in A1436 and 32.60 ms in A1527. When we also matched position, camera direction within ten-degree bins and enemy counts, the common weight fell to six frames. That is too little to establish a speedup.
 
 **How steady is the first fight with the whole entrance in view?** Two runs of the same executable produced similar dips. In A1434, the slowest uninterrupted 60 frames outside screen captures averaged **28.54 fps** with 37 late. A1436 averaged **28.59 fps** over its slowest 60 outside captures with 33 late. Both runs showed enemies firing from the ramp and lower entrance as the player's shields dropped. The clock stops at a break in player control. Death screens and checkpoint reloads do not join two attempts into one stretch.
 
@@ -610,6 +615,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1516 Count retired instructions (diagnostic) | 28.90 | 2,046 of 3,757 | 53.84 ms | 80.45 ms | 63 | 24.24 fps | 59 |
 | A1518 Search occupied object slots in groups | 29.26 | 1,818 of 3,688 | 51.72 ms | 74.56 ms | 72 | 24.94 fps | 55 |
 | A1520 Reuse vertex program analysis | 30.05 | 1,477 of 3,545 | 49.29 ms | 70.24 ms | 28 | 25.82 fps | 54 |
+| A1522 Measure draw preparation (diagnostic) | 29.57 | 1,060 of 2,309 | 51.85 ms | 76.76 ms | 49 | 24.32 fps | 58 |
+| A1524 Sample individual draw stages (diagnostic) | 31.56 | 1,181 of 3,977 | 49.18 ms | 63.53 ms | 29 | 26.74 fps | 46 |
+| A1526 Identify shader inputs directly | 31.14 | 1,238 of 3,736 | 50.24 ms | 65.97 ms | 50 | 24.35 fps | 58 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -774,6 +782,12 @@ A1514 tested a separate change on the A1492 rendering path. It sorted scattered 
 The game reused analysis only when the program matched through its final instruction and wrote no constants. The last report recorded 404,104 hits and 906 checks against the original routines. Matching position, draw count and geometry across a common weight of 399 firing frames gave 32.22 ms per frame for A1492 and 32.60 ms for A1520. A separate object search change in A1518 gave 34.34 ms against 33.64 ms on its matched control over 163 frames. Neither test established a speedup.
 
 **Does the CubeXX work on the next frame while drawing?** Yes. In 2,437 A1518 firing intervals away from screen captures, the previous frame's presentation call returned an average of 8.23 ms after the game queued the display copy. On average, 7.78 ms of that interval came before the next frame's first draw. The game thread spent 1.24 ms off CPU across the whole period before that draw, leaving at least 6.53 ms of CPU work overlapping presentation. The timestamps measure the return from the call. They do not measure when the panel shows the frame.
+
+**Did faster shader analysis prevent drops in the tank fight?** A1526 took the shorter path on 622,591 of 622,592 requests and passed 3,259 comparisons with the original analysis. It averaged 30.85 fps while moving and firing, with 915 of 2,590 frames late. The slowest 60 consecutive firing frames averaged 24.35 fps. Excluding screen captures raised that figure to 26.58 fps. The main thread alone used 35.19 ms per frame in that second stretch, already over the 33.33 ms budget.
+
+A comparison by tank position, draw count and geometry gave a common weight of 296 frames. Average frame time was 32.16 ms for A1492 and 32.97 ms for A1526. The shortcut covered nearly every request, yet this comparison showed no improvement in frame time.
+
+A1522 and A1524 sampled different parts of draw preparation. In the slowest stretch clear of captures in A1524, the game prepared about 595 materials per frame and reused about 353 descriptors. Sampling adds work, and the tank routes varied in length. Treat those two runs as diagnostics.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
