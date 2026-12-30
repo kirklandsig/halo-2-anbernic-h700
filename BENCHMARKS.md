@@ -618,6 +618,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1522 Measure draw preparation (diagnostic) | 29.57 | 1,060 of 2,309 | 51.85 ms | 76.76 ms | 49 | 24.32 fps | 58 |
 | A1524 Sample individual draw stages (diagnostic) | 31.56 | 1,181 of 3,977 | 49.18 ms | 63.53 ms | 29 | 26.74 fps | 46 |
 | A1526 Identify shader inputs directly | 31.14 | 1,238 of 3,736 | 50.24 ms | 65.97 ms | 50 | 24.35 fps | 58 |
+| A1528 Pack vertex constants with each job | 29.01 | 1,621 of 3,192 | 53.51 ms | 63.96 ms | 134 | 21.77 fps | 59 |
+| A1530 Cache decoded vertex instructions | 29.59 | 1,652 of 3,431 | 54.04 ms | 71.82 ms | 147 | 23.44 fps | 60 |
+| A1532 Shorten vertex constant addressing | 29.98 | 1,449 of 3,360 | 53.31 ms | 81.61 ms | 74 | 23.70 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -788,6 +791,18 @@ The game reused analysis only when the program matched through its final instruc
 A comparison by tank position, draw count and geometry gave a common weight of 296 frames. Average frame time was 32.16 ms for A1492 and 32.97 ms for A1526. The shortcut covered nearly every request, yet this comparison showed no improvement in frame time.
 
 A1522 and A1524 sampled different parts of draw preparation. In the slowest stretch clear of captures in A1524, the game prepared about 595 materials per frame and reused about 353 descriptors. Sampling adds work, and the tank routes varied in length. Treat those two runs as diagnostics.
+
+**How close is a 29.98 fps tank ride to a steady 30?** In A1532, 43% of the moving frames missed the 33.33 ms budget. During the slowest 60 firing frames clear of screen captures, the main thread alone used 37.21 ms per frame and exceeded budget on 52 frames. All 60 finished late. This test changed how 13 vertex programs read constants. The original and revised paths agreed on 87,426 checks.
+
+Three independent experiments used the same A1492 starting point. Each comparison groups firing frames by tank position, draw count and geometry. The available matches differ between rides.
+
+| Change | Matched frame weight | A1492 mean | Trial mean | Slowest 60 firing frames clear of captures |
+| --- | ---: | ---: | ---: | ---: |
+| A1528 Smaller copies | 241 | 32.33 ms | 33.38 ms | 24.04 fps |
+| A1530 Reuse decoded instructions | 232 | 32.21 ms | 32.13 ms | 24.77 fps |
+| A1532 Shorter addressing | 477 | 31.89 ms | 33.03 ms | 23.70 fps |
+
+The A1530 cache served 83.47% of requests. Its small difference in mean time came with a larger share of late frames, rising from 28.2% to 31.0% in the matched sample. These results give us no reason to change the download.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
