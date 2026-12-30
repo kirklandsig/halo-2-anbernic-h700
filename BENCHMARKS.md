@@ -660,6 +660,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1606 Combine particle setup and submission | 30.07 | 1,396 of 3,247 | 51.77 ms | 71.51 ms | 98 | 22.91 fps | 60 |
 | A1608 Track direct shader uploads | 29.05 | 1,314 of 2,501 | 53.92 ms | 69.89 ms | 60 | 24.64 fps | 52 |
 | A1610 Replay queued vertex work on private copies | 29.40 | 1,889 of 4,003 | 52.92 ms | 74.12 ms | 80 | 23.06 fps | 57 |
+| A1612 Pack only the vertex attributes used by each batch | 26.78 | 2,967 of 3,749 | 58.47 ms | 81.10 ms | 203 | 20.56 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1043,6 +1044,12 @@ Across 205 sampled firing frames outside screen captures, we tested 33,655 jobs 
 The replay excluded 2,408 jobs that use a separate path for part of the shader. It also excludes individual vertices the game handles outside this queue. This result alone cannot establish that two passes can run independently.
 
 The replay adds overhead. Outside captures the slowest 60 consecutive firing frames averaged **24.64 fps**, with 56 late. We have yet to demonstrate a speedup.
+
+**Did smaller vertices improve the tank fight?** A1612 asked the linked OpenGL ES programs which parts of each vertex they used. It kept those values at full precision, packed them after the transform workers finished and sent the smaller records to the GPU. Of 134,144 batches, 132,873 used a smaller record. Across 319,260,545 vertices, the average fell from 120 to 104.33 bytes. The game sent 13.06% fewer vertex bytes, with 1,808 batches checked against the original attributes.
+
+Packing the vertices this way cost more time than it saved. We compared firing frames outside screen captures, matching position on the bridge, draw count and geometry. Across 59 groups with a common weight of 266, A1492 averaged 32.06 ms per frame and A1612 averaged 36.03 ms. The late share rose from 27.8% to 76.2%. Renderer CPU time rose from 27.29 to 33.10 ms. Matching only draw count and geometry gave 31.90 and 35.79 ms.
+
+A1612 averaged 26.64 fps while firing. The slowest 60 moving frames outside screen captures averaged 21.58 fps. The slowest 60 firing frames outside captures averaged 21.97 fps, with all 60 late. The trial stayed off the player build.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
