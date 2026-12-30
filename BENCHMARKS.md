@@ -662,6 +662,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1610 Replay queued vertex work on private copies | 29.40 | 1,889 of 4,003 | 52.92 ms | 74.12 ms | 80 | 23.06 fps | 57 |
 | A1612 Pack only the vertex attributes used by each batch | 26.78 | 2,967 of 3,749 | 58.47 ms | 81.10 ms | 203 | 20.56 fps | 59 |
 | A1614 Replay full and partial vertex programs | 28.80 | 1,982 of 3,745 | 54.07 ms | 75.95 ms | 66 | 24.92 fps | 57 |
+| A1616 Check single vertices against two sets of inherited values | 27.22 | 1,731 of 3,265 | 85.29 ms | 110.13 ms | 111 | 20.86 fps | 60 |
+| A1618 Track shared rendering state across passes | 29.43 | 1,740 of 3,535 | 53.36 ms | 81.37 ms | 77 | 23.39 fps | 58 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1057,6 +1059,14 @@ A1612 averaged 26.64 fps while firing. The slowest 60 moving frames outside scre
 In 190 sampled firing frames outside screen captures, 18 of 32,050 jobs produced different attributes across 10,452 vertices. Positions still matched. All 18 came from one rendering stage in 13 frames. Five jobs were culled. The remaining 13 accounted for 8,962 changed vertices and could have affected the picture. The ordinary jobs in the wider sample all matched, so testing only those would have missed the problem.
 
 The extra checks cost time. Outside screen captures, firing frames matched by tank position, draw count and geometry averaged 32.49 ms in A1492 and 33.29 ms in A1614, with a common weight of 262 frames. The slowest 60 consecutive firing frames in A1614 averaged 24.92 fps with 57 late. We kept current values for the displayed frames.
+
+**What happened when the game processed one vertex at a time?** A1616 replayed 701,319 individual vertices across 852 sampled frames. All matched the original position, attributes and fog when the replay used the previous frame's values for constants inherited from the opaque pass. The sample included 244,900 vertices in 172 firing frames outside screen captures. Using values from before the current opaque pass instead changed 237 vertices in that firing sample. The separate partial shader path still needs current values.
+
+The replay repeated each calculation on private copies, which made the sampled frames unusually slow. The slowest 60 firing frames averaged 20.86 fps with no screen captures in the interval. In a comparison matched by tank position, draw count and geometry, A1492 took 31.94 ms per frame and A1616 took 34.43 ms, with a common weight of 266. We kept the diagnostic code off the installed game.
+
+**Could two rendering stages run in parallel?** A1618 tracked 39 pieces of rendering state at pass boundaries across 902 sampled frames. Six changed during the opaque pass. The shader, texture and reset data changed again before the end of the frame. In all 179 firing samples outside captures, some of the reset and shader data had changed again by the start of the tenth stage. We need to isolate those writes before moving the work to a different core. This check cannot detect every read or temporary write.
+
+The slowest 60 firing frames averaged 23.39 fps, including 11 frames during screen captures. The slowest 60 outside captures averaged 24.37 fps, with 58 late. The game thread used 37.82 ms of CPU time per frame in that interval, including 15.04 ms before the render phase and 22.78 ms from that point through the rest of the frame. It exceeded 33.33 ms on 54 frames. Across 75 groups of similar firing frames with a common weight of 275, A1492 averaged 31.86 ms and A1618 averaged 32.76 ms. Both A1616 and A1618 measured dependencies for future changes. Neither ran the passes in parallel.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
