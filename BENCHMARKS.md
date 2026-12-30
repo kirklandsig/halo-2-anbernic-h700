@@ -643,6 +643,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1572 Compare material setup on the game and vertex threads | 30.04 | 1,836 of 4,087 | 52.22 ms | 70.70 ms | 131 | 24.21 fps | 60 |
 | A1574 Prefetch the first and eleventh vertices in validated streams | 30.79 | 953 of 2,770 | 52.67 ms | 68.65 ms | 22 | 26.56 fps | 43 |
 | A1576 Time 26 parts of the simulation | 28.49 | 1,853 of 3,195 | 52.92 ms | 65.65 ms | 131 | 22.19 fps | 60 |
+| A1578 Move material setup to the vertex worker | 29.82 | 1,469 of 3,581 | 52.05 ms | 76.04 ms | 210 | 23.46 fps | 59 |
+| A1580 Sample game CPU time by draw command and vertex layout | 29.39 | 1,993 of 4,179 | 51.23 ms | 89.55 ms | 106 | 26.31 fps | 39 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -938,6 +940,18 @@ We compared firing frames outside screenshot captures at similar tank positions,
 | View preparation and drawing | 23.37 ms | 25.04 ms |
 
 The view alone used three quarters of the 33.33 ms budget in that slow stretch. Adding the simulation left about 1.1 ms for everything else on the game thread. These timings cover selected parts of the frame and include the cost of instrumentation.
+
+**What happened when the worker took over material setup?** In A1578 the worker completed **892,928 jobs** through its last full report. We checked 22,015 against the original code with no differences. The other 870,913 ran only on the worker.
+
+The slowest 60 consecutive moving frames included firing and no screenshots. They averaged **23.46 fps**. The game thread used 39.11 ms per frame, including 25.20 ms from the first draw onward. It exceeded 33.33 ms by itself on 59 of those frames.
+
+We matched firing frames outside captures by tank position, draw count and geometry. With 284 frames of common weight, A1492 used 19.76 ms of game CPU time from the first draw onward and A1578 used 20.46 ms. Total frame time rose from 32.21 to 33.23 ms. A second comparison grouped frames by pre-draw instruction count, draws and geometry, using two runs of the same reference build. With 361 frames of common weight, the two references took 32.46 and 32.60 ms per frame. A1578 took 33.90 ms. Moving those jobs did not improve frame time.
+
+**Which draws cost the most during heavy fighting?** A1580 sampled the game thread while it processed graphics commands and vertex streams. Away from screenshots, the slowest 60 consecutive moving frames averaged **24.68 fps** and all 60 were late. Requiring the tank to be firing moved the slowest stretch elsewhere. It averaged **26.40 fps**, with 53 late.
+
+Of 7,320 game thread samples in that firing stretch, 2,877 fell inside the two drawing paths. Two versions of the same four-vertex command accounted for 1,077 samples. That works out to roughly **5.15 ms per frame** on the game thread. This is the cost of the whole draw path for those commands. Only part of that time goes to reading the commands themselves.
+
+We discarded two incomplete profiling records. A short sample count also left a diagnostic counter one step behind. We checked the actual frame sequence independently against the display records, command counts and draw counts. All 4,000 moving frames outside screen captures passed those checks. Frame pacing uses the separate display timestamps.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
