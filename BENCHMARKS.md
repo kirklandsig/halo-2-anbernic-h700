@@ -679,6 +679,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1630 Move grouped particle transforms to the worker | 30.64 | 1,385 of 3,737 | 51.92 ms | 66.37 ms | 52 | 24.98 fps | 59 |
 | A1632 Write compact vertex colors directly | 30.67 | 1,228 of 3,501 | 50.67 ms | 79.18 ms | 41 | 24.63 fps | 52 |
 | A1634 Time the opaque pass | 29.55 | 1,675 of 3,841 | 53.28 ms | 68.30 ms | 84 | 24.59 fps | 59 |
+| A1636 Measure consecutive draw inputs | 30.31 | 1,086 of 2,731 | 52.13 ms | 66.55 ms | 57 | 26.21 fps | 58 |
+| A1638 Publish four transform jobs together | 30.76 | 1,324 of 3,999 | 51.34 ms | 76.10 ms | 28 | 26.24 fps | 45 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1121,6 +1123,14 @@ Matching firing frames by tank position, draw count and geometry outside capture
 **How busy are the four cores in a slow part of the fight?** We sampled each thread on the CubeXX and lined up the samples with complete moving frames. The slowest of 13 intervals clear of screenshots averaged 26.87 fps. The tank fired on all 51 frames and 45 ran late. The process used the equivalent of 2.65 cores over the surrounding 2.04 seconds. The game thread used 89% of one core, graphics submission 67%, the sound clock 62% and transforms 32%. The game thread needed 33.43 ms of CPU time per frame inside the sample. The busiest interval used 2.93 cores and averaged 31.10 fps. Overall CPU use alone does not tell us how long a frame will take.
 
 **Which part of drawing opaque objects takes the most time?** In A1634 we timed a random sample of calls in the opaque pass. The timers add work, so this run helps locate a cost. In the slowest 60 firing frames clear of screenshots we sampled 960 of 15,074 calls. After allowing for the cost of the timer reads, we estimate 7.11 ms of game-thread CPU time per frame inside geometry submission and 1.45 ms setting up individual parts. The unadjusted estimates were 7.87 and 2.21 ms. The game thread took 37.66 ms of CPU time per frame across those 60 frames and went over budget on 58. Across all four cores the process exceeded its combined 133.33 ms budget on three frames.
+
+**Can we send four jobs to the transform thread at once?** We measured 1,801 firing frames outside screen captures in A1636. On average, 268 of 380 submitted indexed draws per frame used a continuous range of source vertices. All 11,936 completed display records agreed on the number and order of drawing commands. A1636 sampled CPU times inside those commands, so its timings include that overhead.
+
+In A1638 the game thread announced every fourth completed job description. If the renderer needed a draw earlier, it could release that group immediately. Each draw still had to finish before the renderer used the result. The host and ARM stress tests each passed 100,003 jobs. On the CubeXX the last complete report covered 3,473,408 transforms. The game thread published 868,352 groups and the renderer requested early release 29,029 times. That cut the number of updates to the shared counter by **74.2%**. The renderer found 92,647 jobs unfinished on first inspection.
+
+**Did the tank fight get faster?** Matching firing frames outside captures by position, draw count and geometry gave 76 groups with a common weight of 245 frames. A1632 averaged 32.36 ms with 31.8% late and A1638 took 32.76 ms with 35.4% late. Matching only draw count and geometry increased the weight to 1,350 and gave 32.72 and 32.73 ms, respectively. The smaller number of handoffs gave no consistent speedup.
+
+A1638's slowest 60 firing frames away from captures averaged **28.05 fps**. The game thread used 33.89 ms of CPU time per frame and exceeded 33.33 ms on 22 of the 60. The process used 102.31 ms per frame across four cores and exceeded 133.33 ms once. The slowest 60 moving frames away from captures averaged 26.34 fps, with 53 late. These were development tests on the original RG CubeXX.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
