@@ -652,6 +652,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1590 Share matching audio filters and overlap input calculations | 29.02 | 1,853 of 3,487 | 54.60 ms | 72.56 ms | 90 | 24.80 fps | 59 |
 | A1592 Measure the cost of copying draw inputs | 28.91 | 1,840 of 3,531 | 52.85 ms | 82.19 ms | 184 | 23.49 fps | 57 |
 | A1594 Reorder nearby vertex ranges on the graphics worker | 29.41 | 1,890 of 3,824 | 51.36 ms | 69.59 ms | 107 | 22.61 fps | 60 |
+| A1596 Time possible splits in the tank draw sequence | 29.19 | 1,504 of 3,210 | 55.68 ms | 70.44 ms | 169 | 21.57 fps | 60 |
+| A1598 Time the individual rendering passes | 29.76 | 1,571 of 3,514 | 51.80 ms | 104.03 ms | 147 | 25.84 fps | 55 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -999,6 +1001,16 @@ One interval had two groups start and another had none, so the estimate applies 
 This worked for 30,624 of 464,272 candidate jobs through the last full report, just under 1% of all 3,211,264 vertex jobs. All 1,625 checks on the CubeXX agreed with the original path. Matching by work before the first draw, draw count and geometry gave 417 firing frames of common weight. Two runs of the control took 32.17 and 32.10 ms per frame. A1594 took 32.67 ms.
 
 The slowest 60 firing frames averaged **22.61 fps** without screen captures. The game thread used 40.52 ms per frame, including 16.88 ms before the first draw. It exceeded 33.33 ms in every frame. The worker change did too little to improve the tank fight.
+
+**Can Halo 2 prepare two parts of a frame at once?** A1596 timed the first draw identified by a combination of call site, texture mode, depth writes and blending. We kept frames that had a complete trace, fell outside screen captures and showed the tank moving and firing. Of 548 sampled frames, 406 met those conditions. The other traces could miss a change of drawing state, so they do not count toward the result.
+
+A draw selected from those traces left at least 8 ms of game-thread time on each side in 122 of 122 complete samples where that thread exceeded 33.33 ms. In the slowest stretch of 60 firing frames, all 16 samples qualified. They averaged 13.02 ms from the first draw to that point and another 13.45 ms through the display copy. The timing includes measurement overhead. We still need to know which values the later draws require from the earlier ones.
+
+**What did timing the rendering passes show?** A1598 measured the game thread at 39 points in the routine that draws a view. The control version of the routine matched the private build byte for byte, including all 215 references. The test added timing calls and compared graphics settings across pairs of frames. It kept all drawing on the original path.
+
+The tank ride averaged **29.76 fps**, but the slowest 60 frames while moving averaged **23.69 fps**. All 60 ran late. The slowest 60 while firing averaged **25.84 fps**, with 55 late. Neither stretch overlapped a screen capture. In the firing stretch the game thread took 35.35 ms per frame. The view took 21.73 ms, including 10.05 ms in render mode 3 and 4.67 ms in a later pass that sorts and draws records.
+
+Immediately after mode 3, the two parts of the view averaged 12.56 and 9.17 ms. Both took at least 8 ms in 53 of those 60 frames. That gives us a place to test sharing the load. Across 294 sampled pairs of moving and firing frames outside screen captures, vertex shader constants differed at that point in all 294. Texture bindings changed in 40. We cannot assume the second part can start with the previous frame's settings.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
