@@ -628,6 +628,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1542 Separate vertex handoff and draw state in memory | 30.20 | 1,469 of 3,750 | 54.03 ms | 101.82 ms | 66 | 22.35 fps | 58 |
 | A1544 Reuse texture layouts with fresh addresses and filters | 30.71 | 1,156 of 3,439 | 50.86 ms | 74.52 ms | 28 | 25.77 fps | 47 |
 | A1546 Allocate vertex index tables on demand | 29.71 | 1,715 of 3,625 | 49.80 ms | 62.03 ms | 84 | 23.96 fps | 59 |
+| A1548 Copy and replay full material inputs | 29.04 | 1,786 of 3,598 | 55.14 ms | 78.37 ms | 160 | 22.29 fps | 60 |
+| A1550 Capture smaller material records | 29.12 | 1,799 of 3,616 | 54.91 ms | 86.12 ms | 194 | 22.31 fps | 60 |
+| A1552 Repeat sampled material setup on the vertex worker | 29.13 | 2,374 of 4,493 | 52.48 ms | 93.36 ms | 111 | 23.56 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -848,6 +851,20 @@ We compared each trial with A1492 during moving fire, grouping frames by tank po
 | A1546 Index tables on demand | 179 | 32.28 ms | 32.57 ms | 30.4% | 33.3% |
 
 All three trials took longer on average in the matched samples. The public build is unchanged.
+
+**Can a second core prepare Halo 2 materials?** In A1552 the vertex worker reproduced 40,960 sampled material records with no reported mismatch. The main thread still prepared the real draw. This was a partial check of the handoff. The worker logged five complete batches of 8,192 checks, short of the eight required for this test. No player build uses this experiment.
+
+In A1550 a smaller record cut capture time to 6.51 microseconds on eligible calls, compared with 7.65 microseconds for the original setup. Only 18.1% of the samples qualified. After counting the time spent on rejected requests, the estimate was **1.40 ms of extra work per 1,000 requests** before queuing. All 20,056 replay comparisons matched.
+
+We measured moving fire away from screenshots, matching each trial separately with A1492 by tank position, draw count and geometry. Each trial includes extra checks.
+
+| Experiment | Matched frame weight | A1492 mean | Trial mean | A1492 late | Trial late |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A1548 Full inputs | 199 | 33.39 ms | 34.27 ms | 42.2% | 50.2% |
+| A1550 Smaller records | 333 | 31.46 ms | 32.82 ms | 24.2% | 35.9% |
+| A1552 Worker comparison | 130 | 31.97 ms | 32.81 ms | 24.0% | 36.6% |
+
+During the slowest 60 consecutive firing frames clear of screenshots in A1552, the game thread used 14.66 ms of CPU time before drawing and 24.13 ms from drawing onward. It exceeded the 33.33 ms budget on all 60 frames. Frame intervals and game thread CPU time cover different boundaries.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
