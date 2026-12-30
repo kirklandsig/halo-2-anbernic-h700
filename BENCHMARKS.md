@@ -625,6 +625,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1536 Batch short audio loops | 30.06 | 1,773 of 4,092 | 51.34 ms | 87.95 ms | 112 | 22.82 fps | 60 |
 | A1538 Skip unused texture stages in material checks | 30.27 | 1,408 of 3,694 | 50.21 ms | 81.35 ms | 30 | 25.53 fps | 54 |
 | A1540 Check vertex index limits in groups | 30.73 | 1,152 of 3,319 | 50.22 ms | 72.48 ms | 40 | 25.78 fps | 56 |
+| A1542 Separate vertex handoff and draw state in memory | 30.20 | 1,469 of 3,750 | 54.03 ms | 101.82 ms | 66 | 22.35 fps | 58 |
+| A1544 Reuse texture layouts with fresh addresses and filters | 30.71 | 1,156 of 3,439 | 50.86 ms | 74.52 ms | 28 | 25.77 fps | 47 |
+| A1546 Allocate vertex index tables on demand | 29.71 | 1,715 of 3,625 | 49.80 ms | 62.03 ms | 84 | 23.96 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -831,6 +834,20 @@ A1538 avoided more than six million comparisons of unused texture stages across 
 | A1540 Vertex scan, inactive | 203 | 32.57 ms | 32.56 ms | 37.2% | 31.6% |
 
 Neither result supports changing the download.
+
+**Did smaller index tables speed up the tank fight?** A1546 cut the space reserved for index data from 14.88 MiB to 2.36 MiB at the last full report. These figures cover the table contents only. We recorded 3,098 successful checks and no allocation failures. Frame times stayed above the 30 fps budget during heavy fire. In the slowest 60 firing frames clear of screenshots, the game thread averaged 38.90 ms and exceeded 33.33 ms on 57 frames.
+
+In A1544 the texture test reused 3,014,575 layouts and matched the original sampler in all 63,230 checks. During the slowest 60 frames of moving fire, the game thread took 35.85 ms per frame and missed the 33.33 ms budget on its own 39 times. None of those frames overlapped a screenshot.
+
+We compared each trial with A1492 during moving fire, grouping frames by tank position, draw count and geometry and excluding screenshots. Each comparison has its own set of matches.
+
+| Change | Matched frame weight | A1492 mean | Trial mean | A1492 late | Trial late |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A1542 Draw command layout | 308 | 32.17 ms | 32.33 ms | 28.9% | 29.0% |
+| A1544 Texture layout reuse | 436 | 32.27 ms | 32.95 ms | 31.7% | 37.2% |
+| A1546 Index tables on demand | 179 | 32.28 ms | 32.57 ms | 30.4% | 33.3% |
+
+All three trials took longer on average in the matched samples. The public build is unchanged.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
