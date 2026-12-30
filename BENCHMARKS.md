@@ -650,6 +650,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1586 Check vertex bounds during remapping | 30.78 | 1,397 of 3,756 | 51.45 ms | 75.17 ms | 75 | 23.57 fps | 57 |
 | A1588 Interleave vertex streams in groups of eight | 28.93 | 1,961 of 3,588 | 52.53 ms | 68.36 ms | 51 | 24.32 fps | 57 |
 | A1590 Share matching audio filters and overlap input calculations | 29.02 | 1,853 of 3,487 | 54.60 ms | 72.56 ms | 90 | 24.80 fps | 59 |
+| A1592 Measure the cost of copying draw inputs | 28.91 | 1,840 of 3,531 | 52.85 ms | 82.19 ms | 184 | 23.49 fps | 57 |
+| A1594 Reorder nearby vertex ranges on the graphics worker | 29.41 | 1,890 of 3,824 | 51.36 ms | 69.59 ms | 107 | 22.61 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -985,6 +987,18 @@ In the slowest 60 firing frames outside captures, A1588 averaged **24.53 fps** w
 With similar tank position, draws and geometry, 253 firing frames per run took 32.96 ms on A1492 and 33.13 ms on A1590. Matching by work before the first draw, draws and geometry gave 372 frames per run. The controls took 32.62 and 32.62 ms. A1590 took 33.36 ms.
 
 The slowest 60 consecutive moving frames averaged **23.13 fps**. The slowest 60 while moving and firing averaged **24.80 fps**. Neither window overlapped a screen capture. In the firing window, the game thread used 37.70 ms per frame and exceeded 33.33 ms on 59 frames.
+
+**Can we move more of the renderer off the game thread?** A1592 measured the cost of copying draw inputs earlier. It copied a sample of the device state, vertex layouts, index arrays and vertex ranges while the game still drew every frame normally. This adds overhead, so the run measures feasibility.
+
+Across the slowest 60 moving and firing frames outside screen captures, the game thread used 38.43 ms per frame. It exceeded 33.33 ms in all 60. There were 34,755 stream draws in the corresponding groups. Of 2,108 sampled draws, 2,019 fit the 64 KiB packet limit. Scaling the measured copies to that workload gives about 5.48 MB per frame, including 2.81 MB of state and layout. The copy would take an estimated **5.03 ms per frame** after subtracting timer overhead.
+
+One interval had two groups start and another had none, so the estimate applies to the full window. It excludes oversized packets, texture lifetimes and the cost of sending work to another thread. The window averaged **24.78 fps**, with 59 frames late. The 23.49 fps window in the table includes screen captures.
+
+**Can the graphics worker put vertices back into draw order?** A1594 copied nearby vertex ranges into a private buffer so the game could reuse its memory immediately. The worker restored the original order before decoding. The test matched the reference in 73,728 cases on each of the PC and emulated ARM, including checks that overwrote the source before decode.
+
+This worked for 30,624 of 464,272 candidate jobs through the last full report, just under 1% of all 3,211,264 vertex jobs. All 1,625 checks on the CubeXX agreed with the original path. Matching by work before the first draw, draw count and geometry gave 417 firing frames of common weight. Two runs of the control took 32.17 and 32.10 ms per frame. A1594 took 32.67 ms.
+
+The slowest 60 firing frames averaged **22.61 fps** without screen captures. The game thread used 40.52 ms per frame, including 16.88 ms before the first draw. It exceeded 33.33 ms in every frame. The worker change did too little to improve the tank fight.
 
 ### What changed the first draw time in the Metropolis tank fight?
 

@@ -12,7 +12,7 @@
 
 ## How fast is Halo 2 on the RG CubeXX?
 
-**Can Halo 2 hold 30 fps in combat?** The [Metropolis tank fight](BENCHMARKS.md#does-loading-the-combat-shader-early-keep-halo-2-at-30-fps) averaged **29.02 fps while moving** in A1590. Of 3,487 frames, 1,853 ran late. The slowest 60 consecutive firing frames averaged **24.80 fps**, with 59 late and no screen captures. These are private device tests. The [Cairo Station boarding fight](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) averaged **30.56 fps** in A1503. The slowest five seconds fell to **24.31 fps**. Of 1,841 frames, 673 ran late, including 94 in a row.
+**Can Halo 2 hold 30 fps in combat?** The [Metropolis tank fight](BENCHMARKS.md#does-loading-the-combat-shader-early-keep-halo-2-at-30-fps) averaged **29.41 fps while moving** in A1594. Of 3,824 frames, 1,890 ran late. The slowest 60 consecutive firing frames averaged **22.61 fps**. All 60 missed the deadline, with no screen captures in that stretch. This was a private test. The [Cairo Station boarding fight](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) averaged **30.56 fps** in A1503. The slowest five seconds fell to **24.31 fps**. Of 1,841 frames, 673 ran late, including 94 in a row.
 
 [Delta Halo at the first battle](BENCHMARKS.md#can-halo-2-hold-30-fps-in-the-first-delta-halo-battle) averaged **30.64 fps in busy views of the ruins entrance** in A1527. With 160 or more draws, 61 of 174 frames missed the deadline. The slowest 60 consecutive frames facing the entrance averaged **29.18 fps**, even away from screen captures.
 
