@@ -665,6 +665,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1616 Check single vertices against two sets of inherited values | 27.22 | 1,731 of 3,265 | 85.29 ms | 110.13 ms | 111 | 20.86 fps | 60 |
 | A1618 Track shared rendering state across passes | 29.43 | 1,740 of 3,535 | 53.36 ms | 81.37 ms | 77 | 23.39 fps | 58 |
 | A1622 Run the A1492 executable at 320 x 240 | 30.53 | 1,096 of 3,053 | 52.75 ms | 77.14 ms | 50 | 24.52 fps | 55 |
+| A1626 Repeat the 480 x 360 control | 28.86 | 1,732 of 3,350 | 54.44 ms | 80.96 ms | 363 | 22.33 fps | 60 |
+| A1624 Look for adjacent sprite packets | 28.49 | 1,349 of 2,452 | 56.38 ms | 70.07 ms | 103 | 23.04 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1083,6 +1085,12 @@ The slowest 60 firing frames averaged 23.39 fps, including 11 frames during scre
 The slowest intervals occurred in different places. The one at 320 x 240 averaged 342 draws per frame against 303 at 480 x 360. For the last two rows we excluded screen captures and grouped by tank position, draw count and geometry. The 62 shared groups carried a common weight of 250 frames per run. Matching just draw count and geometry raised the weight to 1,096 and changed the result to 31.56 ms at 480 x 360 and 31.94 ms at 320 x 240. We kept the usual resolution.
 
 **Can the game use more of the four cores?** During the slowest 60 firing frames at 320 x 240, the process used 105.99 ms of CPU time per frame across all threads, equivalent to about 2.60 cores at the observed frame rate. The main thread alone used 36.93 ms per frame. It exceeded the 33.33 ms budget 39 times. In six frames the process also exceeded the 133.33 ms total available on four cores at 30 fps. These totals show why it is worth looking for independent tasks. They do not show how much work can safely overlap.
+
+**Did the resolution result repeat?** We ran the same program at 480 x 360 again in A1626. The two regular runs and one at 320 x 240 covered different parts of the bridge under fire. The worst 60 firing frames outside captures averaged 303, 342 and 428 draws respectively. In A1626 the game thread used 40.72 ms of CPU time per frame in those 60 frames. It exceeded 33.33 ms on all 60.
+
+Matching all three runs by position, draw count and geometry gave 35 common groups with a weight of 155 frames per run. At 480 x 360, A1492 took 32.42 ms per frame and A1626 took 32.37 ms. At 320 x 240, A1622 took 31.14 ms. The late shares were 28.6%, 29.7% and 21.0%, respectively. The smaller viewport saved about 1.3 ms in that sample. When we dropped position from the match, the weight rose to 860 and the 320 x 240 run fell between the two controls. Reducing resolution helped in some scenes and left the slowest fighting well below 30 fps.
+
+**Can neighboring particles share a draw?** In A1624 the renderer looked for consecutive packets that shared the same material and shader. All 1,638,400 decisions in the last complete sample found one packet at a time. The game ended each submission before the next packet arrived. This explains why grouping inside that part of the renderer saved no work.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
