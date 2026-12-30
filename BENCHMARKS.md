@@ -656,6 +656,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1598 Time the individual rendering passes | 29.76 | 1,571 of 3,514 | 51.80 ms | 104.03 ms | 147 | 25.84 fps | 55 |
 | A1600 Check values carried between passes | 29.51 | 1,464 of 3,188 | 52.42 ms | 74.68 ms | 59 | 23.77 fps | 58 |
 | A1602 Time drawing routines and particle effects | 29.19 | 1,622 of 3,213 | 53.15 ms | 65.01 ms | 106 | 23.01 fps | 60 |
+| A1604 Trace later reads of vertex constants | 30.46 | 933 of 2,682 | 49.91 ms | 99.53 ms | 20 | 26.84 fps | 48 |
+| A1606 Combine particle setup and submission | 30.07 | 1,396 of 3,247 | 51.77 ms | 71.51 ms | 98 | 22.91 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1023,6 +1025,12 @@ The slowest 60 firing frames averaged **23.77 fps**. Eleven frames overlapped sc
 **How much time do particles take in the tank fight?** A1602 timed groups of drawing calls on the game thread every fourth frame. Across 517 samples while moving and firing outside screen captures, the main draw routine in render mode 3 averaged 8.59 ms. Particle rendering in a later pass averaged another 3.28 ms. Those times include the work each routine calls and some measurement overhead.
 
 The slowest 60 firing frames included 11 frames during screen captures. Even outside captures, we found 60 consecutive firing frames that averaged **23.20 fps**. On the 15 sampled frames in that stretch, the game thread averaged 40.59 ms. The main mode 3 draw routine took 10.12 ms and the particle routine took 4.93 ms. Together they account for about 37% of the game thread's time. Rendering order, effects and game speed stayed on the original path.
+
+**Which values could affect a later draw?** A1604 followed changes to vertex shader constants up to the end of render mode 3. In all 1,761 firing frames away from screen captures, the first potential reader was in mode 7. Two rows, 19 and 20, still had the same values when a shader named them directly. Some draws select rows indirectly and some use a separate draw path. We need to check for new uploads before reusing these values. This run also covered a shorter tank ride than A1606.
+
+**Did combining two particle routines help?** A1606 combined the code that prepares a particle with the code that submits it. The original and combined routines produced the same results in 131,072 synthetic comparisons. During the ride the game submitted 1,722,634 sprites. Away from screen captures the slowest 60 consecutive firing frames averaged **25.23 fps** and 58 ran late.
+
+For a closer comparison we grouped firing frames by tank position in two-unit bins, draw count in tens and geometry count in groups of 50. At a common weight of 319 frames per run, mean frame time rose from 32.73 ms in A1492 to 33.40 ms in A1606. The share of late frames rose from 33.9% to 39.9%. Matching only draws and geometry gave the same direction across a larger sample. We kept the original particle path.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
