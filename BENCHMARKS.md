@@ -623,6 +623,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1532 Shorten vertex constant addressing | 29.98 | 1,449 of 3,360 | 53.31 ms | 81.61 ms | 74 | 23.70 fps | 60 |
 | A1534 Walk physics queries with an explicit stack | 30.39 | 1,325 of 3,588 | 51.73 ms | 66.81 ms | 69 | 24.98 fps | 52 |
 | A1536 Batch short audio loops | 30.06 | 1,773 of 4,092 | 51.34 ms | 87.95 ms | 112 | 22.82 fps | 60 |
+| A1538 Skip unused texture stages in material checks | 30.27 | 1,408 of 3,694 | 50.21 ms | 81.35 ms | 30 | 25.53 fps | 54 |
+| A1540 Check vertex index limits in groups | 30.73 | 1,152 of 3,319 | 50.22 ms | 72.48 ms | 40 | 25.78 fps | 56 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -816,6 +818,19 @@ We tested two changes independently against A1492. Each comparison groups firing
 | A1536 Audio loop batching | 272 | 31.59 ms | 32.34 ms | 24.5% | 31.3% |
 
 The physics comparison preserved the order of 341,141 results in 131,118 ARM queries. The mixer produced identical samples and playback state across 65,536 test calls. Neither change showed a clear reduction in frame time. Both remain private experiments.
+
+**How much did the new vertex check help in Metropolis?** The tank ride averaged 30.73 fps, but the game never reached the new scan. Draws without indices take a separate path. For indexed draws, the game can skip the scan when every possible 16-bit index fits. The test build logs the first scan. We verified the full recording and found no such report. The ride shows how much results can vary between runs.
+
+The slowest 60 firing frames in A1540 averaged 25.78 fps, clear of screen captures. The game thread alone used 35.03 ms per frame on average and exceeded the 33.33 ms budget on 41 of those frames.
+
+A1538 avoided more than six million comparisons of unused texture stages across the run. All 29,478 sampled checks agreed. For each build we matched firing frames with A1492 by tank position, draw count and geometry, excluding screen captures. The matched samples differ between rides.
+
+| Change | Matched frame weight | A1492 mean | Trial mean | A1492 late | Trial late |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A1538 Texture stage checks | 302 | 31.70 ms | 32.50 ms | 27.7% | 31.9% |
+| A1540 Vertex scan, inactive | 203 | 32.57 ms | 32.56 ms | 37.2% | 31.6% |
+
+Neither result supports changing the download.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
