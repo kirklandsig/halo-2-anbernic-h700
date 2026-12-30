@@ -603,6 +603,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1500 Let the worker read verified vertex streams directly | 28.66 | 2,120 of 3,901 | 53.94 ms | 76.45 ms | 275 | 22.02 fps | 60 |
 | A1502 Sample checks on unchanged vertex data | 29.32 | 1,978 of 4,280 | 53.47 ms | 75.88 ms | 136 | 22.65 fps | 60 |
 | A1504 Process independent audio filters in parallel | 31.26 | 1,109 of 3,625 | 51.27 ms | 99.80 ms | 135 | 21.38 fps | 60 |
+| A1506 Group vertex reads and reuse drawing state | 28.90 | 1,126 of 2,139 | 54.21 ms | 61.71 ms | 50 | 22.36 fps | 58 |
+| A1508 Measure CPU stalls on the A1492 path | 29.93 | 1,060 of 2,576 | 52.97 ms | 74.23 ms | 94 | 24.66 fps | 58 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -751,6 +753,10 @@ The comparison depends on which fights we can match. With position, draws and ge
 **Did splitting the audio work improve the tank fight?** A1504 used a second CPU core for independent filters while preserving the order in which sounds mix. A separate ARM test matched output and filter state on 33,299 audio buses. On the CubeXX, 3,083 checks of 658,941 accepted results matched through the last complete report. The mixer had to wait for the extra worker in 14,229 of 63,483 groups.
 
 With screen captures excluded, the slowest 60 firing frames averaged 25.21 fps. The game thread took 36.31 ms per frame there and exceeded the 33.33 ms budget 42 times. In A1492, the slowest firing stretch at almost the same spot averaged 26.74 fps. Matching position, draws and geometry across the ride gave 390 firing frames of common weight per build. A1492 took 32.00 ms per frame and A1504 took 32.12 ms. The extra worker did not improve frame pacing.
+
+**What still slows the tank fight?** A1506 grouped vertex reads, reused unchanged shader constants and took a shorter path for simple textures. It avoided copying 381 MB of constants over the run. The slowest 60 firing frames outside screen captures averaged 25.71 fps, with 54 late. Comparing firing frames in the same position, draw count and geometry ranges gave only 114 frames of common weight per build. A1492 took 32.37 ms per frame and A1506 took 31.78 ms. Matching only draws and geometry covered 877 frames of common weight and reversed the result, 32.33 versus 33.10 ms. The evidence for a speedup is inconclusive.
+
+A1508 recorded CPU stalls on the A1492 rendering path. Outside screen captures, firing averaged 30.12 fps, but 684 of 1,693 frames still missed 33.33 ms. In the slowest stretch of 60 moving frames, the tank fired in 47 frames and the game thread exceeded 33.33 ms in 59. It averaged 16.50 ms before the first draw and 22.19 ms after it. The render thread ran in parallel and used 25.06 ms per frame. During the drawing phase of those 60 frames, the game thread averaged 10.01 million cycles waiting on data loads and 4.50 million on instruction fetches. These counters can overlap and do not predict the savings from any one change.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
