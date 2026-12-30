@@ -439,6 +439,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1453 Share room effect calculations for matching channels | 57 of 59 | 390 | 30.74 | 20.97 / 25.87 | 695 of 1,850 | 20 | 53.83 ms | 68.75 ms |
 | A1455 Correct the sound stream restart calculation | 59 of 59 | 715 | 30.27 | 22.90 / 25.46 | 731 of 1,824 | 77 | 52.50 ms | 82.31 ms |
 | A1503 Group vertex reads and renderer commands | 58 of 58 | 765 | 30.56 | 22.29 / 24.31 | 673 of 1,841 | 94 | 53.23 ms | 68.07 ms |
+| A1631 Send grouped particle transforms to the worker | 59 of 59 | 791 | 30.76 | 19.77 / 25.91 | 653 of 1,850 | 50 | 54.60 ms | 81.46 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -553,6 +554,12 @@ A1455 returned to the original mixer and tested the [upstream sound stream corre
 **Did the Metropolis changes help at the Cairo boarding door?** A1503 completed the boarding test and recorded two checkpoints. The camera stayed within 30 degrees of the engagement in all 58 samples after the approach. The controller fired only at hostile targets. Of 765 frames with at least 300 draws, 326 ran late. The game thread alone exceeded 33.33 ms on 92 of the 122 frames in the slowest five seconds. That stretch averaged 24.31 fps, down from 25.46 in A1455.
 
 The renderer grouped 2,099,788 of 2,752,512 commands through the last complete report. We compared A1455 and A1503 in five-second sections with similar draw and geometry counts. At a common weight of 584 frames per run, frame time fell from 33.94 to 33.43 ms. Grouping by draws and geometry alone gave a common weight of 743 and reversed the result, from 32.91 to 33.68 ms. We saw no consistent improvement.
+
+**Do the Metropolis particle changes help at the Cairo boarding door?** A1631 recorded two more checkpoints after the starting save. All 59 view samples after the approach stayed within 30 degrees of the fight. The controller fired only at hostiles. Through the last complete particle report the worker took 57,034 groups with 2,634,784 vertices. The 591 checks agreed. The game thread handled another 309 groups.
+
+The slowest five seconds rose from 24.31 fps in A1503 to 25.91 fps in A1631. Across those 130 frames in A1631 the game thread took 34.09 ms of CPU time per frame and exceeded 33.33 ms on 75 frames. The longest run of missed deadlines fell from 3.96 to 2.01 seconds. The worst single frame grew from 68.07 to 81.46 ms.
+
+The result changed with the match. Grouping by draws and geometry gave a common weight of 684 frames per run. Frame time fell from 33.08 to 32.57 ms. Grouping by five-second sections of the fight as well, with wider draw and geometry ranges, gave a weight of 555 and frame time rose from 32.36 to 33.34 ms. The time the game thread spent on rendering fell in both comparisons, but the total frame time showed no consistent gain.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
@@ -670,6 +677,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1620 Calculate four corners together | 29.99 | 1,416 of 3,418 | 52.24 ms | 70.89 ms | 35 | 24.82 fps | 55 |
 | A1628 Group consecutive particles by material | 30.41 | 1,373 of 3,709 | 50.17 ms | 79.21 ms | 39 | 25.75 fps | 55 |
 | A1630 Move grouped particle transforms to the worker | 30.64 | 1,385 of 3,737 | 51.92 ms | 66.37 ms | 52 | 24.98 fps | 59 |
+| A1632 Write compact vertex colors directly | 30.67 | 1,228 of 3,501 | 50.67 ms | 79.18 ms | 41 | 24.63 fps | 52 |
+| A1634 Time the opaque pass | 29.55 | 1,675 of 3,841 | 53.28 ms | 68.30 ms | 84 | 24.59 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1104,6 +1113,14 @@ We grouped firing frames outside screen captures by tank position, draw count an
 **Where was the CPU time going?** During a 6.13-second sample in A1630, the game thread used 94% of one core, graphics submission 88%, transforms 40% and the audio clock 40%. Together with the driver and other threads, the process used the equivalent of 2.81 cores. Inside that sample, 198 complete moving frames averaged 33.06 fps. The tank fired on 132 frames and 26 frames ran late. No screenshot overlapped the sample.
 
 The hardest sustained firing came later. Across those 60 frames the main thread alone took 36.58 ms of CPU time per frame, including 15.86 ms before rendering and 20.72 ms after rendering began. The main thread exceeded the 33.33 ms budget 48 times. The entire process exceeded 133.33 ms across all four cores twice. Both the time on the main thread and the amount of total work matter for sustained 30 fps.
+
+**Does writing vertex colors straight into graphics memory help?** In A1632 the transform worker wrote 243,654,341 vertices directly into the existing 104-byte graphics format in 3,224,919 of the first 3,538,944 jobs. A separate ARM test covered 131,328 vertices. The largest error over 1,050,624 color components in the unit range was 0.00024414. Position and texture coordinates stayed at full precision. The game kept the original path for checks and for draws that needed a complete CPU copy.
+
+Matching firing frames by tank position, draw count and geometry outside captures gave 74 shared groups with a common weight of 240 frames per run. Frame time fell from 32.93 ms in A1630 to 32.27 ms in A1632. Late frames accounted for 35.3% and 35.6%, respectively. Matching only draws and geometry increased the weight to 1,508 and gave 33.11 and 32.45 ms, with 39.7% and 35.4% late. The slowest 60 firing frames outside captures averaged 26.71 fps in A1632, but these frames averaged 281 draws against 351 in A1630.
+
+**How busy are the four cores in a slow part of the fight?** We sampled each thread on the CubeXX and lined up the samples with complete moving frames. The slowest of 13 intervals clear of screenshots averaged 26.87 fps. The tank fired on all 51 frames and 45 ran late. The process used the equivalent of 2.65 cores over the surrounding 2.04 seconds. The game thread used 89% of one core, graphics submission 67%, the sound clock 62% and transforms 32%. The game thread needed 33.43 ms of CPU time per frame inside the sample. The busiest interval used 2.93 cores and averaged 31.10 fps. Overall CPU use alone does not tell us how long a frame will take.
+
+**Which part of drawing opaque objects takes the most time?** In A1634 we timed a random sample of calls in the opaque pass. The timers add work, so this run helps locate a cost. In the slowest 60 firing frames clear of screenshots we sampled 960 of 15,074 calls. After allowing for the cost of the timer reads, we estimate 7.11 ms of game-thread CPU time per frame inside geometry submission and 1.45 ms setting up individual parts. The unadjusted estimates were 7.87 and 2.21 ms. The game thread took 37.66 ms of CPU time per frame across those 60 frames and went over budget on 58. Across all four cores the process exceeded its combined 133.33 ms budget on three frames.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
