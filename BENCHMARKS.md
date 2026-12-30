@@ -658,6 +658,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1602 Time drawing routines and particle effects | 29.19 | 1,622 of 3,213 | 53.15 ms | 65.01 ms | 106 | 23.01 fps | 60 |
 | A1604 Trace later reads of vertex constants | 30.46 | 933 of 2,682 | 49.91 ms | 99.53 ms | 20 | 26.84 fps | 48 |
 | A1606 Combine particle setup and submission | 30.07 | 1,396 of 3,247 | 51.77 ms | 71.51 ms | 98 | 22.91 fps | 60 |
+| A1608 Track direct shader uploads | 29.05 | 1,314 of 2,501 | 53.92 ms | 69.89 ms | 60 | 24.64 fps | 52 |
+| A1610 Replay queued vertex work on private copies | 29.40 | 1,889 of 4,003 | 52.92 ms | 74.12 ms | 80 | 23.06 fps | 57 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1031,6 +1033,16 @@ The slowest 60 firing frames included 11 frames during screen captures. Even out
 **Did combining two particle routines help?** A1606 combined the code that prepares a particle with the code that submits it. The original and combined routines produced the same results in 131,072 synthetic comparisons. During the ride the game submitted 1,722,634 sprites. Away from screen captures the slowest 60 consecutive firing frames averaged **25.23 fps** and 58 ran late.
 
 For a closer comparison we grouped firing frames by tank position in two-unit bins, draw count in tens and geometry count in groups of 50. At a common weight of 319 frames per run, mean frame time rose from 32.73 ms in A1492 to 33.40 ms in A1606. The share of late frames rose from 33.9% to 39.9%. Matching only draws and geometry gave the same direction across a larger sample. We kept the original particle path.
+
+**What does the first draw after mode 3 need?** A1608 tracked the values the game uploaded directly to the vertex shader. In 1,595 firing frames outside screen captures the game uploaded row 19 again before that draw. Row 20 remained a possible dependency in all 1,595 frames and matched its value after mode 3 in the previous frame. Some draws choose additional rows by index, so watching the fixed row numbers alone cannot tell us what the shader uses.
+
+**Could the game start those later draws earlier?** In A1610 the vertex worker replayed a sample of queued jobs. First it had to reproduce each original vertex byte for byte. It then tried two alternatives for values changed during mode 3 that still appeared unchanged when the game queued the job. We excluded later direct uploads. Only the original output reached the screen.
+
+Across 205 sampled firing frames outside screen captures, we tested 33,655 jobs and 466,207 vertices. Values from the start of mode 3 changed 159,879 vertices, all in material or other attributes. Positions matched. Substituting values from the end of mode 3 in the preceding frame changed **zero** tested vertices, even though the inputs differed in 25,989 jobs.
+
+The replay excluded 2,408 jobs that use a separate path for part of the shader. It also excludes individual vertices the game handles outside this queue. This result alone cannot establish that two passes can run independently.
+
+The replay adds overhead. Outside captures the slowest 60 consecutive firing frames averaged **24.64 fps**, with 56 late. We have yet to demonstrate a speedup.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
