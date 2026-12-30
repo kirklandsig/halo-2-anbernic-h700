@@ -444,6 +444,9 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1649 Write packed colors directly from the worker | 60 of 60 | 562 | 31.64 | 20.76 / 22.93 | 561 of 1,903 | 48 | 54.02 ms | 82.32 ms |
 | A1651 Send medium transforms to a second worker | 57 of 57 | 967 | 30.16 | 21.94 / 23.52 | 700 of 1,815 | 112 | 53.78 ms | 64.72 ms |
 | A1653 Give the second worker groups of up to 16 draws | 61 of 61 | 877 | 29.87 | 22.22 / 23.58 | 750 of 1,797 | 102 | 55.07 ms | 78.79 ms |
+| A1655 Sample the game thread on both sides of the first draw | 60 of 60 | 722 | 30.60 | 22.40 / 24.17 | 692 of 1,844 | 81 | 52.34 ms | 73.24 ms |
+| A1657 Measure source packets and waits for the sound mixer | 58 of 58 | 681 | 30.18 | 21.24 / 24.91 | 708 of 1,816 | 72 | 53.99 ms | 73.81 ms |
+| A1659 Decode independent voices in parallel | 53 of 59 | 122 | 30.95 | 22.51 / 25.07 | 647 of 1,864 | 71 | 54.71 ms | 73.44 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -583,6 +586,14 @@ A1653 let the first worker assign groups of up to 16 draws. The second worker ha
 
 The slowest five seconds rose from 22.93 fps in A1649 to 23.52 and 23.58 fps. The two new runs also saw more frames with at least 300 draws. Grouping A1649 and A1653 by draw count and geometry gave a common weight of 974 frames. Mean frame time went from 32.94 to 33.46 ms and the share over budget rose from 36.7% to 42.6%. In the slowest five seconds of A1653, game-thread CPU time alone exceeded 33.33 ms on 67 of 118 frames. We kept the installed build.
 
+**Where did the game thread spend the extra time?** In the slowest five seconds of A1655 the game thread used 35.28 ms per frame. It spent 16.36 ms before the first draw and 18.92 ms after it. Frames that met 30 fps averaged 10.62 ms and 15.92 ms respectively. The game thread alone exceeded 33.33 ms on 84 of those 121 slow frames.
+
+In A1657 the game waited about 3.42 ms per frame to enter the sound mixer over the slowest five seconds. The sound clock handled 22.52 ms of mixing per frame in parallel. The 64 sampled sound clock blocks in that stretch averaged 45 active streams. About 43 had enough samples left to cover the block within their current packet. Processing streams took 47.6% of the measured mixing time. The next stage, including routing, took 48.2%.
+
+**Did decoding voices in parallel speed up Cairo?** A1659 gave a helper the sample decoding and interpolation for voices that could stay in one packet. The mixer applied the results in the original order. All 304,226 results through the last report were used, and 2,208 comparisons of the output and decoder state agreed. The mixer caught the helper before it finished on 4,466 of 18,279 batches.
+
+The slowest five seconds rose from 24.91 to 25.07 fps. Only 122 frames in A1659 had at least 300 draws, compared with 681 in A1657. We grouped frames by draw count, geometry and number of sound lock requests. With a common weight of 613 frames, mean time went from 33.78 to 33.91 ms. The time waiting to enter the mixer fell by about 0.10 ms. The installed build is unchanged.
+
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
 ### Does loading the combat shader early keep Halo 2 at 30 fps?
@@ -712,6 +723,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1652 Compare decoded mesh inputs in drawing order | 29.86 | 1,786 of 4,306 | 53.15 ms | 82.79 ms | 73 | 24.99 fps | 49 |
 | A1654 Send medium transforms to a second worker | 31.33 | 849 of 2,695 | 51.87 ms | 71.92 ms | 42 | 25.27 fps | 51 |
 | A1656 Send groups of transforms to the second worker | 30.86 | 1,271 of 3,828 | 52.00 ms | 70.76 ms | 56 | 24.49 fps | 57 |
+| A1658 Profile game CPU before and after the first draw | 31.00 | 1,227 of 3,844 | 52.89 ms | 90.18 ms | 71 | 23.60 fps | 54 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1186,6 +1198,10 @@ A1652 checked the input layout after decoding the first vertex block. In 2,875 f
 **What did the extra transform worker do on the bridge?** A1654 used the same approach as A1651 in Cairo. The second worker processed 158,716 of 2,949,120 jobs and all 1,129 checks matched. This ride covered a shorter section of the bridge than A1646. Matching firing frames outside screen captures by tank position in two-unit squares gave a common weight of 412 frames. Mean frame time went from 32.32 to 32.76 ms and the share of late frames rose from 30.3% to 37.7%.
 
 In A1656 the second worker handled groups of up to 16 jobs, as in A1653. It processed 439,363 of 2,981,888 transforms. All 2,226 checks agreed. The first worker had to wait for 2,654 of 35,165 groups. On the same two-unit grid, 678 firing frames by common weight took 30.80 ms in A1646 and 31.00 ms in A1656. The late share rose from 19.6% to 24.3%. Both full rides had 3,828 moving frames. A1656 missed the deadline 386 more times.
+
+**Could better CPU sharing help the tank fight?** A1658 averaged 23.86 fps in the slowest 60 consecutive firing frames outside screen captures. Mean CPU time on the game thread reached 36.82 ms per frame. Of that, 17.50 ms came before the first draw. Only one frame used more than 133.33 ms of combined process CPU time, the nominal capacity of four cores at 30 fps. Several parts of the frame depend on earlier results, so spare CPU capacity does not guarantee a 30 fps frame.
+
+The sampling run competed for hardware counters. We excluded instruction counts and used the independent game and process clocks. The table below includes capture overhead.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
