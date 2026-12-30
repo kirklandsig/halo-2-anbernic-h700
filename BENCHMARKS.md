@@ -661,7 +661,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1608 Track direct shader uploads | 29.05 | 1,314 of 2,501 | 53.92 ms | 69.89 ms | 60 | 24.64 fps | 52 |
 | A1610 Replay queued vertex work on private copies | 29.40 | 1,889 of 4,003 | 52.92 ms | 74.12 ms | 80 | 23.06 fps | 57 |
 | A1612 Pack only the vertex attributes used by each batch | 26.78 | 2,967 of 3,749 | 58.47 ms | 81.10 ms | 203 | 20.56 fps | 59 |
-| A1614 Replay full and partial vertex programs | 28.80 | 1,982 of 3,745 | 54.07 ms | 75.95 ms | 66 | 24.76 fps | 57 |
+| A1614 Replay full and partial vertex programs | 28.80 | 1,982 of 3,745 | 54.07 ms | 75.95 ms | 66 | 24.92 fps | 57 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
