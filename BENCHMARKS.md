@@ -440,6 +440,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1455 Correct the sound stream restart calculation | 59 of 59 | 715 | 30.27 | 22.90 / 25.46 | 731 of 1,824 | 77 | 52.50 ms | 82.31 ms |
 | A1503 Group vertex reads and renderer commands | 58 of 58 | 765 | 30.56 | 22.29 / 24.31 | 673 of 1,841 | 94 | 53.23 ms | 68.07 ms |
 | A1631 Send grouped particle transforms to the worker | 59 of 59 | 791 | 30.76 | 19.77 / 25.91 | 653 of 1,850 | 50 | 54.60 ms | 81.46 ms |
+| A1647 Combine triangle lists within one visible part | 59 of 59 | 1,117 | 29.88 | 23.31 / 24.79 | 755 of 1,800 | 73 | 53.06 ms | 73.77 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -560,6 +561,12 @@ The renderer grouped 2,099,788 of 2,752,512 commands through the last complete r
 The slowest five seconds rose from 24.31 fps in A1503 to 25.91 fps in A1631. Across those 130 frames in A1631 the game thread took 34.09 ms of CPU time per frame and exceeded 33.33 ms on 75 frames. The longest run of missed deadlines fell from 3.96 to 2.01 seconds. The worst single frame grew from 68.07 to 81.46 ms.
 
 The result changed with the match. Grouping by draws and geometry gave a common weight of 684 frames per run. Frame time fell from 33.08 to 32.57 ms. Grouping by five-second sections of the fight as well, with wider draw and geometry ranges, gave a weight of 555 and frame time rose from 32.36 to 33.34 ms. The time the game thread spent on rendering fell in both comparisons, but the total frame time showed no consistent gain.
+
+**Did combining triangle lists help at the boarding door?** A1647 used the same particle worker and sound code as A1631. It reached two more checkpoints after the starting save and all 59 view samples after the approach faced within 30 degrees of the fight. The last complete count showed 108,756 fewer list submissions out of 354,522. All 94,463,574 indices were delivered and 2,199 checks agreed.
+
+The fight had 1,117 frames with at least 300 draws, up from 791 in A1631. The slowest five seconds fell from 25.91 to 24.79 fps. During those 124 frames in A1647, game-thread CPU time averaged 35.65 ms and exceeded 33.33 ms on 78 frames. Across 1,507,328 attempts per run, the worker queue reported full 27,688 times in A1631 and 82,107 times in A1647.
+
+Matching by draw count gave a common weight of 1,182 frames and mean time went from 32.92 to 33.48 ms. Grouping by five-second sections, draw count and geometry gave a smaller weight of 401, with time going from 33.68 to 33.11 ms. Combining lists changes the amount of geometry work, so these comparisons have limits. The Cairo run showed no consistent speedup.
 
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
@@ -683,6 +690,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1638 Publish four transform jobs together | 30.76 | 1,324 of 3,999 | 51.34 ms | 76.10 ms | 28 | 26.24 fps | 45 |
 | A1640 Share unchanged shader constants | 31.04 | 1,149 of 3,848 | 51.39 ms | 67.36 ms | 34 | 26.21 fps | 38 |
 | A1642 Count compatible triangle lists | 29.54 | 1,545 of 3,368 | 53.93 ms | 88.07 ms | 134 | 21.80 fps | 60 |
+| A1644 Check whether scenery draws can run independently | 29.73 | 1,697 of 3,864 | 52.07 ms | 69.11 ms | 74 | 23.80 fps | 60 |
+| A1646 Combine triangle lists within one visible part | 31.89 | 885 of 3,828 | 51.67 ms | 75.42 ms | 19 | 25.84 fps | 49 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1141,6 +1150,12 @@ A1640 let queued work share copies of matching shader constants. That avoided co
 Matching firing frames by position, draw count and geometry outside captures gave a common weight of 144 frames. A1632 averaged 32.24 ms and A1640 took 33.47 ms. With draw count and geometry alone the common weight rose to 1,385, and the two times were 32.17 ms and 32.43 ms. The savings in copied bytes did not translate into faster frames.
 
 **Which draws could share a submission?** A1642 measured adjacent draws inside one visible part. The meter required consecutive commands, the same material state and no more than 1,536 indices in the combined list. Of 183 triangle-list calls per firing frame outside captures, an average of 75 met those conditions for merging with a previous call. In the slowest continuous 60 firing frames the estimate rose to 95 of 195. Triangle strips offered no such savings. These counts cover 2,162 firing frames. This test still submitted every original draw, and its timing includes the cost of recording them.
+
+**Did combining triangle lists help the tank fight?** In A1646 the game thread combined compatible lists within a single visible part, keeping the material, draw order and index sequence. At the last full count it had sent 851,974 of the original 1,481,671 list calls, a reduction of 42.50%. The renderer received all 250,554,198 indices. The build checked 2,560 combined lists on the handheld.
+
+A1632 ran late on 35.1% of moving frames and A1646 on 23.1%. We also compared firing frames away from screen captures. Matching the tank's position in two-unit squares gave a common weight of 1,267 frames. Mean frame time fell from 32.74 to 31.64 ms and game-thread CPU time from 30.40 to 29.03 ms. Matching the number of other graphics commands as well reduced the weight to 426 and the gain to 0.30 ms. In A1646 the game thread alone exceeded 33.33 ms on 25 of the slowest 60 consecutive firing frames. There is still work to do in heavy combat.
+
+**Could a worker submit scenery independently?** In A1644 we counted an average of 226 calls to the third drawing stage per firing frame outside captures. About 223 produced a complete group of commands. None also passed all four checks for opaque draws with depth testing and depth writes enabled and stencil disabled. That rules out moving these draws on the assumption that they can run in any order. A1644 includes the cost of taking those measurements.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
