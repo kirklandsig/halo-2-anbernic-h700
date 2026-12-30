@@ -637,6 +637,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1560 Process four positions together in two shaders | 30.33 | 1,631 of 4,005 | 50.16 ms | 70.98 ms | 54 | 24.97 fps | 54 |
 | A1562 Sample CPU work on both threads | 29.13 | 1,751 of 3,494 | 52.86 ms | 82.65 ms | 173 | 21.91 fps | 59 |
 | A1564 Combine four-vertex draws without locking the queue | 31.02 | 1,238 of 3,846 | 50.30 ms | 69.09 ms | 58 | 25.02 fps | 59 |
+| A1566 Count short draws inside each batch | 29.26 | 2,234 of 4,450 | 51.71 ms | 77.97 ms | 82 | 22.41 fps | 60 |
+| A1568 Repeat A1492 with the same executable and controls | 28.56 | 1,973 of 3,431 | 55.00 ms | 78.15 ms | 98 | 22.52 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -896,6 +898,14 @@ The heavier group spent an extra 6.49 ms before the first draw and 6.19 ms after
 **Did removing the lock help?** A1564 let the game thread extend a draw until the graphics thread claimed it. Through the last full report, 1,410,735 of 1,412,629 attempts succeeded. The other 1,894 went through the normal queue. Away from screenshots, 52 of the slowest 60 consecutive firing frames ran late and the game thread averaged 35.83 ms.
 
 Matching moving fire by tank position, draw count and geometry gave a common weight of 474 frames. Mean frame times were 31.80 ms in A1492 and 32.18 ms in A1564. Game thread CPU time from the first draw onward was almost identical at 19.38 and 19.37 ms. The higher overall frame rate relative to the diagnostic run does not establish a gain from removing the lock.
+
+**Can Halo 2 combine small draws earlier?** In A1566 the slowest 60 consecutive firing frames away from screenshot captures averaged **24.32 fps**. The game issued about 378 short four-vertex draws per frame. Each came in a separate batch of commands. Across 3,042 firing frames away from captures, no batch contained two such draws.
+
+The graphics queue already combined about 344 draws per frame in that slow stretch. The game thread still had to prepare them individually. It used 13.41 ms before the first draw and 24.85 ms from that point onward, averaging 38.26 ms in total. It exceeded 33.33 ms on 56 of the 60 frames.
+
+**How much can the same build vary?** A1492 averaged 31.87 fps while moving. A1568 ran the byte-identical executable with the same control script and averaged 28.56 fps. The worst 60 consecutive firing frames in the repeat took 2.66 seconds, with no screenshot captures. Every frame in that stretch missed the deadline.
+
+Matching moving fire by tank position, draw count and geometry gave a common weight of 202 frames. Mean frame times were **32.58 ms in A1492 and 32.06 ms in A1568**. The repeat missed 29.8% of deadlines in this smaller comparison versus 32.2% in the original. The order reversed when we matched by draw count and geometry alone. A single ride can give a misleading impression of a speed improvement.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
