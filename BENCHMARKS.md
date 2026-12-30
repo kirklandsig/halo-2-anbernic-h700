@@ -442,6 +442,8 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1631 Send grouped particle transforms to the worker | 59 of 59 | 791 | 30.76 | 19.77 / 25.91 | 653 of 1,850 | 50 | 54.60 ms | 81.46 ms |
 | A1647 Combine triangle lists within one visible part | 59 of 59 | 1,117 | 29.88 | 23.31 / 24.79 | 755 of 1,800 | 73 | 53.06 ms | 73.77 ms |
 | A1649 Write packed colors directly from the worker | 60 of 60 | 562 | 31.64 | 20.76 / 22.93 | 561 of 1,903 | 48 | 54.02 ms | 82.32 ms |
+| A1651 Send medium transforms to a second worker | 57 of 57 | 967 | 30.16 | 21.94 / 23.52 | 700 of 1,815 | 112 | 53.78 ms | 64.72 ms |
+| A1653 Give the second worker groups of up to 16 draws | 61 of 61 | 877 | 29.87 | 22.22 / 23.58 | 750 of 1,797 | 102 | 55.07 ms | 78.79 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -575,6 +577,12 @@ The 31.64 fps average covers a lighter fight than A1647. We saw 562 frames with 
 
 The queue was full on 49,963 of 917,504 attempts counted entirely within the fight. In the slowest five seconds, game-thread CPU time alone exceeded 33.33 ms on 82 of 115 frames. The queue is one place where another worker could help.
 
+**Does adding a second transform worker help in Cairo?** The game reached two later checkpoints in both tests. The extra worker in A1651 took 143,285 of 1,474,560 jobs. It finished before the first worker needed the result in all but 141 cases. The original calculation agreed on 1,069 checks. Counting only full reporting intervals within combat, the queue filled on 3.24% of attempts, down from 5.45% in A1649.
+
+A1653 let the first worker assign groups of up to 16 draws. The second worker handled 331,822 jobs, including 6,939 particle jobs, and all 1,806 checks agreed. The first worker reached 4,495 of 28,514 groups before they were ready. The queue filled on 5.48% of attempts in combat.
+
+The slowest five seconds rose from 22.93 fps in A1649 to 23.52 and 23.58 fps. The two new runs also saw more frames with at least 300 draws. Grouping A1649 and A1653 by draw count and geometry gave a common weight of 974 frames. Mean frame time went from 32.94 to 33.46 ms and the share over budget rose from 36.7% to 42.6%. In the slowest five seconds of A1653, game-thread CPU time alone exceeded 33.33 ms on 67 of 118 frames. We kept the installed build.
+
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
 ### Does loading the combat shader early keep Halo 2 at 30 fps?
@@ -702,6 +710,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1648 Measure stencil use and repeated mesh indices | 30.60 | 1,137 of 3,428 | 51.63 ms | 73.27 ms | 37 | 24.29 fps | 50 |
 | A1650 Time mesh preparation on the game thread | 31.23 | 1,087 of 3,685 | 51.86 ms | 72.13 ms | 54 | 25.35 fps | 59 |
 | A1652 Compare decoded mesh inputs in drawing order | 29.86 | 1,786 of 4,306 | 53.15 ms | 82.79 ms | 73 | 24.99 fps | 49 |
+| A1654 Send medium transforms to a second worker | 31.33 | 849 of 2,695 | 51.87 ms | 71.92 ms | 42 | 25.27 fps | 51 |
+| A1656 Send groups of transforms to the second worker | 30.86 | 1,271 of 3,828 | 52.00 ms | 70.76 ms | 56 | 24.49 fps | 57 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1172,6 +1182,10 @@ A1632 ran late on 35.1% of moving frames and A1646 on 23.1%. We also compared fi
 A1648 measured the third drawing stage while firing outside captures. All 484,363 complete groups used stencil testing, so we kept draw order intact. The estimated game-thread cost of those groups was 8.07 ms per frame. Of 30,212 sampled draws, 22,075 matched a recent mesh identifier and 22,074 also matched its index fingerprint. We then checked whether the vertex inputs repeated too.
 
 A1652 checked the input layout after decoding the first vertex block. In 2,875 firing frames outside captures, 18,618 of 37,630 sampled draws matched a recent mesh, index sequence, layout and vertex bytes within the test limits. They accounted for an estimated 3.57 ms per frame of game-thread work up to the point of submission. In the hardest 60 firing frames, that estimate was 3.23 ms, or 1.85 ms when we also required the same pixel settings and recorded pose. These estimates include preparation that may still be necessary. Lighting, current transforms and draw order must be preserved. The measurements themselves add work, and none of these trials changed the installed games.
+
+**What did the extra transform worker do on the bridge?** A1654 used the same approach as A1651 in Cairo. The second worker processed 158,716 of 2,949,120 jobs and all 1,129 checks matched. This ride covered a shorter section of the bridge than A1646. Matching firing frames outside screen captures by tank position in two-unit squares gave a common weight of 412 frames. Mean frame time went from 32.32 to 32.76 ms and the share of late frames rose from 30.3% to 37.7%.
+
+In A1656 the second worker handled groups of up to 16 jobs, as in A1653. It processed 439,363 of 2,981,888 transforms. All 2,226 checks agreed. The first worker had to wait for 2,654 of 35,165 groups. On the same two-unit grid, 678 firing frames by common weight took 30.80 ms in A1646 and 31.00 ms in A1656. The late share rose from 19.6% to 24.3%. Both full rides had 3,828 moving frames. A1656 missed the deadline 386 more times.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
