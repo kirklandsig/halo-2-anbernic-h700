@@ -607,6 +607,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1508 Measure CPU stalls on the A1492 path | 29.93 | 1,060 of 2,576 | 52.97 ms | 74.23 ms | 94 | 24.66 fps | 58 |
 | A1512 Avoid unnecessary texture locks | 30.84 | 1,276 of 3,645 | 51.75 ms | 78.06 ms | 103 | 25.03 fps | 53 |
 | A1514 Read scattered vertices in memory order | 29.35 | 1,604 of 3,347 | 53.05 ms | 66.76 ms | 116 | 23.29 fps | 60 |
+| A1516 Count retired instructions (diagnostic) | 28.90 | 2,046 of 3,757 | 53.84 ms | 80.45 ms | 63 | 24.24 fps | 59 |
+| A1518 Search occupied object slots in groups | 29.26 | 1,818 of 3,688 | 51.72 ms | 74.56 ms | 72 | 24.94 fps | 55 |
+| A1520 Reuse vertex program analysis | 30.05 | 1,477 of 3,545 | 49.29 ms | 70.24 ms | 28 | 25.82 fps | 54 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -765,6 +768,12 @@ A1508 recorded CPU stalls on the A1492 rendering path. Outside screen captures, 
 Away from screen captures, A1512 averaged 31.08 fps while firing. In its slowest 60 consecutive firing frames the game thread alone exceeded 33.33 ms in 59 frames, averaging 14.805 ms before the first draw and 22.682 ms from there to the end of the frame. All 60 frames missed the display deadline.
 
 A1514 tested a separate change on the A1492 rendering path. It sorted scattered vertex reads and remapped the indices to preserve triangle order. With position and rendering load matched, A1492 and A1514 averaged 32.70 and 32.82 ms over a common weight of 213 firing frames. All 60 frames in A1514's slowest firing stretch ran late, with no screen captures during that interval. Neither experiment demonstrated a consistent speedup.
+
+**Does reusing a vertex shader keep Metropolis at 30 fps?** A1520 averaged 30.05 fps in motion and 29.98 fps while moving and firing. Its tank stopped earlier on the bridge than in A1518. The slowest 60 firing frames averaged 25.82 fps overall and 26.47 fps after excluding screen captures. In the latter window, the game thread alone exceeded 33.33 ms on 46 frames.
+
+The game reused analysis only when the program matched through its final instruction and wrote no constants. The last report recorded 404,104 hits and 906 checks against the original routines. Matching position, draw count and geometry across a common weight of 399 firing frames gave 32.22 ms per frame for A1492 and 32.60 ms for A1520. A separate object search change in A1518 gave 34.34 ms against 33.64 ms on its matched control over 163 frames. Neither test established a speedup.
+
+**Does the CubeXX work on the next frame while drawing?** Yes. In 2,437 A1518 firing intervals away from screen captures, the previous frame's presentation call returned an average of 8.23 ms after the game queued the display copy. On average, 7.78 ms of that interval came before the next frame's first draw. The game thread spent 1.24 ms off CPU across the whole period before that draw, leaving at least 6.53 ms of CPU work overlapping presentation. The timestamps measure the return from the call. They do not measure when the panel shows the frame.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
