@@ -654,6 +654,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1594 Reorder nearby vertex ranges on the graphics worker | 29.41 | 1,890 of 3,824 | 51.36 ms | 69.59 ms | 107 | 22.61 fps | 60 |
 | A1596 Time possible splits in the tank draw sequence | 29.19 | 1,504 of 3,210 | 55.68 ms | 70.44 ms | 169 | 21.57 fps | 60 |
 | A1598 Time the individual rendering passes | 29.76 | 1,571 of 3,514 | 51.80 ms | 104.03 ms | 147 | 25.84 fps | 55 |
+| A1600 Check values carried between passes | 29.51 | 1,464 of 3,188 | 52.42 ms | 74.68 ms | 59 | 23.77 fps | 58 |
+| A1602 Time drawing routines and particle effects | 29.19 | 1,622 of 3,213 | 53.15 ms | 65.01 ms | 106 | 23.01 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1011,6 +1013,16 @@ A draw selected from those traces left at least 8 ms of game-thread time on each
 The tank ride averaged **29.76 fps**, but the slowest 60 frames while moving averaged **23.69 fps**. All 60 ran late. The slowest 60 while firing averaged **25.84 fps**, with 55 late. Neither stretch overlapped a screen capture. In the firing stretch the game thread took 35.35 ms per frame. The view took 21.73 ms, including 10.05 ms in render mode 3 and 4.67 ms in a later pass that sorts and draws records.
 
 Immediately after mode 3, the two parts of the view averaged 12.56 and 9.17 ms. Both took at least 8 ms in 53 of those 60 frames. That gives us a place to test sharing the load. Across 294 sampled pairs of moving and firing frames outside screen captures, vertex shader constants differed at that point in all 294. Texture bindings changed in 40. We cannot assume the second part can start with the previous frame's settings.
+
+**Can the next render pass start with the previous frame's settings?** A1600 compared pairs of frames while the tank moved and fired, outside screen captures. For each value that changed in the previous frame before the end of render mode 3, the test predicted the same value this time. For the rest it used the current starting value. Rendering continued with the real settings.
+
+Only 3 of 259 predictions matched all the tracked values. On average, 161 words differed, including 128 in vertex shader constants and 31 in render reset data. A mismatch matters only if later work reads that value before replacing it. We need to check which values the later draws use.
+
+The slowest 60 firing frames averaged **23.77 fps**. Eleven frames overlapped screen captures. Outside those captures, the slowest 60 firing frames averaged **25.39 fps** with 52 late.
+
+**How much time do particles take in the tank fight?** A1602 timed groups of drawing calls on the game thread every fourth frame. Across 517 samples while moving and firing outside screen captures, the main draw routine in render mode 3 averaged 8.59 ms. Particle rendering in a later pass averaged another 3.28 ms. Those times include the work each routine calls and some measurement overhead.
+
+The slowest 60 firing frames included 11 frames during screen captures. Even outside captures, we found 60 consecutive firing frames that averaged **23.20 fps**. On the 15 sampled frames in that stretch, the game thread averaged 40.59 ms. The main mode 3 draw routine took 10.12 ms and the particle routine took 4.93 ms. Together they account for about 37% of the game thread's time. Rendering order, effects and game speed stayed on the original path.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
