@@ -667,6 +667,9 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1622 Run the A1492 executable at 320 x 240 | 30.53 | 1,096 of 3,053 | 52.75 ms | 77.14 ms | 50 | 24.52 fps | 55 |
 | A1626 Repeat the 480 x 360 control | 28.86 | 1,732 of 3,350 | 54.44 ms | 80.96 ms | 363 | 22.33 fps | 60 |
 | A1624 Look for adjacent sprite packets | 28.49 | 1,349 of 2,452 | 56.38 ms | 70.07 ms | 103 | 23.04 fps | 59 |
+| A1620 Calculate four corners together | 29.99 | 1,416 of 3,418 | 52.24 ms | 70.89 ms | 35 | 24.82 fps | 55 |
+| A1628 Group consecutive particles by material | 30.41 | 1,373 of 3,709 | 50.17 ms | 79.21 ms | 39 | 25.75 fps | 55 |
+| A1630 Move grouped particle transforms to the worker | 30.64 | 1,385 of 3,737 | 51.92 ms | 66.37 ms | 52 | 24.98 fps | 59 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1091,6 +1094,16 @@ The slowest intervals occurred in different places. The one at 320 x 240 average
 Matching all three runs by position, draw count and geometry gave 35 common groups with a weight of 155 frames per run. At 480 x 360, A1492 took 32.42 ms per frame and A1626 took 32.37 ms. At 320 x 240, A1622 took 31.14 ms. The late shares were 28.6%, 29.7% and 21.0%, respectively. The smaller viewport saved about 1.3 ms in that sample. When we dropped position from the match, the weight rose to 860 and the 320 x 240 run fell between the two controls. Reducing resolution helped in some scenes and left the slowest fighting well below 30 fps.
 
 **Can neighboring particles share a draw?** In A1624 the renderer looked for consecutive packets that shared the same material and shader. All 1,638,400 decisions in the last complete sample found one packet at a time. The game ended each submission before the next packet arrived. This explains why grouping inside that part of the renderer saved no work.
+
+**Can the fourth core do more of the particle work?** We first tried calculating all four corners of each sprite together. A1620 took that path 1,769,348 times, with 28,791 comparisons and no mismatches. Its slowest 60 firing frames outside captures averaged 25.62 fps. In A1628 we collected packets while the game was still using the same material. Of 1,678,550 packets in the last full count, 1,627,192 went through 178,018 groups, saving 1,449,174 separate setups. Packets stayed in order and any different command ended the group.
+
+A1630 also handed the vertex calculations to the existing transform worker. It copied the inputs and the current shader constants for each group. At the last submission report, the worker accepted 196,439 groups comprising 7,089,352 vertices. The game thread handled 122 groups while shaders were warming up and 46 when the worker could not take the job. All 1,673 sampled comparisons through that report agreed.
+
+We grouped firing frames outside screen captures by tank position, draw count and geometry. The 74 shared groups had a common weight of 333 frames per run. A1628 took 32.67 ms per frame and A1630 took 32.31 ms. The percentage of late frames fell from 35.6% to 33.6%. In the smaller three-way comparison with the A1492 control, only 90 frames of common weight remained. A1492 took 32.12 ms, A1628 took 31.77 ms and A1630 took 31.83 ms. The difference is small.
+
+**Where was the CPU time going?** During a 6.13-second sample in A1630, the game thread used 94% of one core, graphics submission 88%, transforms 40% and the audio clock 40%. Together with the driver and other threads, the process used the equivalent of 2.81 cores. Inside that sample, 198 complete moving frames averaged 33.06 fps. The tank fired on 132 frames and 26 frames ran late. No screenshot overlapped the sample.
+
+The hardest sustained firing came later. Across those 60 frames the main thread alone took 36.58 ms of CPU time per frame, including 15.86 ms before rendering and 20.72 ms after rendering began. The main thread exceeded the 33.33 ms budget 48 times. The entire process exceeded 133.33 ms across all four cores twice. Both the time on the main thread and the amount of total work matter for sustained 30 fps.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
