@@ -433,6 +433,7 @@ We corrected the automated gamepad used in these tests. The old routine followed
 | A1451 Keep 512 job slots with separate vertex data | 55 of 58 | 364 | 30.95 | 23.17 / 26.79 | 661 of 1,863 | 50 | 51.33 ms | 69.39 ms |
 | A1453 Share room effect calculations for matching channels | 57 of 59 | 390 | 30.74 | 20.97 / 25.87 | 695 of 1,850 | 20 | 53.83 ms | 68.75 ms |
 | A1455 Correct the sound stream restart calculation | 59 of 59 | 715 | 30.27 | 22.90 / 25.46 | 731 of 1,824 | 77 | 52.50 ms | 82.31 ms |
+| A1503 Group vertex reads and renderer commands | 58 of 58 | 765 | 30.56 | 22.29 / 24.31 | 673 of 1,841 | 94 | 53.23 ms | 68.07 ms |
 
 All four runs started at the same Normal checkpoint at tick 1,669 and timed about 60 seconds of gameplay. The door count includes sampled directions within 30 degrees of the entrance after the approach. A1255 and A1267 used the same renderer. A1267 faced the entrance more often and had almost six times as many frames with 300 or more draws as A1255. Use A1267 as the baseline for tests with corrected targeting.
 
@@ -544,6 +545,10 @@ The slowest 60 consecutive frames averaged 24.97 fps. Of those, 57 were late and
 
 A1455 returned to the original mixer and tested the [upstream sound stream correction](https://github.com/kirklandsig/halo2-decompiled/pull/2554). The ARM calculation passed 737,460 duration cases and three extra cases that distinguish the format and channel fields. Cairo recorded three checkpoints and no calls to the corrected restart calculation. We still need an in-game restart to verify it. All 60 frames in the slowest stretch missed 30 fps, averaging 24.13 fps.
 
+**Did the Metropolis changes help at the Cairo boarding door?** A1503 completed the boarding test and recorded two checkpoints. The camera stayed within 30 degrees of the engagement in all 58 samples after the approach. The controller fired only at hostile targets. Of 765 frames with at least 300 draws, 326 ran late. The game thread alone exceeded 33.33 ms on 92 of the 122 frames in the slowest five seconds. That stretch averaged 24.31 fps, down from 25.46 in A1455.
+
+The renderer grouped 2,099,788 of 2,752,512 commands through the last complete report. We compared A1455 and A1503 in five-second sections with similar draw and geometry counts. At a common weight of 584 frames per run, frame time fell from 33.94 to 33.43 ms. Grouping by draws and geometry alone gave a common weight of 743 and reversed the result, from 32.91 to 33.68 ms. We saw no consistent improvement.
+
 During A1267's slowest five seconds, the graphics thread spent 13.44 ms per frame waiting for commands, compared with 4.33 ms across the fight. The final swap took 0.21 ms per frame across the fight. No new materials appeared during the timed section, and all 127,430 sampled vertices matched the reference.
 
 ### Does loading the combat shader early keep Halo 2 at 30 fps?
@@ -597,6 +602,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1498 Prepare verified vertex data on the worker | 29.99 | 1,362 of 3,237 | 52.05 ms | 77.55 ms | 54 | 24.98 fps | 53 |
 | A1500 Let the worker read verified vertex streams directly | 28.66 | 2,120 of 3,901 | 53.94 ms | 76.45 ms | 275 | 22.02 fps | 60 |
 | A1502 Sample checks on unchanged vertex data | 29.32 | 1,978 of 4,280 | 53.47 ms | 75.88 ms | 136 | 22.65 fps | 60 |
+| A1504 Process independent audio filters in parallel | 31.26 | 1,109 of 3,625 | 51.27 ms | 99.80 ms | 135 | 21.38 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -741,6 +747,10 @@ We grouped firing frames away from screen captures by tank position, draw count 
 While firing on the move A1502 averaged 29.25 fps. It missed 1,373 of 2,985 deadlines. The slowest 60 consecutive firing frames averaged 22.65 fps with 11 frames during screen captures. Away from captures the slowest 60 averaged 23.61 fps. The game thread alone took 38.71 ms per frame, split between 15.67 ms before the first draw and 23.03 ms from then on. All 60 frames ran late.
 
 The comparison depends on which fights we can match. With position, draws and geometry held in narrow ranges, the common weight across three runs was 117 firing frames per run. Frame times averaged 32.62 ms in A1492, 33.25 ms in A1500 and 31.80 ms in A1502. Matching draws and geometry alone raised the common weight to 782. In that wider sample the same builds averaged 32.50, 34.20 and 33.01 ms. There is no consistent advantage over A1492.
+
+**Did splitting the audio work improve the tank fight?** A1504 used a second CPU core for independent filters while preserving the order in which sounds mix. A separate ARM test matched output and filter state on 33,299 audio buses. On the CubeXX, 3,083 checks of 658,941 accepted results matched through the last complete report. The mixer had to wait for the extra worker in 14,229 of 63,483 groups.
+
+With screen captures excluded, the slowest 60 firing frames averaged 25.21 fps. The game thread took 36.31 ms per frame there and exceeded the 33.33 ms budget 42 times. In A1492, the slowest firing stretch at almost the same spot averaged 26.74 fps. Matching position, draws and geometry across the ride gave 390 firing frames of common weight per build. A1492 took 32.00 ms per frame and A1504 took 32.12 ms. The extra worker did not improve frame pacing.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
