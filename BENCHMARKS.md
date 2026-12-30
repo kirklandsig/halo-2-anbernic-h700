@@ -647,6 +647,7 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1580 Sample game CPU time by draw command and vertex layout | 29.39 | 1,993 of 4,179 | 51.23 ms | 89.55 ms | 106 | 26.31 fps | 39 |
 | A1582 Measure mission copies and changes during rendering | 28.46 | 2,775 of 4,503 | 51.79 ms | 67.12 ms | 83 | 25.12 fps | 57 |
 | A1584 Read the common four-vertex command in one pass | 29.06 | 2,347 of 4,362 | 51.74 ms | 71.10 ms | 109 | 25.13 fps | 60 |
+| A1586 Check vertex bounds during remapping | 30.78 | 1,397 of 3,756 | 51.45 ms | 75.17 ms | 75 | 23.57 fps | 57 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -966,6 +967,10 @@ The diagnostic itself adds work. Its slowest 60 consecutive firing frames averag
 That reduced the number of instructions without showing a gain in frame time. Matching tank position, draw count and geometry across the equivalent of 358 firing frames, A1492 and A1584 executed 10.04 and 9.74 million instructions on the game thread after drawing began. Frame time averaged 32.10 and 32.40 ms respectively. A second comparison including the repeat A1568 run and matching work before drawing, draw count and geometry gave 32.19, 32.38 and 32.77 ms for A1492, A1568 and A1584.
 
 The slowest 60 frames in motion averaged **23.82 fps**. The slowest 60 while firing averaged **25.13 fps**. Neither stretch included a screen capture. In the latter, game thread CPU time exceeded 33.33 ms on every frame.
+
+**Did the new index check make the tank faster?** A1586 averaged 30.78 fps while driving, but 37% of frames were late. In 2,097,152 reported bounds tests the shortcut ran zero times. The existing code already knew the range in all but one case. With similar tank position, draw count and geometry, A1492 took 31.98 ms and A1586 took 32.16 ms per firing frame at a common weight of 326. The higher average for the whole ride does not show a speedup.
+
+The worst 60 consecutive firing frames averaged **23.57 fps**. Eleven frames in that stretch overlapped a capture. Excluding all captures, the worst 60 still averaged **24.22 fps**, with 59 late. The game thread used 38.13 ms per frame there, including 15.87 ms before drawing started.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
