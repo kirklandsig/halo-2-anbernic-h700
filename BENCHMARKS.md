@@ -681,6 +681,8 @@ During A1267's slowest five seconds, the graphics thread spent 13.44 ms per fram
 | A1634 Time the opaque pass | 29.55 | 1,675 of 3,841 | 53.28 ms | 68.30 ms | 84 | 24.59 fps | 59 |
 | A1636 Measure consecutive draw inputs | 30.31 | 1,086 of 2,731 | 52.13 ms | 66.55 ms | 57 | 26.21 fps | 58 |
 | A1638 Publish four transform jobs together | 30.76 | 1,324 of 3,999 | 51.34 ms | 76.10 ms | 28 | 26.24 fps | 45 |
+| A1640 Share unchanged shader constants | 31.04 | 1,149 of 3,848 | 51.39 ms | 67.36 ms | 34 | 26.21 fps | 38 |
+| A1642 Count compatible triangle lists | 29.54 | 1,545 of 3,368 | 53.93 ms | 88.07 ms | 134 | 21.80 fps | 60 |
 
 A1350 averaged **29.87 fps while firing on the move**, with 1,246 of 2,930 frames late. During the slowest 60, the renderer waited an average of 14.98 ms per frame for commands. All 238,033 sampled vertex calculations matched. The renderer replaced the index buffer 89 times without an added wait or failure.
 
@@ -1131,6 +1133,14 @@ In A1638 the game thread announced every fourth completed job description. If th
 **Did the tank fight get faster?** Matching firing frames outside captures by position, draw count and geometry gave 76 groups with a common weight of 245 frames. A1632 averaged 32.36 ms with 31.8% late and A1638 took 32.76 ms with 35.4% late. Matching only draw count and geometry increased the weight to 1,350 and gave 32.72 and 32.73 ms, respectively. The smaller number of handoffs gave no consistent speedup.
 
 A1638's slowest 60 firing frames away from captures averaged **28.05 fps**. The game thread used 33.89 ms of CPU time per frame and exceeded 33.33 ms on 22 of the 60. The process used 102.31 ms per frame across four cores and exceeded 133.33 ms once. The slowest 60 moving frames away from captures averaged 26.34 fps, with 53 late. These were development tests on the original RG CubeXX.
+
+**Can we use more of the four CPU cores?** In a 2.04-second stretch of the Metropolis tank fight in A1640, Halo 2 used the equivalent of 2.72 cores. The game thread used 93% of one core and took 33.15 ms of CPU time per frame. The renderer used 75% of a core and the transform worker used 34%. Of the 53 frames fully inside that interval, 37 ran late. Other cores had room, but the next frame still depended on the game thread.
+
+A1640 let queued work share copies of matching shader constants. That avoided copying 884.95 MiB across the last complete count of 3,473,408 jobs, a reduction of 38.05%. On the host and ARM we checked 262,144 jobs each, including reuse with older jobs still in the queue.
+
+Matching firing frames by position, draw count and geometry outside captures gave a common weight of 144 frames. A1632 averaged 32.24 ms and A1640 took 33.47 ms. With draw count and geometry alone the common weight rose to 1,385, and the two times were 32.17 ms and 32.43 ms. The savings in copied bytes did not translate into faster frames.
+
+**Which draws could share a submission?** A1642 measured adjacent draws inside one visible part. The meter required consecutive commands, the same material state and no more than 1,536 indices in the combined list. Of 183 triangle-list calls per firing frame outside captures, an average of 75 met those conditions for merging with a previous call. In the slowest continuous 60 firing frames the estimate rose to 95 of 195. Triangle strips offered no such savings. These counts cover 2,162 firing frames. This test still submitted every original draw, and its timing includes the cost of recording them.
 
 ### What changed the first draw time in the Metropolis tank fight?
 
