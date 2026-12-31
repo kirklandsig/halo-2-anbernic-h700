@@ -1,6 +1,6 @@
 # Halo 2 on Anbernic H700 handhelds
 
-> Native ARM port of the original Xbox Halo 2 for the Allwinner H700. Opening campaign gameplay is working in development on the RG CubeXX with Knulli. There is no public installer.
+> Native ARM port of the original Xbox Halo 2 for the Allwinner H700. Opening campaign gameplay is working in development on the RG CubeXX with Knulli. A launcher update is available for existing P1167 installations. There is no public game installer.
 
 ## Availability on December 30, 2026
 

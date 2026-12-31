@@ -1,6 +1,12 @@
 # Halo 2 on Anbernic H700 handhelds
 
-> Native ARM port of the original Xbox Halo 2 for the Allwinner H700. Opening campaign gameplay is working in development on the RG CubeXX with Knulli. There is no public installer.
+> Native ARM port of the original Xbox Halo 2 for the Allwinner H700. Opening campaign gameplay is working in development on the RG CubeXX with Knulli. A launcher update is available for existing P1167 installations. There is no public game installer.
+
+## Availability on December 30, 2026
+
+The [P1167 launcher update](https://github.com/kirklandsig/halo-2-anbernic-h700/releases/tag/p1167-launcher-20261230) requires an existing P1167 player, runtime and game files. The scripts use the Xbox menu on an RG CubeXX with Knulli. A complete playthrough and a sustained 30 fps in combat remain unverified.
+
+In separate profiling builds, A1658 averaged 31.00 fps while moving on the Metropolis bridge. In its hardest 60 firing frames outside screen captures, 58 missed 30 fps. A1661 averaged 29.31 fps in the Cairo Station boarding fight and 22.75 fps over its slowest five seconds.
 
 ## Measured December 23–24, 2026
 
