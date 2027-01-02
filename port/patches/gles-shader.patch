@@ -1,0 +1,262 @@
+upstream's shader generator (port/graphics/graphics_shader.c) once more, for OpenGL ES: textures are read with the GPU's own filters
+and levels of detail. build.sh makes out/gles-shader.c with it; the original stays in the program for the reference path.
+
+--- a/port/graphics/graphics_shader.c
++++ b/port/graphics/graphics_shader.c
+@@ -405,7 +405,7 @@
+ typedef char port_check_corner_rows[PORT_PIXEL_RECORD_PLANE == 4 && PORT_PIXEL_RECORD_LOD_PLANES == 12 &&
+ 	PORT_PIXEL_RECORD_Z_PLANE == PORT_PIXEL_RECORD_LOD_PLANES + 48 && PORT_PIXEL_CORNER_FOG == 28 &&
+ 	PORT_PIXEL_CORNER_X == 30 && PORT_PIXEL_CORNER_Y == 31 ? 1 : -1];
+-uint32_t *port_shader_vertex(size_t *count)
++uint32_t *h2_native_vertex(size_t *count)
+ {
+ 	struct port_spirv s;
+ 	uint32_t outputs[PORT_CORNER_VECTORS], interface[PORT_CORNER_VECTORS + 1], function, i;
+@@ -1428,54 +1428,26 @@
+ static void port_read_ids(struct port_fragment *f, DWORD stage, int cube, uint32_t u, uint32_t v, uint32_t face,
+ 	uint32_t out[4])
+ {
+-	struct port_spirv *s = &f->s;
+-	int at = PORT_U_TEXEL + 3 * (int)stage, c;
+-	uint32_t zero = port_f(s, 0.0f), half = port_f(s, 0.5f);
+-	/* round 372: with one level and the same filter either way the level of
+-	   detail chooses nothing, so it is not worked out (what works it out is
+-	   left with no reader, and the host device's compiler drops it) */
+-	DWORD same = f->key->fixed[stage] & (PORT_FIXED_SET | PORT_FIXED_ONE_LEVEL);
+-	DWORD filters = f->key->fixed[stage] & (PORT_FIXED_MAG_LINEAR | PORT_FIXED_MIN_LINEAR);
+-	uint32_t lod = same == (PORT_FIXED_SET | PORT_FIXED_ONE_LEVEL) &&
+-		(!filters || filters == (PORT_FIXED_MAG_LINEAR | PORT_FIXED_MIN_LINEAR)) ? zero : f->lods[stage];
+-	int fours = (f->key->fixed[stage] & PORT_FIXED_FOURS) != 0;   /* round 372 */
+-	uint32_t image = port_un(s, OP_IMAGE_OF, (fours ? f->four_image_types : f->image_types)[cube != 0],
+-		port_load(s, (fours ? f->four_sampled_types : f->sampled_types)[cube != 0], f->samplers[stage]));
+-	uint32_t last = port_uniform(f, PORT_U_LOD + 2 * (int)stage, 3);
+-	uint32_t mip_linear = port_cmp(s, OP_FGREATER, port_uniform(f, PORT_U_LOD + 2 * (int)stage + 1, 3), half);
+-	uint32_t minified = port_cmp(s, OP_FGREATER, lod, zero);
+-	uint32_t linear = port_cmp(s, OP_FGREATER,
+-		port_select(s, minified, port_uniform(f, at + 1, 1), port_uniform(f, at + 1, 0)), half);
+-	uint32_t whole = port_ext1(s, GLSL_FLOOR, lod), part = port_xsub(s, lod, whole);
+-	uint32_t number = port_select(s, minified, port_select(s, port_cmp(s, OP_FGREATER, whole, last), last, whole), zero);
+-	/* (round 372: the number is 0 or a whole one up to the last level) */
+-	uint32_t level = f->key->fixed[stage] & PORT_FIXED_SET ? port_small(s, number) : port_whole(s, number), layer = 0;
+-	uint32_t here = port_id(s), blend = port_id(s), joined = port_id(s), texel, next, weighed, weighs, result;
+-	uint32_t first_block, second_block;   /* where each level's read ends (port_level_ids) */
+-	part = port_select(s, port_bool2(s, OP_AND, port_bool2(s, OP_AND, minified, mip_linear),
+-		port_cmp(s, OP_FLESS, number, last)), part, zero);
+-	if (cube == 1)
+-		layer = port_whole(s, face);
+-	PORT_OP(s, &s->code, OP_BRANCH, here);
+-	PORT_OP(s, &s->code, OP_LABEL, here);
+-	first_block = here;
+-	texel = cube == 2 ? port_level3_ids(f, stage, image, level, u, v, face, linear) :
+-		port_level_ids(f, stage, cube, image, layer, level, u, v, linear, &first_block);
+-	weighs = port_cmp(s, OP_FGREATER, part, zero);
+-	PORT_OP(s, &s->code, OP_MERGE, joined, 0);
+-	PORT_OP(s, &s->code, OP_BRANCH_IF, weighs, blend, joined);
+-	PORT_OP(s, &s->code, OP_LABEL, blend);
+-	second_block = blend;
+-	next = cube == 2 ? port_level3_ids(f, stage, image, port_ibin(s, OP_IADD, level, port_i(s, 1)), u, v, face, linear) :
+-		port_level_ids(f, stage, cube, image, layer, port_ibin(s, OP_IADD, level, port_i(s, 1)), u, v, linear,
+-			&second_block);
+-	weighed = port_vbin(s, OP_FADD, texel, port_vscale(s, port_vbin(s, OP_FSUB, next, texel), part));
+-	PORT_OP(s, &s->code, OP_BRANCH, joined);
+-	PORT_OP(s, &s->code, OP_LABEL, joined);
+-	result = port_id(s);
+-	PORT_OP(s, &s->code, OP_PHI, s->t_vec4, result, weighed, second_block, texel, first_block);
+-	for (c = 0; c < 4; c++)
+-		out[c] = port_extract(s, result, c);
++    struct port_spirv *s=&f->s;
++    uint32_t at=PORT_U_TEXEL+3*stage;
++    uint32_t normalized=port_cmp(s,OP_FLESS,port_uniform(f,at+1,2),port_f(s,0.5f));
++    uint32_t x=port_select(s,normalized,u,port_div(s,u,port_uniform(f,at,0)));
++    uint32_t y=port_select(s,normalized,v,port_div(s,v,port_uniform(f,at,1)));
++    uint32_t uv=port_id(s),color=port_id(s);
++    uint32_t sampler=port_load(s,f->sampled_types[!!cube],f->samplers[stage]);
++    if(cube==2)
++        face=port_ext1(s,GLSL_FLOOR,port_mul(s,face,port_uniform(f,PORT_U_DEPTH,stage)));
++    if(cube) PORT_OP(s,&s->code,OP_CONSTRUCT,s->t_vec3,uv,x,y,face);
++    else PORT_OP(s,&s->code,OP_CONSTRUCT,s->t_vec2,uv,x,y);
++    // SPIR-V OpImageSampleImplicitLod. The Mali TMU supplies gradients and filters.
++    PORT_OP(s,&s->code,87,s->t_vec4,color,sampler,uv);
++    if(f->shadow_function){
++        uint32_t v4=port_id(s),v=port_mul(s,port_extract(s,color,0),port_f(s,16777215.f));
++        PORT_OP(s,&s->code,OP_CONSTRUCT,s->t_vec4,v4,v,v,v,v);
++        color=port_shadow_tap_ids(f,v4);
++    }
++    for(int i=0;i<4;i++)out[i]=port_extract(s,color,i);
++
+ }
+ 
+ /* a flat texture at u, v (in texels for a linear texture, else in
+@@ -2171,10 +2143,8 @@
+ 	uint32_t row = port_sub(s, port_extract(s, place, 1), port_f(s, 0.5f));
+ 	if (f->key->depth == 2)
+ 	{
+-		uint32_t across = port_exact(s, port_mul(s, loaded[7][1], port_exact(s, port_sub(s, column, loaded[7][3]))));
+-		uint32_t down = port_exact(s, port_mul(s, loaded[7][2], port_exact(s, port_sub(s, row, loaded[8][0]))));
+-		uint32_t over = port_exact(s, port_add(s, port_exact(s, port_add(s, loaded[7][0], across)), down));
+-		uint32_t w = port_select(s, port_cmp(s, OP_FGREATER, over, zero), port_div(s, port_f(s, 1.0f), over), zero);
++		uint32_t over=port_extract(s,place,3);
++        uint32_t w = port_select(s, port_cmp(s, OP_FGREATER, over, zero), port_div(s, port_f(s, 1.0f), over), zero);
+ 		uint32_t inside = port_bin(s, OP_AND, s->t_bool, port_cmp(s, OP_FGREATEREQUAL, w, port_uniform(f, PORT_U_TESTS, 1)),
+ 			port_cmp(s, OP_FLESSEQUAL, w, port_uniform(f, PORT_U_TESTS, 2)));
+ 		uint32_t outside = port_id(s);
+@@ -2269,7 +2239,7 @@
+ 	return port_kill_if(s, fails);
+ }
+ 
+-uint32_t *port_shader_fragment(struct port_shader_key const *key, size_t *count)
++uint32_t *h2_native_fragment(struct port_shader_key const *key, size_t *count)
+ {
+ 	struct port_fragment fragment;
+ 	struct port_fragment *f = &fragment;
+@@ -2489,71 +2459,6 @@
+ 	}
+ 	if (key->weigh)
+ 		entry = port_weigh_ids(f, loaded, frag_coord);   /* the block the code goes on in */
+-	/* each stage's level of detail. A flat texture read at the stage's own
+-	   coordinates: the triangle's number, or where that is -1 (the
+-	   corners' w differ) the one at the pixel (its column and row: the
+-	   place less a half), worked out behind a branch that a triangle with
+-	   one w never takes. A cube map or a dot-product read: at the pixel
+-	   always, where the stage reads (below); here the coordinates it
+-	   needs there and their changes, from the planes. */
+-	{
+-		DWORD flat = 0, needs = key->program ? port_pixel_lookup_needs(key->modes, key->reads) : 0;
+-		uint32_t across = 0, down = 0, q = 0;
+-		for (stage = 0; stage < PORT_TEXTURE_STAGES; stage++)
+-		{
+-			f->lods[stage] = loaded[6][stage];
+-			if (f->samplers[stage] && !port_pixel_mode_looks_up(key->modes[stage]))
+-				flat |= 1u << stage;
+-		}
+-		if (flat || needs)
+-		{
+-			uint32_t place = port_load(s, s->t_vec4, frag_coord);
+-			across = port_xsub(s, port_xsub(s, port_extract(s, place, 0), port_f(s, 0.5f)), loaded[7][3]);
+-			down = port_xsub(s, port_xsub(s, port_extract(s, place, 1), port_f(s, 0.5f)), loaded[8][0]);
+-			q = port_xadd(s, port_xadd(s, loaded[7][0], port_xmul(s, loaded[7][1], across)),
+-				port_xmul(s, loaded[7][2], down));
+-		}
+-		for (stage = 0; stage < PORT_TEXTURE_STAGES; stage++)
+-		{
+-			if (!(needs & (1u << stage)))
+-				continue;
+-			for (c = 0; c < 4; c++)
+-			{
+-				int at = 12 * (int)stage + 3 * c, k;
+-				uint32_t plane[3], value[3];
+-				for (k = 0; k < 3; k++)
+-					plane[k] = loaded[10 + (at + k) / 4][(at + k) % 4];
+-				port_lods_value(s, plane, across, down, q, loaded[7][1], loaded[7][2], value);
+-				for (k = 0; k < 3; k++)
+-					f->point[stage][k][c] = value[k];
+-			}
+-		}
+-		if (flat)
+-		{
+-			uint32_t worked = port_id(s), joined = port_id(s), any = 0, at_pixel[PORT_TEXTURE_STAGES];
+-			for (stage = 0; stage < PORT_TEXTURE_STAGES; stage++)
+-				if (flat & (1u << stage))
+-				{
+-					uint32_t marked = port_cmp(s, OP_FLESS, loaded[6][stage], zero);
+-					any = any ? port_bool2(s, OP_OR, any, marked) : marked;
+-				}
+-			PORT_OP(s, &s->code, OP_MERGE, joined, 0);
+-			PORT_OP(s, &s->code, OP_BRANCH_IF, any, worked, joined);
+-			PORT_OP(s, &s->code, OP_LABEL, worked);
+-			for (stage = 0; stage < PORT_TEXTURE_STAGES; stage++)
+-				if (flat & (1u << stage))
+-					at_pixel[stage] = port_pixel_lod_ids(f, stage, loaded, across, down, q);
+-			PORT_OP(s, &s->code, OP_BRANCH, joined);
+-			PORT_OP(s, &s->code, OP_LABEL, joined);
+-			for (stage = 0; stage < PORT_TEXTURE_STAGES; stage++)
+-				if (flat & (1u << stage))
+-				{
+-					f->lods[stage] = port_id(s);
+-					PORT_OP(s, &s->code, OP_PHI, s->t_float, f->lods[stage], at_pixel[stage], worked, loaded[6][stage],
+-						entry);
+-				}
+-		}
+-	}
+ 	if (!key->program)
+ 	{
+ 		/* no program: the vertex colour */
+@@ -2618,7 +2523,7 @@
+ 			case 3:
+ 				if (reads)
+ 				{
+-					f->lods[stage] = port_lookup_lod_ids(f, stage, mode, (uint32_t const (*)[3])vectors);
++					
+ 					port_sample_cube_ids(f, stage, coord, t);
+ 				}
+ 				break;
+@@ -2653,7 +2558,7 @@
+ 					break;
+ 				if (mode == 9)
+ 				{
+-					f->lods[stage] = port_lookup_lod_ids(f, stage, mode, (uint32_t const (*)[3])vectors);
++					
+ 					port_sample_flat_ids(f, stage, dots[1], dots[2], t);
+ 				}
+ 				else if (mode == 11)
+@@ -2664,7 +2569,7 @@
+ 					normal[0] = dots[1];
+ 					normal[1] = dots[2];
+ 					normal[2] = port_dot3(s, loaded[5], vector);
+-					f->lods[stage] = port_lookup_lod_ids(f, stage, mode, (uint32_t const (*)[3])vectors);
++					
+ 					port_sample_cube_ids(f, stage, normal, t);
+ 				}
+ 				else if (mode == 12)
+@@ -2682,7 +2587,7 @@
+ 						port_div(s, port_mul(s, port_f(s, 2.0f), along), length), zero);
+ 					for (c = 0; c < 3; c++)
+ 						reflection[c] = port_sub(s, port_mul(s, normal[c], along), eye[c]);
+-					f->lods[stage] = port_lookup_lod_ids(f, stage, mode, (uint32_t const (*)[3])vectors);
++					
+ 					port_sample_cube_ids(f, stage, reflection, t);
+ 				}
+ 				break;
+@@ -2698,7 +2603,8 @@
+ 				port_kill_if(s, port_cmp(s, OP_FEQUAL, f->regs[8 + c][3], zero));
+ 		/* R0 starts with stage 0's alpha */
+ 		f->regs[12][3] = f->regs[8][3];
+-		/* the general combiners (port_combine) */
++		size_t h2_color_begin = s->code.count;
++        /* the general combiners (port_combine) */
+ 		{
+ 			DWORD stages = key->combiners & 0xff, k;
+ 			int mux_msb = (key->combiners & 0x100) != 0;
+@@ -2750,6 +2656,23 @@
+ 					port_mul(s, port_sub(s, port_f(s, 1.0f), a[c]), cc[c])), d[c]), 0.0f, 1.0f);
+ 			out[3] = port_clampf(s, g[0], 0.0f, 1.0f);
+ 		}
++        /* Relax only arithmetic after all texture, depth and shadow lookups.
++         * Keep alpha-tested materials at full precision, as well as the
++         * output quantization, UVs, projected depth and every comparison. */
++        if(!s->failed && !key->alpha_function && getenv("H2_COLOR_MATH")){
++            for(size_t k=h2_color_begin;k<s->code.count;){
++                uint32_t *ins=s->code.words+k;
++                unsigned op=ins[0]&65535u, len=ins[0]>>16;
++                if(!len || k+len>s->code.count){s->failed=1;break;}
++                if(len>=4 && ins[1]==s->t_float &&
++                   (op==OP_FADD || op==OP_FSUB || op==OP_FMUL || op==OP_FNEGATE ||
++                   (op==12 && len>5 && (ins[4]==GLSL_FCLAMP || ins[4]==GLSL_FABS)))){
++                    PORT_OP(s,&s->notes,OP_DECORATE,ins[2],0);
++                }
++                k+=len;
++            }
++        }
++
+ 	}
+ 	/* the alpha test: the alpha as a byte (to the nearest, as lrintf)
+ 	   against the reference */
+@@ -2796,7 +2719,7 @@
+ 
+ /* the shape of a draw's pixel stage (graphics_vulkan.c keys its shaders
+    on it) */
+-void port_shader_key_of(struct port_pixel_state const *state, struct port_shader_key *key)
++void h2_native_key_of(struct port_pixel_state const *state, struct port_shader_key *key)
+ {
+ 	DWORD i;
+ 	memset(key, 0, sizeof(*key));

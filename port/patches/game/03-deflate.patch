@@ -1,0 +1,39 @@
+The port has its own function_2cb510 (port/library/encode.c).
+
+--- a/src/unknown_2cb510.cpp
++++ b/src/unknown_2cb510.cpp
+@@ -57,33 +57,7 @@
+ /* packs source_size bytes of source into destination at the given level;
+    destination_size holds the room on entry and the packed size on return */
+ // @retail 0x2cb510
+-long __stdcall function_2cb510(byte *destination, long *destination_size, byte const *source, long source_size,
+-	long level, block_allocate allocate, block_free release, void *opaque)
+-{
+-	s_deflate_stream stream;
+-	long error;
+-
+-	stream.input = source;
+-	stream.input_left = source_size;
+-	stream.output = destination;
+-	stream.output_size = *destination_size;
+-	stream.allocate = allocate;
+-	stream.release = release;
+-	stream.opaque = opaque;
+-	error = function_2cb640(&stream, level, 8, 15, 8, 0, "1.1.4", sizeof(stream));
+-	if (error != 0)
+-		return error;
+-	error = function_2cb960(&stream, 4);
+-	if (error != 1)
+-	{
+-		function_2cbbf0(&stream);
+-		return error == 0 ? -5 : error;
+-	}
+-	*destination_size = stream.total_output;
+-	error = function_2cbbf0(&stream);
+-	return error;
+-}
+-
++// The port's port/library/encode.c has this function.
+ /* frees a deflate stream's state; -3 when it was ended mid-stream */
+ // @retail 0x2cbbf0
+ long function_2cbbf0(s_deflate_stream *stream)

@@ -1,0 +1,7 @@
+/upstream/
+/third_party/SPIRV-Cross/
+/third_party/*.tar.xz
+/root32/
+/out/
+/local/
+__pycache__/

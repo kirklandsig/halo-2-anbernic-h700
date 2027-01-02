@@ -1,6 +1,35 @@
 # Measuring Halo 2 on the RG CubeXX
 
-Gameplay measurements use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knulli. The CPU can change frequency during play. We did not overclock it.
+Gameplay measurements use one Anbernic RG CubeXX with the Allwinner H700, Mali-G31 and Knulli, at its normal clocks.
+
+## How did Halo 2 get to 30 fps?
+
+Version v1.0.0 holds 30 fps in the two fights that were the slowest before, the tank fight on the Metropolis bridge and the boarding party on Cairo Station. Each picture is timed by the screen itself: how many of its refreshes (16.67 ms) the picture was seen. A level shows one picture for every step of the game's rules, for two refreshes, as the console did. A picture that stayed longer is late.
+
+| Fight | Time | Average | Late pictures | Longest |
+| --- | ---: | ---: | ---: | ---: |
+| Cairo Station, the boarding fight | 85 s | 29.99 fps | 0 | 35 ms |
+| Metropolis, the tank fight on the bridge | 271 s | 29.99 fps | 0 | 37 ms |
+
+The same fights ran at 23 to 29 fps with the last test builds of December 30. The game's own work had become fast enough by then. What made pictures late was how the work met the graphics driver:
+
+- **Nobody waits for the screen.** The driver shows a finished picture with a call that returns at the next refresh, and it makes that call on the thread that also feeds the GPU. While it waited, for up to 31 of 33 ms, the GPU got nothing new. The call is made by a thread of its own now.
+- **One thread makes all calls of the driver, another prepares them.** The driver takes about 20 ms for the pictures of a fight. That used to stand in the way of everything else.
+- **Pictures begin in time.** The game begins a picture when the third last one has appeared, so a long one is covered by the time the others saved.
+- **Meshes that are not in the picture end early.** The corners of the box around a mesh tell, before its vertices are worked out.
+- **The game's 356 vertex programs get code of their own**, made on the handheld from the player's disc, in 2 ms each. It needs 41 % of the time that a compiler's code for them needed.
+- **Textures are known by what they hold.** One that the game loads again, or to another place, is not sent to the GPU again.
+- **The pixel programs are shorter.** What cannot change the picture is left out: a hundred limits that no value reaches, and divisions by one.
+- **The light on the walls is in one large texture.** Nearly every wall of a level has its baked light in a small texture of its own, and every change of a texture means another call to the driver. Copies of the small ones lie side by side in a large one now: of some 450 calls in the busiest view, about 100 are left.
+- **What a mesh is made of is gathered once** and kept for as long as the game keeps the mesh.
+- **Maps are not copied any more, and are read from the card itself.** On these systems a program stands between the games and the card's exFAT partition, and a megabyte on its way through it costs up to 45 ms of the processor's time. The port looks up where a map lies, compares samples, and then reads the partition directly, straight into the game's memory. It never writes there.
+- **A checkpoint does not stop the game.** It writes 4 MB to the card. The game does that in the background, but waited for it when its texture cache had no room for the copy, for 150 ms in the middle of a fight. The copy has a place of its own now.
+- **Finished pixel programs are kept in a file**, and the list of those that the campaign needs comes with the game.
+- **All code stays in memory.** The first explosion of a mission used to stop the picture for 100 ms and more, as the driver's code for it was read from the SD card.
+
+And every mission was visited: the player was put at 380 places in all 14 of them, with the enemies and allies who belong there, for six seconds each. Of 57,212 pictures 56 were late (0.10 %). [The table](README.md#how-fast-is-it) has each mission.
+
+Everything below is the journal of the tests up to December 30, 2026: many experiments with builds that were never published, most of which did not help.
 
 ## Cairo Station map cache
 

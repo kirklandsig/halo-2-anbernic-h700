@@ -1,0 +1,1531 @@
+The mixer in single precision with NEON. While its clock thread runs, only that thread mixes; the game's calls never do.
+
+--- a/port/sound/buffer.c
++++ b/port/sound/buffer.c
+@@ -247,7 +247,8 @@
+ ENTRY(IDirectSoundBuffer_SetFilter, 8);
+ void WINAPI IDirectSoundBuffer_SetFilter(LPDIRECTSOUNDBUFFER b, const DSFILTERDESC *filter)
+ {
+-    sound_lock();
++    h2_begin1389();
++    h2_change1389(3,memcmp(&b->voice.filter,filter,sizeof(*filter))!=0);
+     if (filter->dwMode != b->voice.filter.dwMode) {
+         memset(&b->filter, 0, sizeof(b->filter));
+         memset(&b->bus.direct_filter, 0, sizeof(b->bus.direct_filter));
+@@ -261,7 +262,8 @@
+ ENTRY(IDirectSoundBuffer_SetI3DL2Source, 12);
+ void WINAPI IDirectSoundBuffer_SetI3DL2Source(LPDIRECTSOUNDBUFFER b, const DSI3DL2BUFFER *source, DWORD apply)
+ {
+-    sound_lock();
++    h2_begin1389();
++    h2_change1389(0,apply==DS3D_IMMEDIATE);
+     b->staged.environment = *source;
+     b->staged.environment_set = 1;
+     sound_room_levels(&b->staged);
+@@ -299,7 +301,8 @@
+ ENTRY(IDirectSoundBuffer_SetRolloffFactor, 12);
+ void WINAPI IDirectSoundBuffer_SetRolloffFactor(LPDIRECTSOUNDBUFFER b, float factor, DWORD apply)
+ {
+-    sound_lock();
++    h2_begin1389();
++    h2_change1389(0,apply==DS3D_IMMEDIATE);
+     b->staged.rolloff = factor;
+     b->staged.own_rolloff = 1;
+     if (apply == DS3D_IMMEDIATE) {
+--- a/port/sound/common.c
++++ b/port/sound/common.c
+@@ -7,16 +7,46 @@
+ /* A completion can immediately submit another packet through the game. */
+ static pthread_mutex_t mutex = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
+ 
++
++/* A call of the game's. While the clock thread runs (mixer.c), it alone renders:
++   what the call changes is heard from the next block on, at most 5.3 ms early.
++   Rendering up to the call's own time first, as the calls did, put the mixer on
++   the game's thread just when many sounds began at once. */
++void h2_begin1389(void)
++{
++    pthread_mutex_lock(&mutex);
++}
++
++void h2_change1389(unsigned kind, int changed)
++{
++    (void)kind;
++    if (!sound_clocked() && (changed || sound_device.flush_due))
++        sound_mix_update(0);
++}
++
+ void sound_lock(void)
+ {
+     pthread_mutex_lock(&mutex);
++    if (!sound_clocked())
++        sound_mix_update(0);
++}
++
++/* The clock thread's turn. */
++void sound_tick(void)
++{
++    pthread_mutex_lock(&mutex);
+     sound_mix_update(0);
++    pthread_mutex_unlock(&mutex);
+ }
+ 
++/* The game's work call: the completions seen so far. */
+ void sound_pump(void)
+ {
+     pthread_mutex_lock(&mutex);
+-    sound_mix_update(1);
++    if (sound_clocked())
++        sound_mix_deliver();
++    else
++        sound_mix_update(1);
+     pthread_mutex_unlock(&mutex);
+ }
+ 
+@@ -94,7 +124,8 @@
+    volume was never set has 0, whose gain is 1. */
+ void sound_set_volume(struct voice_settings *voice, LONG volume)
+ {
+-    sound_lock();
++    h2_begin1389();
++    h2_change1389(2,voice->volume!=volume);
+     voice->volume = volume;
+     voice->gain = sound_level(volume);
+     sound_unlock();
+--- a/port/sound/deep.c
++++ b/port/sound/deep.c
+@@ -1,81 +1,50 @@
+-/* What lies under 10 Hz is taken out of the finished mix, as the last thing
+-   before the guard against full scale (mixer.c).
+-
+-   Some of the game's own sounds of nature hold a slow swing under 20 Hz that
+-   nobody hears and that takes most of the output's 16 bits; two of them
+-   together went over full scale, and the guard then turned everything that
+-   is heard down for it. This is the port's own choice: the game has no such
+-   rule, and what a console's output did with the swing is not known here.
+-   HALO2_PORT_SOUND_DEEP=keep leaves the mix as it is, for a comparison and
+-   for test.py's exact checks, which read the mix as it was before this.
+-
+-   Each speaker has a second order high pass of its own (Butterworth, 3 dB
+-   down at 10 Hz): 12 dB less at 5 Hz, 0.26 dB at 20 Hz, 0.02 dB at 40 Hz. It
+-   is written as the two integrators whose sum is the slow part, which stays
+-   exact where the corner is so far below the rate. All speakers have the
+-   same filter, so a sound keeps its place between them. The slow part starts
+-   from nothing and moves slowly, so taking it away adds no step where a
+-   sound begins or ends; after the last sound it runs out within a second. */
+-#include "state.h"
++/* Takes what no speaker gives and no ear hears, below 10 Hz, out of the mix: it would
++   only use up the room under full scale. (HALO2_PORT_SOUND_DEEP=keep leaves it in.)
++   The filter is the usual one of two integrators, second order. */
+ #include <math.h>
+ #include <stdlib.h>
++#include "kernels.h"
+ 
+-enum { deep_hz = 10, speaker_pairs = 3 };
+-
+-/* The integrators of a pair of speakers: the first follows how fast the slow
+-   part moves, the second the slow part itself. */
+-struct slow { struct sound_pair first, second; };
+-static struct slow slow[speaker_pairs];
+-static double into_first, into_second, rest;
+ static int keep;
++static float32x4_t slow[3][2];                    /* front, centre and low, rear: the two integrators */
++static float rest, into_first, into_second;
+ 
+ void sound_deep_start(void)
+ {
+-    const char *text = getenv("HALO2_PORT_SOUND_DEEP");
+-    double g = tan(3.14159265358979323846 * deep_hz / sound_output_rate);
+-    keep = text && !strcmp(text, "keep");
+-    rest = 1 / (1 + g * (g + sqrt(2)));
+-    into_first = g * rest;
+-    into_second = g * into_first;
++    const char *setting = getenv("HALO2_PORT_SOUND_DEEP");
++    double turn = tan(3.14159265358979323846 * 10 / sound_output_rate), part = 1 / (1 + turn * (turn + sqrt(2)));
++    keep = setting && !strcmp(setting, "keep");
++    rest = (float)part;
++    into_first = (float)(turn * part);
++    into_second = (float)(turn * turn * part);
+     memset(slow, 0, sizeof(slow));
+ }
+ 
+-static void take_away(struct slow *s, struct sound_pair *samples, unsigned frames)
++static void take_away(float32x4_t state[2], struct sound_pair *mix, unsigned frames)
+ {
+-    const double damping = sqrt(2);
+-    double first_left = s->first.left, first_right = s->first.right;
+-    double second_left = s->second.left, second_right = s->second.right;
++    float32x2_t a = vget_low_f32(state[0]), b = vget_low_f32(state[1]);
++    const float32x2_t damping = vdup_n_f32(1.41421356f);
+     for (unsigned i = 0; i < frames; ++i) {
+-        double left = samples[i].left - second_left, right = samples[i].right - second_right;
+-        double speed_left = rest * first_left + into_first * left;
+-        double speed_right = rest * first_right + into_first * right;
+-        double part_left = into_first * first_left + into_second * left;
+-        double part_right = into_first * first_right + into_second * right;
+-        samples[i].left = left - part_left - damping * speed_left;
+-        samples[i].right = right - part_right - damping * speed_right;
+-        first_left = 2 * speed_left - first_left;
+-        first_right = 2 * speed_right - first_right;
+-        second_left += 2 * part_left;
+-        second_right += 2 * part_right;
++        float32x2_t in = vld1_f32(&mix[i].left), v = vsub_f32(in, b);
++        float32x2_t first = vmla_n_f32(vmul_n_f32(v, into_first), a, rest);
++        float32x2_t second = vmla_n_f32(vmul_n_f32(v, into_second), a, into_first);     /* (less B) */
++        vst1_f32(&mix[i].left, vmls_f32(vsub_f32(v, second), first, damping));
++        b = vadd_f32(b, vadd_f32(second, second));
++        a = vsub_f32(vadd_f32(first, first), a);
+     }
+-    s->first = (struct sound_pair){first_left, first_right};
+-    s->second = (struct sound_pair){second_left, second_right};
+-    /* Under a thousandth of a step the slow part is over: silence is then
+-       silence to the bit, and no sum of it runs into numbers too small for
+-       the processor's quick path. */
+-    if (fabs(first_left) + fabs(second_left) < 0.001)
+-        s->first.left = s->second.left = 0;
+-    if (fabs(first_right) + fabs(second_right) < 0.001)
+-        s->first.right = s->second.right = 0;
++    /* silence ends at nothing */
++    uint32x2_t live = vcge_f32(vadd_f32(vabs_f32(a), vabs_f32(b)), vdup_n_f32(.001f));
++    state[0] = vcombine_f32(vreinterpret_f32_u32(vand_u32(vreinterpret_u32_f32(a), live)), vdup_n_f32(0));
++    state[1] = vcombine_f32(vreinterpret_f32_u32(vand_u32(vreinterpret_u32_f32(b), live)), vdup_n_f32(0));
+ }
+ 
+ void sound_deep_take(struct sound_mix *mix, unsigned frames)
+ {
+     if (keep)
+         return;
+-    take_away(&slow[0], mix->dry, frames);
++    take_away(slow[0], mix->dry, frames);
+     if (mix->centre) {
+-        take_away(&slow[1], mix->centre, frames);
+-        take_away(&slow[2], mix->rear, frames);
++        take_away(slow[1], mix->centre, frames);
++        take_away(slow[2], mix->rear, frames);
+     }
+ }
+--- a/port/sound/device.c
++++ b/port/sound/device.c
+@@ -96,7 +96,8 @@
+ void WINAPI IDirectSound_SetOrientation(LPDIRECTSOUND sound, float x, float y, float z,
+                                         float ux, float uy, float uz, DWORD apply)
+ {
+-    sound_lock();
++    h2_begin1389();
++    h2_change1389(0,apply==DS3D_IMMEDIATE);
+     sound->staged.forward = (struct sound_vector){x, y, z};
+     sound->staged.up = (struct sound_vector){ux, uy, uz};
+     if (apply == DS3D_IMMEDIATE) {
+--- a/port/sound/environment.c
++++ b/port/sound/environment.c
+@@ -1,6 +1,6 @@
+ /* What the room settings take from a source's highs and lows, on its way to
+    the speakers and on its way to the rooms. */
+-#include "state.h"
++#include "kernels.h"
+ #include <float.h>
+ #include <math.h>
+ 
+@@ -45,31 +45,31 @@
+ }
+ 
+ /* The direct path (BANDS[0], DIRECT, OUTPUT[0]) and the reflected path
+-   (BANDS[1], ROOM, OUTPUT[1]) in one pass: their band states are apart, and
+-   the two paths' steps overlap in the processor. */
++   (BANDS[1], ROOM, OUTPUT[1]) in one pass: a vector has the four bands of a frame.
++   LOW = STEP * (input + the input before) + (1 - 2 * STEP) * the LOW before. */
+ void sound_room_shape(const struct source_settings *source, struct sound_split bands[2][2], double distance,
+                       const struct sound_pair *direct, const struct sound_pair *room,
+                       struct sound_pair out[2][sound_block_frames], unsigned frames)
+ {
+     const struct sound_bands *levels = source->room_levels;
+     double base = 1 / (1 + fmin(fmax(0, source->environment.flRoomRolloffFactor), FLT_MAX) * distance);
+-    double high[2] = {levels[0].high, levels[1].high * base};
+-    double rest[2] = {levels[0].low - levels[0].high, (levels[1].low - levels[1].high) * base};
+-    struct sound_split d0 = bands[0][0], d1 = bands[0][1], r0 = bands[1][0], r1 = bands[1][1];
++    float d = (float)levels[0].high, r = (float)(levels[1].high * base);
++    float dr = (float)(levels[0].low - levels[0].high), rr = (float)((levels[1].low - levels[1].high) * base);
++    float ds = (float)levels[0].step, rs = (float)levels[1].step;
++    const float32x4_t high = {d, d, r, r}, rest = {dr, dr, rr, rr}, step = {ds, ds, rs, rs};
++    const float32x4_t retain = {1 - 2 * ds, 1 - 2 * ds, 1 - 2 * rs, 1 - 2 * rs};
++    float32x4_t previous = {bands[0][0].previous, bands[0][1].previous, bands[1][0].previous, bands[1][1].previous};
++    float32x4_t low = {bands[0][0].low, bands[0][1].low, bands[1][0].low, bands[1][1].low};
+     for (unsigned i = 0; i < frames; ++i) {
+-        double l = sound_low_band(&d0, direct[i].left, levels[0].step);
+-        double r = sound_low_band(&d1, direct[i].right, levels[0].step);
+-        out[0][i].left = high[0] * direct[i].left + rest[0] * l;
+-        out[0][i].right = high[0] * direct[i].right + rest[0] * r;
+-        l = sound_low_band(&r0, room[i].left, levels[1].step);
+-        r = sound_low_band(&r1, room[i].right, levels[1].step);
+-        out[1][i].left = high[1] * room[i].left + rest[1] * l;
+-        out[1][i].right = high[1] * room[i].right + rest[1] * r;
++        float32x4_t v = vcombine_f32(vld1_f32(&direct[i].left), vld1_f32(&room[i].left));
++        low = vmlaq_f32(vmulq_f32(vaddq_f32(v, previous), step), low, retain);
++        previous = v;
++        v = vmlaq_f32(vmulq_f32(v, high), low, rest);
++        vst1_f32(&out[0][i].left, vget_low_f32(v));
++        vst1_f32(&out[1][i].left, vget_high_f32(v));
+     }
+-    bands[0][0] = d0;
+-    bands[0][1] = d1;
+-    bands[1][0] = r0;
+-    bands[1][1] = r1;
++    for (unsigned k = 0; k < 4; ++k)
++        bands[k >> 1][k & 1] = (struct sound_split){previous[k], low[k]};
+ }
+ 
+ int sound_environment_tail(const struct sound_split bands[2][2])
+@@ -77,7 +77,7 @@
+     for (unsigned path = 0; path < 2; ++path)
+         for (unsigned ch = 0; ch < 2; ++ch) {
+             const struct sound_split *s = &bands[path][ch];
+-            if (fabs(s->low) + fabs(s->previous) > 0.000001)
++            if (fabsf(s->low) + fabsf(s->previous) > 0.000001f)
+                 return 1;
+         }
+     return 0;
+--- a/port/sound/mixer.c
++++ b/port/sound/mixer.c
+@@ -2,12 +2,16 @@
+    boundaries, on the game's calls and, while a host output plays, on the
+    device's own clock between them. */
+ #define _GNU_SOURCE
+-#include "state.h"
++#include "kernels.h"
+ #include "music.h"
+ #include "voice_source.h"
+ #include "../runtime/host_faults.h" /* port_host_fault_stack */
+ #include <math.h>
+ #include <pthread.h>
++#include <sched.h>
++#include <sys/resource.h>
++#include <sys/syscall.h>
++#include <unistd.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <time.h>
+@@ -15,6 +19,9 @@
+ static int running, rendering;
+ static unsigned session;
+ static uint64_t last_ns, clock_fraction;
++_Static_assert(sound_output_rate==48000,"mixer clock rate");
++#include "h2-audio-block.inc"
++static _Thread_local unsigned h2_audio_thread;
+ static double guard = 1; /* the whole mix's gain (keep_under_full_scale) */
+ 
+ /* The device's clock. The console's sound hardware plays between the
+@@ -38,24 +45,46 @@
+ static unsigned tick_ms; /* 0: the thread waits */
+ static int tick_started;
+ 
++/* One block each turn. The turns keep to a schedule of their own, so a late one
++   is made up for by the next. */
++enum { turn_ns = (int)(1000000000ll * sound_block_frames / sound_output_rate) };
++
+ static void *tick_thread(void *unused)
+ {
++    struct sched_param first = {.sched_priority = 1};
++    struct timespec next, now;
++    long long late;
+     (void)unused;
+     /* The runtime's alternate signal stack for this thread (Linux), so a
+        stack overflow on it is reported and not only ends the run. */
+     port_host_fault_stack();
++    /* a turn takes about 2 ms and holds the lock: nothing else goes before it */
++    if (pthread_setschedparam(pthread_self(), SCHED_RR, &first))
++        setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), -15);
++    h2_audio_thread=1;
++    __builtin_arm_set_fpscr(__builtin_arm_get_fpscr() | 1u << 24);   /* a value too small for a normal float is zero (kernels.h) */
+     pthread_mutex_lock(&tick_lock);
++    clock_gettime(CLOCK_MONOTONIC, &next);
+     for (;;) {
+-        while (!tick_ms)
++        while (!tick_ms) {
+             pthread_cond_wait(&tick_wake, &tick_lock);
+-        struct timespec pause = {tick_ms / 1000, (long)(tick_ms % 1000) * 1000000};
++            clock_gettime(CLOCK_MONOTONIC, &next);
++        }
+         pthread_mutex_unlock(&tick_lock);
+-        nanosleep(&pause, NULL);
++        next.tv_nsec += turn_ns;
++        if (next.tv_nsec >= 1000000000) {
++            next.tv_nsec -= 1000000000;
++            next.tv_sec++;
++        }
++        clock_gettime(CLOCK_MONOTONIC, &now);
++        late = (now.tv_sec - next.tv_sec) * 1000000000ll + (now.tv_nsec - next.tv_nsec);
++        if (late > 20000000)
++            next = now;
++        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+         pthread_mutex_lock(&tick_lock);
+         if (tick_ms) {
+             pthread_mutex_unlock(&tick_lock);
+-            sound_lock();
+-            sound_unlock();
++            sound_tick();
+             pthread_mutex_lock(&tick_lock);
+         }
+     }
+@@ -114,8 +143,9 @@
+         sound_deep_start();
+         ++session;
+         running = 1;
+-        if (sound_output_live())
++        if (sound_output_live()){
+             set_tick(tick_setting());
++        }
+     }
+ }
+ 
+@@ -167,33 +197,84 @@
+     return bytes < span->bytes ? (DWORD)bytes : span->bytes;
+ }
+ 
+-/* The source frames the span's loop reads at a time, with one more after
+-   them for interpolation. A voice faster than the output by more than
+-   this allows reads again part way. */
+-enum { source_chunk = 512 };
+-
+-/* The source frames from FIRST (always inside the span) up to LAST, or
+-   source_chunk + 1 of them if fewer. LAST may be the frame after the
+-   span's last: that one is the next span's first, or with no next span
+-   the last frame again. */
++/* The most source frames a block takes (sound_rate: at most four for each of its own),
++   one more after them for interpolation, and what the last vector looks past those. */
++enum { source_most = 4 * sound_block_frames + 2, source_room = source_most + 14 };
++
++/* The source frames from FIRST (always inside the span) up to LAST, which may be the
++   frame after the span's last: that one is the next span's first, or with no next
++   span the last frame again. */
+ static void source_frames(const struct sound_format *format, struct sound_player *player,
+                           const struct sound_span *span, const struct sound_span *next,
+-                          uint64_t first, uint64_t last, int16_t (*out)[2])
++                          uint64_t first, unsigned count, int16_t out[2][source_room])
+ {
+-    unsigned count = last - first < source_chunk ? (unsigned)(last - first) + 1 : source_chunk + 1;
+     uint64_t inside = span->frames - first;
+     unsigned own = inside < count ? (unsigned)inside : count;
+-    sound_samples(format, span, first, own, &player->block, out);
++    sound_samples(format, span, first, own, &player->block, out[0], out[1]);
+     for (unsigned j = own; j < count; ++j) {
++        int16_t v[2] = {out[0][j - 1], out[1][j - 1]};
+         if (next && next->frames)
+-            sound_sample(format, next, 0, &player->block, out[j]);
+-        else
+-            memcpy(out[j], out[j - 1], sizeof(out[j]));
++            sound_sample(format, next, 0, &player->block, v);
++        out[0][j] = v[0];
++        out[1][j] = v[1];
++    }
++}
++
++#include "h2-index.inc"
++/* Four frames between two source frames each: AT are their places, in parts of 2^32. */
++typedef int32_t two_samples __attribute__((aligned(2)));
++static inline float32x4_t between(const int16_t *source, const uint64_t at[4])
++{
++    int32x4_t both = vdupq_n_s32(0);
++    both = vld1q_lane_s32((const two_samples *)(source + (at[0] >> 32)), both, 0);
++    both = vld1q_lane_s32((const two_samples *)(source + (at[1] >> 32)), both, 1);
++    both = vld1q_lane_s32((const two_samples *)(source + (at[2] >> 32)), both, 2);
++    both = vld1q_lane_s32((const two_samples *)(source + (at[3] >> 32)), both, 3);
++    uint32x4_t part = {(uint32_t)at[0], (uint32_t)at[1], (uint32_t)at[2], (uint32_t)at[3]};
++    int32x4_t a = vshrq_n_s32(vshlq_n_s32(both, 16), 16), b = vshrq_n_s32(both, 16);
++    return vmlaq_f32(vcvtq_f32_s32(a), vcvtq_f32_s32(vsubq_s32(b, a)), vcvtq_n_f32_u32(part, 32));
++}
++
++static inline __attribute__((always_inline)) void between_all(int16_t source[2][source_room], uint64_t at, uint64_t step,
++                                                             float *out, unsigned frames, int two)
++{
++    for (unsigned i = 0; i < frames; i += 4) {
++        const uint64_t place[4] = {at, at + step, at + 2 * step, at + 3 * step};
++        float32x4x2_t v;
++        at += 4 * step;
++        v.val[0] = between(source[0], place);
++        v.val[1] = two ? between(source[1], place) : v.val[0];
++        if (frames - i >= 4) {
++            vst2q_f32(out + 2 * i, v);
++        } else {
++            float rest[8];
++            vst2q_f32(rest, v);
++            memcpy(out + 2 * i, rest, 2 * (frames - i) * sizeof(float));
++        }
+     }
+ }
+ 
+-/* The caller supplies the first frame after the span for interpolation at a
+-   loop or packet boundary. A one-shot holds its last sample until its end. */
++static void interpolate(const struct sound_format *format, struct sound_player *player,
++                        const struct sound_span *span, const struct sound_span *next,
++                        struct sound_pair *samples, unsigned frames)
++{
++    uint64_t base = h2_index408(player->phase);
++    uint64_t last = h2_index408(player->phase + (uint64_t)(frames - 1) * player->step) + 1;
++    /* in parts of 2^32 of a source frame (a 64-bit division is a slow call here) */
++    static const double parts = 4294967296.0 / frame_unit;
++    unsigned whole = (unsigned)h2_index408(player->step);
++    uint64_t at = (uint32_t)(h2_remainder408(player->phase, base) * parts);
++    uint64_t step = (uint64_t)whole << 32 | (uint32_t)(h2_remainder408(player->step, whole) * parts);
++    int16_t source[2][source_room];
++    if (last - base + 1 > source_most)
++        abort();
++    source_frames(format, player, span, next, base, (unsigned)(last - base) + 1, source);
++    if (format->wave.nChannels == 2)
++        between_all(source, at, step, &samples->left, frames, 1);
++    else
++        between_all(source, at, step, &samples->left, frames, 0);
++}
++
+ unsigned sound_mix_span(const struct sound_format *format, struct sound_player *player,
+                         const struct sound_span *span, const struct sound_span *next,
+                         struct sound_pair *samples, unsigned frames)
+@@ -201,56 +282,29 @@
+     uint64_t end = span->frames * frame_unit;
+     if (player->phase >= end)
+         return 0;
+-    uint64_t remaining = 1 + (end - player->phase - 1) / player->step;
+-    if (remaining < frames)
+-        frames = (unsigned)remaining;
+-    if (samples) {
+-        /* Every source frame the output frames read (each one's own and
+-           the one after it) is read first, all together, so the loop
+-           below takes its two frames with no test or call. It read them
+-           one at a time, through a test of whether the source frame had
+-           moved on that the processor could not guess, and a call for
+-           each; this form takes 30 to 45% less time in sample fetching
+-           (2026-12-16). The phase's frame (as K frames from BASE) and its
+-           fraction are carried from one output frame to the next with no
+-           64-bit division (a library call on a 32-bit host). A frame with
+-           no fraction adds its difference times zero, which leaves its
+-           sample as it is, so every value is the same to the bit as
+-           before. */
+-        uint64_t base = player->phase / frame_unit;
+-        uint64_t last = (player->phase + (uint64_t)(frames - 1) * player->step) / frame_unit + 1;
+-        unsigned whole = (unsigned)(player->step / frame_unit);
+-        unsigned fraction = (unsigned)(player->phase % frame_unit), part = (unsigned)(player->step % frame_unit);
+-        int16_t source[source_chunk + 1][2];
+-        unsigned k = 0;
+-        source_frames(format, player, span, next, base, last, source);
+-        for (unsigned i = 0; i < frames; ++i) {
+-            if (k >= source_chunk) {
+-                base += k;
+-                k = 0;
+-                source_frames(format, player, span, next, base, last, source);
+-            }
+-            const int16_t *a = source[k], *b = source[k + 1];
+-            double left = a[0], right = a[1];
+-            double t = (double)(int)fraction / frame_unit;
+-            left += (b[0] - a[0]) * t;
+-            right += (b[1] - a[1]) * t;
+-            samples[i] = (struct sound_pair){left, right};
+-            fraction += part;
+-            unsigned carry = fraction >= frame_unit;
+-            fraction -= carry ? frame_unit : 0;
+-            k += whole + carry;
+-        }
+-    }
++    frames=h2_take408(end-player->phase,player->step,frames);
++    if(samples&&frames)
++        interpolate(format, player, span, next, samples, frames);
+     player->phase += frames * player->step;
+     return frames;
+ }
+ 
+-static int16_t quantize(double value)
++static int16_t quantize(float value)
+ {
+     if (value >= 32767) return 32767;
+     if (value <= -32768) return -32768;
+-    return (int16_t)lrint(value);
++    return (int16_t)lrintf(value);
++}
++
++/* The pairs' samples for the output, each the nearest whole number. */
++static void quantize_pairs(int16_t *out, const struct sound_pair *mix, unsigned frames)
++{
++    const float *v = &mix->left;
++    unsigned i = 0, n = 2 * frames;
++    for (; i + 8 <= n; i += 8)
++        vst1q_s16(out + i, vcombine_s16(vqmovn_s32(vcvtnq_s32_f32(vld1q_f32(v + i))), vqmovn_s32(vcvtnq_s32_f32(vld1q_f32(v + i + 4)))));
++    for (; i < n; ++i)
++        out[i] = quantize(v[i]);
+ }
+ 
+ /* The six speakers' own sums and samples (struct sound_mix). The mixer
+@@ -273,18 +327,36 @@
+    sample is touched. */
+ enum { guard_fall = 64, guard_rise = sound_output_rate };
+ 
+-static double most_gain(double value)
++static float most_gain(float value)
+ {
+     return value > 32767 ? 32767 / value : value < -32768 ? -32768 / value : 1;
+ }
+ 
+-static double lesser(double a, double b) { return a < b ? a : b; }
++static float lesser(float a, float b) { return a < b ? a : b; }
++
++/* Whether every sample is within the output's range (the lesser of its two ends). */
++static int within(const struct sound_pair *mix, unsigned frames)
++{
++    const float *v = &mix->left;
++    float32x4_t most = vdupq_n_f32(0);
++    unsigned i = 0, n = 2 * frames;
++    for (; i + 4 <= n; i += 4)
++        most = vmaxq_f32(most, vabsq_f32(vld1q_f32(v + i)));
++    float32x2_t two = vmax_f32(vget_low_f32(most), vget_high_f32(most));
++    float top = lesser(-vget_lane_f32(two, 0), -vget_lane_f32(two, 1));
++    for (; i < n; ++i)
++        top = lesser(top, -fabsf(v[i]));
++    return top >= -32767;
++}
+ 
+ static void keep_under_full_scale(struct sound_mix *mix, unsigned count)
+ {
+     struct sound_pair *sums[] = {mix->dry, mix->centre, mix->rear};
+     unsigned pairs = mix->centre ? 3 : 1, loudest = 0;
+-    double most[sound_block_frames], least = 1, from = guard;
++    float most[sound_block_frames], least = 1;
++    double const from = guard;
++    if (from >= 1 && within(mix->dry, count) && (pairs == 1 || (within(mix->centre, count) && within(mix->rear, count))))
++        return;
+     for (unsigned i = 0; i < count; ++i) {
+         most[i] = 1;
+         for (unsigned p = 0; p < pairs; ++p)
+@@ -301,10 +373,10 @@
+         double next = guard + 1.0 / guard_rise;
+         if (least < from && i <= loudest)
+             next = i < fall ? from + (least - from) * (i + 1) / fall : least;
+-        guard = lesser(1, lesser(next, most[i]));
++        guard = fmin(1, fmin(next, most[i]));
+         for (unsigned p = 0; p < pairs; ++p) {
+-            sums[p][i].left *= guard;
+-            sums[p][i].right *= guard;
++            sums[p][i].left *= (float)guard;
++            sums[p][i].right *= (float)guard;
+         }
+     }
+ }
+@@ -347,10 +419,7 @@
+             sound_output_write(speakers, count);
+         } else {
+             int16_t stereo[2 * sound_block_frames];
+-            for (unsigned i = 0; i < count; ++i) {
+-                stereo[2 * i] = quantize(mix->dry[i].left);
+-                stereo[2 * i + 1] = quantize(mix->dry[i].right);
+-            }
++            quantize_pairs(stereo, mix->dry, count);
+             sound_output_write(stereo, count);
+         }
+     }
+@@ -370,6 +439,27 @@
+    held up for over half a second with 24 voices.) */
+ enum { most_elapsed_s = 60, asleep_s = 2 };
+ 
++int sound_clocked(void)
++{
++    return tick_ms != 0;
++}
++
++/* The completions seen so far and the flushes that take no time, for the game. */
++void sound_mix_deliver(void)
++{
++    if (!running || rendering)
++        return;
++    rendering = 1;
++    sound_device.flush_due = 0;
++    render(0);
++    sound_stream_notify();
++    rendering = 0;
++}
++
++/* Frames whose time has passed and that no block holds yet: the clock thread
++   renders whole blocks (a short one takes nearly as long for each voice). */
++static unsigned owed;
++
+ void sound_mix_update(int callbacks)
+ {
+     if (!running || rendering)
+@@ -380,10 +470,14 @@
+         ns = 0;
+     if (ns > most_elapsed_s * 1000000000ull)
+         ns = most_elapsed_s * 1000000000ull;
+-    last_ns = now;
+-    uint64_t fraction = (ns % 1000000000) * sound_output_rate + clock_fraction;
+-    uint64_t frames = ns / 1000000000 * sound_output_rate + fraction / 1000000000;
+-    clock_fraction = fraction % 1000000000;
++    last_ns=now;
++    const uint64_t span=h2_sample_delta(ns,&clock_fraction);
++    uint64_t frames=span;
++    if(h2_audio_thread){
++        frames+=owed;
++        owed=(unsigned)(frames%sound_block_frames);
++        frames-=owed;
++    }
+     unsigned active_session = session;
+     rendering = 1;
+     if (callbacks || sound_device.flush_due) {
+--- a/port/sound/modulation.c
++++ b/port/sound/modulation.c
+@@ -1,6 +1,7 @@
+ /* Clock the stream oscillators and amplitude envelope on rendered output frames. */
+ #include "state.h"
+ #include <math.h>
++#include "kernels.h"
+ 
+ enum { control_frames = 32, envelope_frames = 512 };
+ 
+@@ -74,9 +75,14 @@
+         return;
+     double start = first * s->amplitude;
+     double slope = (last - first) * s->amplitude / count;
+-    for (unsigned i = 0; i < count; ++i) {
+-        double gain = start + i * slope;
+-        samples[i].left *= gain;
+-        samples[i].right *= gain;
++    float *v = &samples->left;
++    float32x4_t gain = {(float)start, (float)start, (float)(start + slope), (float)(start + slope)};
++    const float32x4_t step = vdupq_n_f32((float)(2 * slope));
++    unsigned i = 0;
++    for (; i + 2 <= count; i += 2, v += 4) {
++        vst1q_f32(v, vmulq_f32(vld1q_f32(v), gain));
++        gain = vaddq_f32(gain, step);
+     }
++    if (i < count)
++        vst1_f32(v, vmul_f32(vld1_f32(v), vget_low_f32(gain)));
+ }
+--- a/port/sound/reverb.c
++++ b/port/sound/reverb.c
+@@ -1,6 +1,6 @@
+ /* Two rooms, each a group of early reflections and a late field that decays,
+    with an echo for the two speakers in front and one for the two behind. */
+-#include "state.h"
++#include "kernels.h"
+ #include <float.h>
+ #include <math.h>
+ #include <stdlib.h>
+@@ -54,8 +54,8 @@
+ 
+ struct sound_reverb {
+     uint32_t frame;
+-    /* Frames in a row in which the room took no input and wrote nothing
+-       but zeros (to every line and both outputs). */
++    /* Frames in a row, whole blocks of them, in which the room took no input and
++       wrote nothing but zeros (to every line and all outputs). */
+     uint32_t quiet;
+     unsigned late_delay, tap[outputs][taps];
+     double level, rolloff, early, late, diffusion;
+@@ -148,54 +148,140 @@
+     return sound_device.image->rooms[group]->rolloff;
+ }
+ 
+-/* The lines keep a value that would be subnormal as zero. A tail left to
+-   decay goes on into the subnormal range and stays there (each step rounds
+-   back to the same tiny value), and the host's floating-point unit takes
+-   many times as long over every subnormal operand: two rooms with no input
+-   cost 28 times as much as with sound going in (2026-12-16). A subnormal
+-   float is 40 orders of magnitude below the output's last bit. */
+-static float line_value(double value, int *sounding)
++/* A run of a line that wraps, as one row. */
++static void take_line(float *restrict to, const float *line, unsigned size, uint32_t from, unsigned frames)
+ {
+-    float stored = (float)value;
+-    if (fabsf(stored) < FLT_MIN)
+-        return 0;
+-    *sounding = 1;
+-    return stored;
++    unsigned at = from & (size - 1), run = size - at < frames ? size - at : frames;
++    memcpy(to, line + at, run * sizeof(*to));
++    memcpy(to + run, line, (frames - run) * sizeof(*to));
+ }
+ 
+-/* LINE from FROM on, times GAIN, added to SUM. The line wraps; each piece of
+-   it is taken in one run. */
+-static void add_line(double *restrict sum, const float *line, unsigned size, uint32_t from, double gain,
+-                     unsigned frames)
++static void put_line(float *line, unsigned size, uint32_t to, const float *restrict from, unsigned frames)
++{
++    unsigned at = to & (size - 1), run = size - at < frames ? size - at : frames;
++    memcpy(line + at, from, run * sizeof(*from));
++    memcpy(line, from + run, (frames - run) * sizeof(*from));
++}
++
++/* LINE from FROM on, times GAIN, added to SUM. */
++static void add_line(float *restrict sum, const float *line, unsigned size, uint32_t from, float gain, unsigned frames)
+ {
+     if (gain == 0)
+         return;
+-    for (unsigned i = 0; i < frames;) {
+-        unsigned at = (from + i) & (size - 1), run = size - at < frames - i ? size - at : frames - i;
++    while (frames) {
++        unsigned at = from & (size - 1), run = size - at < frames ? size - at : frames, j = 0;
+         const float *restrict past = line + at;
+-        double *restrict to = sum + i;
+-        for (unsigned j = 0; j < run; ++j)
+-            to[j] += gain * past[j];
+-        i += run;
++        for (; j + 8 <= run; j += 8) {
++            float32x4_t a = vld1q_f32(sum + j), b = vld1q_f32(sum + j + 4);
++            vst1q_f32(sum + j, vmlaq_n_f32(a, vld1q_f32(past + j), gain));
++            vst1q_f32(sum + j + 4, vmlaq_n_f32(b, vld1q_f32(past + j + 4), gain));
++        }
++        for (; j < run; ++j)
++            sum[j] += gain * past[j];
++        sum += run;
++        from += run;
++        frames -= run;
++    }
++}
++
++/* An all-pass over a line that is longer than a vector. */
++static void diffuse(float *line, unsigned delay, uint32_t start, float amount, float *restrict x, unsigned frames)
++{
++    while (frames) {
++        unsigned to = start & (diffuser_size - 1), from = (start - delay) & (diffuser_size - 1), run = frames, i = 0;
++        if (run > diffuser_size - to)
++            run = diffuser_size - to;
++        if (run > diffuser_size - from)
++            run = diffuser_size - from;
++        for (; i + 4 <= run; i += 4) {
++            float32x4_t past = vld1q_f32(line + from + i), v = vld1q_f32(x + i), y = vmlsq_n_f32(past, v, amount);
++            vst1q_f32(line + to + i, vmlaq_n_f32(v, y, amount));
++            vst1q_f32(x + i, y);
++        }
++        for (; i < run; ++i) {
++            float past = line[from + i], y = past - amount * x[i];
++            line[to + i] = x[i] + amount * y;
++            x[i] = y;
++        }
++        x += run;
++        start += run;
++        frames -= run;
+     }
+ }
+ 
++static inline void turn(float32x4_t v[4])
++{
++    float32x4x2_t a = vtrnq_f32(v[0], v[1]), b = vtrnq_f32(v[2], v[3]);
++    v[0] = vcombine_f32(vget_low_f32(a.val[0]), vget_low_f32(b.val[0]));
++    v[1] = vcombine_f32(vget_low_f32(a.val[1]), vget_low_f32(b.val[1]));
++    v[2] = vcombine_f32(vget_high_f32(a.val[0]), vget_high_f32(b.val[0]));
++    v[3] = vcombine_f32(vget_high_f32(a.val[1]), vget_high_f32(b.val[1]));
++}
++
++/* The ends of four lines, each through its own band: a vector has one frame of the four. */
++static void line_ends(struct line *l, float end[4][sound_block_frames], uint32_t start, unsigned frames)
++{
++    static const float part = 0.35355339059327379f; /* the root of an eighth */
++    float32x4_t high, rest, step, retain, previous, low;
++    for (unsigned k = 0; k < 4; ++k) {
++        take_line(end[k], l[k].past, line_size, start - l[k].length, frames);
++        high[k] = part * (float)l[k].gain.high;
++        rest[k] = part * (float)(l[k].gain.low - l[k].gain.high);
++        step[k] = (float)l[k].gain.step;
++        retain[k] = 1 - 2 * step[k];
++        previous[k] = l[k].band.previous;
++        low[k] = l[k].band.low;
++    }
++    for (unsigned i = 0; i < frames; i += 4) {
++        float32x4_t v[4] = {vld1q_f32(end[0] + i), vld1q_f32(end[1] + i), vld1q_f32(end[2] + i), vld1q_f32(end[3] + i)};
++        unsigned n = frames - i < 4 ? frames - i : 4;
++        turn(v);
++        for (unsigned j = 0; j < n; ++j) {
++            float32x4_t in = v[j];
++            low = vmlaq_f32(vmulq_f32(vaddq_f32(in, previous), step), low, retain);
++            previous = in;
++            v[j] = vmlaq_f32(vmulq_f32(in, high), low, rest);
++        }
++        turn(v);
++        for (unsigned k = 0; k < 4; ++k)
++            vst1q_f32(end[k] + i, v[k]);
++    }
++    for (unsigned k = 0; k < 4; ++k)
++        l[k].band = (struct sound_split){previous[k], low[k]};
++}
++
+ /* The lines' ends, mixed: sums and differences in three rounds, so each of
+    the eight results takes the same part of every end, some turned over, and
+-   the power stays what it was (the eighth's root is in the caller's gain). */
+-static void mix_ends(double end[lines][sound_block_frames], unsigned frames)
++   the power stays what it was (the eighth's root is in line_ends). */
++static void mix_ends(float end[lines][sound_block_frames], unsigned frames)
+ {
+-    for (unsigned half = lines / 2; half; half /= 2)
+-        for (unsigned k = 0; k < lines; ++k) {
+-            if (k & half)
+-                continue;
+-            double *restrict a = end[k], *restrict b = end[k + half];
+-            for (unsigned i = 0; i < frames; ++i) {
+-                double sum = a[i] + b[i], difference = a[i] - b[i];
+-                a[i] = sum;
+-                b[i] = difference;
+-            }
+-        }
++    for (unsigned i = 0; i < frames; i += 4) {
++        float32x4_t v[lines];
++        for (unsigned k = 0; k < lines; ++k)
++            v[k] = vld1q_f32(end[k] + i);
++        for (unsigned half = lines / 2; half; half /= 2)
++            for (unsigned k = 0; k < lines; ++k)
++                if (!(k & half)) {
++                    float32x4_t a = v[k], b = v[k + half];
++                    v[k] = vaddq_f32(a, b);
++                    v[k + half] = vsubq_f32(a, b);
++                }
++        for (unsigned k = 0; k < lines; ++k)
++            vst1q_f32(end[k] + i, v[k]);
++    }
++}
++
++static int sounds(const float *v, unsigned frames)
++{
++    uint32x4_t any = vdupq_n_u32(0);
++    unsigned i = 0;
++    for (; i + 4 <= frames; i += 4)
++        any = vorrq_u32(any, vtstq_u32(vreinterpretq_u32_f32(vld1q_f32(v + i)), vdupq_n_u32(0x7fffffff)));
++    for (; i < frames; ++i)
++        if (v[i] != 0)
++            return 1;
++    uint32x2_t two = vorr_u32(vget_low_u32(any), vget_high_u32(any));
++    return (vget_lane_u32(two, 0) | vget_lane_u32(two, 1)) != 0;
+ }
+ 
+ /* One block of a room (at most sound_block_frames), each step taken through
+@@ -206,77 +292,56 @@
+ static void room_block(struct sound_reverb *r, const struct sound_pair *in, struct sound_pair *wet,
+                        struct sound_pair *wet_behind, unsigned frames)
+ {
+-    static const double part = 0.35355339059327379; /* the root of an eighth */
+     uint32_t start = r->frame;
+-    double high = r->input.high, rest = r->input.low - high, step = r->input.step;
+-    int sounding[sound_block_frames];
+-    double x[sound_block_frames], end[lines][sound_block_frames];
++    float x[sound_block_frames + 4], end[lines][sound_block_frames];
++    float high = (float)r->input.high, rest = (float)(r->input.low - r->input.high), step = (float)r->input.step;
+     struct sound_split band = r->input_band;
++    int sounding;
+     for (unsigned i = 0; i < frames; ++i) {
+-        double v = (in[i].left + in[i].right) / 2;
+-        x[i] = high * v + rest * sound_low_band(&band, v, step);
+-        sounding[i] = 0;
++        float v = (in[i].left + in[i].right) * .5f;
++        band.low = step * (v + band.previous) + (1 - 2 * step) * band.low;
++        band.previous = v;
++        x[i] = high * v + rest * band.low;
+     }
+     r->input_band = band;
+-    if (r->diffusion) {
+-        double diffusion = r->diffusion;
+-        for (unsigned k = 0; k < diffusers; ++k) {
+-            float *line = r->scatter[k];
+-            unsigned delay = diffuser_delay[k];
+-            for (unsigned i = 0; i < frames; ++i) {
+-                double past = line[(start + i - delay) & (diffuser_size - 1)];
+-                double y = past - diffusion * x[i];
+-                line[(start + i) & (diffuser_size - 1)] = line_value(x[i] + diffusion * y, &sounding[i]);
+-                x[i] = y;
+-            }
+-        }
+-    }
+-    for (unsigned i = 0; i < frames; ++i)
+-        r->pre[(start + i) & (pre_size - 1)] = line_value(x[i], &sounding[i]);
+-    for (unsigned k = 0; k < lines; ++k) {
+-        struct line *l = &r->line[k];
+-        high = part * l->gain.high, rest = part * l->gain.low - high, step = l->gain.step;
+-        uint32_t from = start - l->length;
+-        band = l->band;
+-        for (unsigned i = 0; i < frames; ++i) {
+-            double past = l->past[(from + i) & (line_size - 1)];
+-            end[k][i] = past * high + sound_low_band(&band, past, step) * rest;
+-        }
+-        l->band = band;
+-    }
++    if (r->diffusion)
++        for (unsigned k = 0; k < diffusers; ++k)
++            diffuse(r->scatter[k], diffuser_delay[k], start, (float)r->diffusion, x, frames);
++    sounding = sounds(x, frames);
++    put_line(r->pre, pre_size, start, x, frames);
++    line_ends(r->line, end, start, frames);
++    line_ends(r->line + 4, end + 4, start, frames);
+     mix_ends(end, frames);
+-    memset(x, 0, frames * sizeof(*x));
+-    add_line(x, r->pre, pre_size, start - r->late_delay, 1, frames);
++    take_line(x, r->pre, pre_size, start - r->late_delay, frames);
+     for (unsigned k = 0; k < lines; ++k) {
+-        float *past = r->line[k].past;
+-        const double *back = end[line_mix[k]];
+-        for (unsigned i = 0; i < frames; ++i)
+-            past[(start + i) & (line_size - 1)] = line_value(x[i] + back[i], &sounding[i]);
+-    }
+-    for (unsigned o = 0; o < outputs; ++o) {
+-        unsigned side = o / ears, ear = o % ears, four = side == behind ? !ear : ear;
+-        double out[sound_block_frames];
+-        memset(out, 0, frames * sizeof(*out));
+-        for (unsigned k = 0; k < taps; ++k)
+-            add_line(out, r->pre, pre_size, start - r->tap[o][k], r->level * r->early * tap_sign[k], frames);
+-        for (unsigned k = four * lines / 2; k < (four + 1) * lines / 2; ++k)
+-            add_line(out, r->line[k].past, line_size, start - r->line[k].place[side],
+-                     r->level * r->late * r->even[ear] * line_sign[k], frames);
+-        struct sound_pair *to = side == behind ? wet_behind : wet;
+-        for (unsigned i = 0; i < frames; ++i) {
+-            if (out[i] != 0)
+-                sounding[i] = 1;
+-            if (ear)
+-                to[i].right = out[i];
+-            else
+-                to[i].left = out[i];
++        float *restrict back = end[line_mix[k]];
++        for (unsigned i = 0; i < frames; i += 4)
++            vst1q_f32(back + i, vaddq_f32(vld1q_f32(x + i), vld1q_f32(back + i)));
++        sounding |= sounds(back, frames);
++        put_line(r->line[k].past, line_size, start, back, frames);
++    }
++    for (unsigned side = 0; side < sides; ++side) {
++        float out[ears][sound_block_frames + 4];
++        float *to = &(side == behind ? wet_behind : wet)->left;
++        for (unsigned ear = 0; ear < ears; ++ear) {
++            unsigned o = side * ears + ear, four = side == behind ? !ear : ear;
++            memset(out[ear], 0, frames * sizeof(float));
++            for (unsigned k = 0; k < taps; ++k)
++                add_line(out[ear], r->pre, pre_size, start - r->tap[o][k], (float)(r->level * r->early * tap_sign[k]), frames);
++            for (unsigned k = four * lines / 2; k < (four + 1) * lines / 2; ++k)
++                add_line(out[ear], r->line[k].past, line_size, start - r->line[k].place[side],
++                         (float)(r->level * r->late * r->even[ear] * line_sign[k]), frames);
++            sounding |= sounds(out[ear], frames);
++        }
++        unsigned i = 0;
++        for (; i + 4 <= frames; i += 4)
++            vst2q_f32(to + 2 * i, ((float32x4x2_t){{vld1q_f32(out[0] + i), vld1q_f32(out[1] + i)}}));
++        for (; i < frames; ++i) {
++            to[2 * i] = out[0][i];
++            to[2 * i + 1] = out[1][i];
+         }
+     }
+-    for (unsigned i = 0; i < frames; ++i)
+-        if (sounding[i])
+-            r->quiet = 0;
+-        else if (r->quiet < pre_size)
+-            ++r->quiet;
++    r->quiet = sounding ? 0 : r->quiet < pre_size ? r->quiet + frames : r->quiet;
+     r->frame = start + frames;
+ }
+ 
+@@ -291,20 +356,12 @@
+    block is skipped: only its frame count moves on. */
+ static int room_still(const struct sound_reverb *r, const struct sound_pair *in, unsigned frames)
+ {
+-    if (r->quiet < pre_size)
+-        return 0;
+-    if (!split_still(&r->input_band))
++    if (r->quiet < pre_size || !split_still(&r->input_band))
+         return 0;
+     for (unsigned k = 0; k < lines; ++k)
+         if (!split_still(&r->line[k].band))
+             return 0;
+-    for (unsigned i = 0; i < frames; ++i) {
+-        int sounding = 0;
+-        line_value((in[i].left + in[i].right) / 2, &sounding);
+-        if (sounding)
+-            return 0;
+-    }
+-    return 1;
++    return !sounds(&in->left, 2 * frames);
+ }
+ 
+ void sound_room_mix(struct sound_mix *mix, unsigned frames)
+--- a/port/sound/routing.c
++++ b/port/sound/routing.c
+@@ -1,5 +1,5 @@
+ /* Route filtered voices through live input buffers, room sends and stereo speakers. */
+-#include "state.h"
++#include "kernels.h"
+ #include <float.h>
+ #include <math.h>
+ 
+@@ -91,30 +91,6 @@
+     }
+ }
+ 
+-/* A mono bus can already carry a different spatial gain for each ear.
+-   A stereo voice selects one channel for each send, in list order.
+-   A side with no gain is left out: most speaker bins fold to one side only.
+-   Adding a zero product changes no sum, as the mix starts at plus zero, so
+-   with double arithmetic (SSE2, as the port builds) the mix is the same to
+-   the bit; on the x87 unit only the last bits of some values can move. */
+-enum output_side { both_ears, left_channel, right_channel };
+-static void accumulate(struct sound_pair *dest, const struct sound_pair *in, unsigned frames,
+-                       struct sound_pair gain, enum output_side ch)
+-{
+-    if (gain.left != 0 && gain.right != 0) {
+-        for (unsigned i = 0; i < frames; ++i) {
+-            dest[i].left += gain.left * (ch == right_channel ? in[i].right : in[i].left);
+-            dest[i].right += gain.right * (ch == left_channel ? in[i].left : in[i].right);
+-        }
+-    } else if (gain.left != 0) {
+-        for (unsigned i = 0; i < frames; ++i)
+-            dest[i].left += gain.left * (ch == right_channel ? in[i].right : in[i].left);
+-    } else if (gain.right != 0) {
+-        for (unsigned i = 0; i < frames; ++i)
+-            dest[i].right += gain.right * (ch == left_channel ? in[i].left : in[i].right);
+-    }
+-}
+-
+ /* A gliding gain: frame K of a glide of TOTAL frames is still BACK of the
+    way from its end (UNIT is one frame's share, 1.0 / TOTAL), and the gain
+    there is the end's less that share of the way from the start. The
+@@ -129,48 +105,6 @@
+     return to - (to - from) * back;
+ }
+ 
+-/* As accumulate, for a gain on its way: each side's gain goes in a
+-   straight line from FROM to TO over TOTAL frames, of which DONE came in
+-   the blocks before. A side at zero at both ends is left out, as
+-   accumulate leaves out a side with no gain. */
+-static void accumulate_moving(struct sound_pair *dest, const struct sound_pair *in, unsigned frames,
+-                              struct sound_pair from, struct sound_pair to, unsigned done, unsigned total,
+-                              enum output_side ch)
+-{
+-    int left = from.left != 0 || to.left != 0, right = from.right != 0 || to.right != 0;
+-    double unit = 1.0 / total;
+-    for (unsigned i = 0; i < frames; ++i) {
+-        double back = glide_back(done + i, total, unit);
+-        if (left)
+-            dest[i].left += glide_gain(from.left, to.left, back) * (ch == right_channel ? in[i].right : in[i].left);
+-        if (right)
+-            dest[i].right += glide_gain(from.right, to.right, back) *
+-                             (ch == left_channel ? in[i].left : in[i].right);
+-    }
+-}
+-
+-/* A path's gain for one block: TO, or a glide from FROM to TO over TOTAL
+-   frames of which DONE came in the blocks before (routing a gain that has
+-   arrived, or that does not glide, has DONE == TOTAL == 0). */
+-struct path_gain {
+-    struct sound_pair from, to;
+-    unsigned done, total;
+-};
+-
+-static struct path_gain plain_gain(struct sound_pair gain)
+-{
+-    return (struct path_gain){gain, gain, 0, 0};
+-}
+-
+-static void accumulate_path(struct sound_pair *dest, const struct sound_pair *in, unsigned frames,
+-                            const struct path_gain *gain, enum output_side ch)
+-{
+-    if (gain->done < gain->total)
+-        accumulate_moving(dest, in, frames, gain->from, gain->to, gain->done, gain->total, ch);
+-    else
+-        accumulate(dest, in, frames, gain->to, ch);
+-}
+-
+ /* A mono submix can already carry a different signal for each ear.
+    Average the two routed samples for a single speaker. */
+ static void accumulate_middle(struct sound_pair *dest, const struct sound_pair *samples, unsigned frames,
+@@ -229,9 +163,9 @@
+             memcpy(b->bus.room, b->bus.samples, sizeof(b->bus.room));
+             b->bus.room_apart = 1;
+         }
+-        accumulate_path(b->bus.samples, direct, frames, gain, ch);
++        add_path(b->bus.samples, direct, frames, gain, ch);
+         if (b->bus.room_apart)
+-            accumulate_path(b->bus.room, room, frames, gain, ch);
++            add_path(b->bus.room, room, frames, gain, ch);
+     }
+ }
+ 
+@@ -393,6 +327,28 @@
+     return 7u << 3 * route;
+ }
+ 
++/* Two paths of the same samples to the same place are one with their gains added
++   up, where both are still or on their way at the same pace. */
++static int join_paths(struct path_gain *all, struct path_gain *path)
++{
++    int moving = all->done < all->total, other = path->done < path->total;
++    if (moving && other && (all->done != path->done || all->total != path->total))
++        return 0;
++    if (!moving)
++        all->from = all->to;
++    if (!other)
++        path->from = path->to;
++    if (other) {
++        all->done = path->done;
++        all->total = path->total;
++    }
++    all->from.left += path->from.left;
++    all->from.right += path->from.right;
++    all->to.left += path->to.left;
++    all->to.right += path->to.right;
++    return 1;
++}
++
+ /* OWN_SAMPLES: the voice is a buffer that plays its own samples (above:
+    its first level is its start). */
+ static void route_paths(struct sound_mix *mix, const struct voice_settings *v, unsigned channels,
+@@ -421,7 +377,8 @@
+     int to_voice = !v->routed && output;
+     unsigned count = v->routed ? v->count : (to_voice ? channels : 2);
+     uint32_t known = glide && glide->at == sound_device.frame ? glide->known : 0, routed = 0;
+-    int moves = 0, starting = !known, sounded = 0;
++    int moves = 0, starting = !known, sounded = 0, held = 0;
++    struct path_gain front;                          /* what goes to the front pair, as one path (join_paths) */
+     for (unsigned i = 0; i < count; ++i) {
+         DWORD bin = v->routed ? v->pairs[i].dwMixBin : (to_voice ? 31 : i);
+         if (bin >= 32)
+@@ -475,7 +432,7 @@
+                     double scale = 1 / (1 + sound_room_rolloff(group) * distance);
+                     struct sound_pair wet = {gain.left * scale, gain.right * scale};
+                     moves |= glide_path(glide, 3 * i + 1 + group, wet, frames, known, &routed, &path);
+-                    accumulate_path(mix->send[group], room, frames, &path, ch);
++                    add_path(mix->send[group], room, frames, &path, ch);
+                 }
+         } else {
+             /* the gain before the speaker's share glides, and both ends
+@@ -496,9 +453,22 @@
+                 path.from.right *= speaker.right;
+                 speaker_sums = mix->dry;
+             }
+-            accumulate_path(speaker_sums, direct, frames, &path, ch);
++            if (speaker_sums == mix->dry && ch == both_ears) {
++                if (held && !join_paths(&front, &path)) {
++                    add_path(mix->dry, direct, frames, &front, both_ears);
++                    held = 0;
++                }
++                if (!held) {
++                    front = path;
++                    held = 1;
++                }
++            } else {
++                add_path(speaker_sums, direct, frames, &path, ch);
++            }
+         }
+     }
++    if (held)
++        add_path(mix->dry, direct, frames, &front, both_ears);
+     if (glide) {
+         if (moves || glide->at != sound_device.frame || !glide->known)
+             glide->moved_at = sound_device.frame;
+@@ -563,8 +533,10 @@
+             add_bus(b, echo, echo, frames, &gain, (bin - base) % 2 ? right_channel : left_channel);
+         }
+     }
+-    if (!configured)
+-        accumulate(mix->dry, wet, frames, (struct sound_pair){1, 1}, both_ears);
++    if (!configured) {
++        struct path_gain gain = plain_gain((struct sound_pair){1, 1});
++        add_path(mix->dry, wet, frames, &gain, both_ears);
++    }
+ }
+ 
+ static void render_buses(struct sound_mix *mix, unsigned frames,
+@@ -578,10 +550,13 @@
+                block and end in the same state: one runs, its state is
+                copied, and the bus routes the one block as both paths. */
+             const struct sound_pair *room = b->bus.room;
++            int const filtered = b->voice.filter.dwMode || b->bus.direct_filter.stages || b->bus.room_filter.stages;
+             if (!b->bus.room_apart &&
+-                !memcmp(&b->bus.direct_filter, &b->bus.room_filter, sizeof(b->bus.room_filter))) {
+-                sound_filter_apply(&b->bus.direct_filter, &b->voice.filter, 1, 0, b->bus.samples, frames);
+-                memcpy(&b->bus.room_filter, &b->bus.direct_filter, sizeof(b->bus.room_filter));
++                (!filtered || !memcmp(&b->bus.direct_filter, &b->bus.room_filter, sizeof(b->bus.room_filter)))) {
++                if (filtered) {
++                    sound_filter_apply(&b->bus.direct_filter, &b->voice.filter, 1, 0, b->bus.samples, frames);
++                    memcpy(&b->bus.room_filter, &b->bus.direct_filter, sizeof(b->bus.room_filter));
++                }
+                 room = b->bus.samples;
+             } else {
+                 if (!b->bus.room_apart)
+--- a/port/sound/samples.c
++++ b/port/sound/samples.c
+@@ -55,18 +55,26 @@
+     return span;
+ }
+ 
+-/* One code: the predictor and step index after it, as the public
+-   recommendation gives them. */
++/* What each code adds at each step, and the step after it: the public
++   recommendation's arithmetic, worked out once. */
++static int32_t added[89][16];
++static uint8_t following[89][16];
++
++static __attribute__((constructor)) void tables(void)
++{
++    for (int index = 0; index < 89; ++index)
++        for (int code = 0; code < 16; ++code) {
++            int step = steps[index], next = index + adjust[code & 7];
++            int delta = (step >> 3) + (code & 4 ? step : 0) + (code & 2 ? step >> 1 : 0) + (code & 1 ? step >> 2 : 0);
++            added[index][code] = code & 8 ? -delta : delta;
++            following[index][code] = next > 88 ? 88 : next < 0 ? 0 : next;
++        }
++}
++
+ #define DECODE_CODE(value, index, code) do { \
+-    int step_ = steps[index]; /* positive: a shift is its division */ \
+-    int delta_ = (step_ >> 3) + ((code) & 4 ? step_ : 0) + ((code) & 2 ? step_ >> 1 : 0) + \
+-                 ((code) & 1 ? step_ >> 2 : 0); \
+-    value += (code) & 8 ? -delta_ : delta_; \
+-    if (value > 32767) value = 32767; \
+-    if (value < -32768) value = -32768; \
+-    index += adjust[(code) & 7]; \
+-    if (index > 88) index = 88; \
+-    if (index < 0) index = 0; \
++    unsigned const code_ = (code); \
++    value = __builtin_arm_ssat(value + added[index][code_], 16); \
++    index = following[index][code_]; \
+ } while (0)
+ 
+ static unsigned word_codes(const BYTE *word)
+@@ -90,7 +98,7 @@
+         int index = data[4 * ch + 2];
+         if (index > 88)
+             index = 88;
+-        block->sample[0][ch] = value;
++        block->sample[ch][0] = value;
+         const BYTE *word = data + 4 * (channels + ch);
+         unsigned i = 1, codes = 0;
+         for (unsigned k = 0; k < 8 * whole; ++k, ++i, codes >>= 4) {
+@@ -99,7 +107,7 @@
+                 word += 4 * channels;
+             }
+             DECODE_CODE(value, index, codes & 15);
+-            block->sample[i][ch] = value;
++            block->sample[ch][i] = value;
+         }
+         /* the codes left (seven of a whole block's last word): a whole
+            block's word is read at once, a partial block's only as far as
+@@ -108,7 +116,7 @@
+         for (unsigned n = 0; i < count; ++n, ++i) {
+             unsigned code = count == 64 ? (codes >> (4 * n)) & 15 : (word[n / 2] >> (4 * (n % 2))) & 15;
+             DECODE_CODE(value, index, code);
+-            block->sample[i][ch] = value;
++            block->sample[ch][i] = value;
+         }
+     }
+     block->data = data;
+@@ -142,8 +150,7 @@
+         if (!offset && block->data != data) {
+             /* A block's first frame is its header's predictor: read it
+                without decoding, so interpolating across a block boundary
+-               keeps the block in hand (both used to be decoded again for
+-               every output frame there). */
++               keeps the block in hand. */
+             out[0] = (int16_t)signed_word(data);
+             out[1] = (int16_t)signed_word(data + 4 * (channels - 1));
+             return;
+@@ -152,8 +159,8 @@
+         unsigned count = available < per_block ? (unsigned)available : per_block;
+         if (block->data != data || block->count != count)
+             decode_block(data, channels, count, block);
+-        out[0] = block->sample[offset][0];
+-        out[1] = block->sample[offset][channels - 1];
++        out[0] = block->sample[0][offset];
++        out[1] = block->sample[channels - 1][offset];
+     } else {
+         const BYTE *data = span->data + (size_t)frame * format->wave.nBlockAlign;
+         if (format->wave.wBitsPerSample == 8) {
+@@ -167,49 +174,52 @@
+ }
+ 
+ /* COUNT frames from FIRST, all inside the span: the values sound_sample
+-   gives one at a time (a block's samples depend only on its bytes), for
+-   the mixer's span reading, which takes them all at once. A four-bit
+-   block is decoded once for all of its frames read here, and a block of
+-   which only the first frame is read is read from its header. */
++   gives one at a time. A four-bit block is decoded once for all of its frames
++   read here, and a block of which only the first frame is read is read from
++   its header. */
+ void sound_samples(const struct sound_format *format, const struct sound_span *span, uint64_t first,
+-                   unsigned count, struct sound_block *block, int16_t (*out)[2])
++                   unsigned count, struct sound_block *block, int16_t *left, int16_t *right)
+ {
+-    unsigned channels = format->wave.nChannels, align = format->wave.nBlockAlign, last = channels - 1;
++    unsigned channels = format->wave.nChannels, align = format->wave.nBlockAlign;
++    int two = channels == 2;
+     if (format->samples_per_block) {
+-        unsigned per_block = format->samples_per_block;
+         while (count) {
+-            unsigned offset = (unsigned)(first % per_block);
+-            unsigned n = per_block - offset < count ? per_block - offset : count;
+-            const BYTE *data = span->data + (size_t)(first / per_block) * align;
++            unsigned offset = (unsigned)first & 63, n = 64 - offset < count ? 64 - offset : count;
++            const BYTE *data = span->data + (size_t)(first >> 6) * align;
+             if (!offset && n == 1 && block->data != data) {
+-                out[0][0] = (int16_t)signed_word(data);
+-                out[0][1] = (int16_t)signed_word(data + 4 * last);
++                *left = (int16_t)signed_word(data);
++                if (two)
++                    *right = (int16_t)signed_word(data + 4);
+             } else {
+                 uint64_t available = span->frames - first + offset;
+-                unsigned size = available < per_block ? (unsigned)available : per_block;
++                unsigned size = available < 64 ? (unsigned)available : 64;
+                 if (block->data != data || block->count != size)
+                     decode_block(data, channels, size, block);
+-                for (unsigned j = 0; j < n; ++j) {
+-                    out[j][0] = block->sample[offset + j][0];
+-                    out[j][1] = block->sample[offset + j][last];
+-                }
++                memcpy(left, block->sample[0] + offset, n * sizeof(*left));
++                if (two)
++                    memcpy(right, block->sample[1] + offset, n * sizeof(*right));
+             }
+-            out += n;
++            left += n;
++            right += n;
+             first += n;
+             count -= n;
+         }
++        return;
++    }
++    const BYTE *data = span->data + (size_t)first * align;
++    if (format->wave.wBitsPerSample == 8) {
++        for (unsigned j = 0; j < count; ++j, data += align) {
++            left[j] = ((int)data[0] - 128) * 256;
++            if (two)
++                right[j] = ((int)data[1] - 128) * 256;
++        }
++    } else if (!two && align == 2) {
++        memcpy(left, data, count * sizeof(*left));
+     } else {
+-        const BYTE *data = span->data + (size_t)first * align;
+-        if (format->wave.wBitsPerSample == 8) {
+-            for (unsigned j = 0; j < count; ++j, data += align) {
+-                out[j][0] = ((int)data[0] - 128) * 256;
+-                out[j][1] = ((int)data[last] - 128) * 256;
+-            }
+-        } else {
+-            for (unsigned j = 0; j < count; ++j, data += align) {
+-                out[j][0] = (int16_t)signed_word(data);
+-                out[j][1] = (int16_t)signed_word(data + 2 * last);
+-            }
++        for (unsigned j = 0; j < count; ++j, data += align) {
++            left[j] = (int16_t)signed_word(data);
++            if (two)
++                right[j] = (int16_t)signed_word(data + 2);
+         }
+     }
+ }
+--- a/port/sound/state.h
++++ b/port/sound/state.h
+@@ -66,18 +66,20 @@
+     uint64_t frames;
+ };
+ 
++/* A four-bit block, decoded: each channel's samples in a row. */
+ struct sound_block {
+     const BYTE *data;
+     unsigned count;
+-    int16_t sample[64][2];
++    int16_t sample[2][64];
+ };
+ 
+ int sound_format_supported(const struct sound_format *format);
+ struct sound_span sound_span(const struct sound_format *format, const BYTE *data, DWORD bytes);
+ void sound_sample(const struct sound_format *format, const struct sound_span *span,
+                   uint64_t frame, struct sound_block *block, int16_t out[2]);
++/* each channel's in a row; a sound of one channel writes only the first */
+ void sound_samples(const struct sound_format *format, const struct sound_span *span, uint64_t first,
+-                   unsigned count, struct sound_block *block, int16_t (*out)[2]);
++                   unsigned count, struct sound_block *block, int16_t *left, int16_t *right);
+ 
+ /* The phase denominator preserves exact integer source rates on a 48 kHz clock. */
+ enum { rate_scale = 4096, frame_unit = sound_output_rate * rate_scale };
+@@ -85,8 +87,8 @@
+     uint64_t phase, step;
+     struct sound_block block;
+ };
+-struct sound_pair { double left, right; };
+-enum { sound_block_frames = 256, sound_rooms = 2 };
++struct sound_pair { float left, right; };   /* (kernels.h) */
++enum { sound_block_frames = 512, sound_rooms = 2 };
+ /* With six speakers (HALO2_PORT_SOUND_CHANNELS=6) CENTRE and REAR point
+    at sums the mixer keeps: the centre (left) and low frequency (right),
+    and the rear pair. Each speaker bin then goes to its own channel and DRY
+@@ -96,16 +98,7 @@
+     struct sound_pair send[sound_rooms][sound_block_frames];
+     struct sound_pair *centre, *rear;
+ };
+-struct sound_split { double previous, low; };
+-/* Here, and not a call: on the 32-bit host a call returns its double through
+-   the x87 unit's stack even when the arithmetic is SSE2's, and the rooms take
+-   this step for every line and frame. */
+-static inline double sound_low_band(struct sound_split *s, double input, double step)
+-{
+-    s->low = step * (input + s->previous) + (1 - 2 * step) * s->low;
+-    s->previous = input;
+-    return s->low;
+-}
++struct sound_split { float previous, low; };
+ void sound_bands_set(struct sound_bands *bands, double low, double high, double hz);
+ double sound_level(double volume);
+ 
+@@ -238,6 +231,9 @@
+ void sound_mix_start(void);
+ void sound_mix_stop(void);
+ void sound_mix_update(int callbacks);
++void sound_mix_deliver(void);
++int sound_clocked(void);
++void sound_tick(void);
+ double sound_format_pitch(const struct sound_format *format);
+ uint64_t sound_rate(double pitch);
+ uint64_t sound_seek(const struct sound_format *format, DWORD offset);
+@@ -276,8 +272,11 @@
+ 
+ /* An immediate write changes the committed and pending values together.
+    A deferred write becomes visible at the driver's next commit. */
++void h2_begin1389(void);
++void h2_change1389(unsigned kind, int changed);
+ #define SPATIAL_WRITE(object, current, field, value, apply) do { \
+-    sound_lock(); \
++    h2_begin1389(); \
++    h2_change1389(0,(apply)==DS3D_IMMEDIATE); \
+     (object)->staged.field = (value); \
+     if ((apply) == DS3D_IMMEDIATE) \
+         (object)->current.field = (object)->staged.field; \
+@@ -285,7 +284,8 @@
+ } while (0)
+ 
+ #define STORE(field, value) do { \
+-    sound_lock(); \
++    h2_begin1389(); \
++    h2_change1389(1,(field)!=(value)); \
+     (field) = (value); \
+     sound_unlock(); \
+ } while (0)
+--- a/port/sound/stream.c
++++ b/port/sound/stream.c
+@@ -392,7 +392,8 @@
+ ENTRY(IDirectSoundStream_SetFilter, 8);
+ void WINAPI IDirectSoundStream_SetFilter(LPDIRECTSOUNDSTREAM s, const DSFILTERDESC *filter)
+ {
+-    sound_lock();
++    h2_begin1389();
++    h2_change1389(4,memcmp(&s->voice.filter,filter,sizeof(*filter))!=0);
+     if (filter->dwMode != s->voice.filter.dwMode)
+         memset(&s->filter, 0, sizeof(s->filter));
+     s->voice.filter = *filter;
+@@ -417,7 +418,8 @@
+ ENTRY(IDirectSoundStream_SetEG, 8);
+ void WINAPI IDirectSoundStream_SetEG(LPDIRECTSOUNDSTREAM s, const DSENVELOPEDESC *envelope)
+ {
+-    sound_lock();
++    h2_begin1389();
++    h2_change1389(5,memcmp(&s->envelope,envelope,sizeof(*envelope))!=0);
+     if (envelope->dwAttack != s->envelope.dwAttack || envelope->dwMode != s->envelope.dwMode)
+         s->envelope_start = s->age;
+     s->envelope = *envelope;
+--- a/port/sound/voice_source.c
++++ b/port/sound/voice_source.c
+@@ -137,9 +137,9 @@
+             uint64_t index = phase / frame_unit;
+             unsigned fraction = (unsigned)(phase % frame_unit);
+             int a = sample(t, index), b = index + 1 < t->held ? sample(t, index + 1) : a;
+-            double value = a;
++            float value = a;
+             if (fraction) {
+-                double share = (double)fraction / frame_unit;
++                float share = (float)fraction / frame_unit;
+                 value += (b - a) * share;
+             }
+             rendered[i] = (struct sound_pair){value, value};

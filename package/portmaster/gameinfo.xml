@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<gameList>
+  <game>
+    <path>./Halo 2.sh</path>
+    <name>Halo 2</name>
+    <desc>The Covenant reaches Earth. The Master Chief defends New Mombasa and follows its fleet to another ring, while the disgraced Arbiter hunts heretics for the Prophets, until the two stand on the same side. The campaign of the original Xbox game, running natively from its decompilation, with no emulation. Needs your own Xbox disc image.</desc>
+    <releasedate>20041109T000000</releasedate>
+    <developer>Bungie</developer>
+    <publisher>Microsoft Game Studios</publisher>
+    <genre>FPS</genre>
+    <image>./halo2/screenshot.png</image>
+  </game>
+</gameList>

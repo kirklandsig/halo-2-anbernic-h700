@@ -1,34 +1,70 @@
 # Halo 2 on Anbernic H700 handhelds
 
-> Native ARM port of the original Xbox Halo 2 for the Allwinner H700. Opening campaign gameplay is working in development on the RG CubeXX with Knulli. A launcher update is available for existing P1167 installations. There is no public game installer.
+> Yes, Halo 2 runs on the Anbernic RG CubeXX: the campaign of the original Xbox game, natively, at a steady 30 fps. The game's decompiled code is built for the handheld's own processor and draws with its Mali-G31 graphics chip. There is no emulation and no overclocking. You need your own disc image; the downloads here hold no game files.
 
-## Availability on December 30, 2026
+## How fast is it?
 
-The [P1167 launcher update](https://github.com/kirklandsig/halo-2-anbernic-h700/releases/tag/p1167-launcher-20261230) requires an existing P1167 player, runtime and game files. The scripts use the Xbox menu on an RG CubeXX with Knulli. A complete playthrough and a sustained 30 fps in combat remain unverified.
+Measured on one RG CubeXX at its normal 1.5 GHz, with the time that each picture stayed on the screen. At 30 fps that is two refreshes of the screen; a picture is late when it stays for a third.
 
-In separate profiling builds, A1658 averaged 31.00 fps while moving on the Metropolis bridge. In its hardest 60 firing frames outside screen captures, 58 missed 30 fps. A1661 averaged 29.31 fps in the Cairo Station boarding fight and 22.75 fps over its slowest five seconds.
+| Fight | Time | Average | Late pictures | Longest |
+| --- | ---: | ---: | ---: | ---: |
+| Cairo Station, the boarding fight | 85 s | 29.99 fps | 0 | 35 ms |
+| Metropolis, the tank fight on the bridge | 271 s | 29.99 fps | 0 | 37 ms |
 
-## Measured December 23–24, 2026
+We also went through every mission: the player was put at 380 places, with the enemies and allies who belong there, for six seconds each.
 
-- A scripted campaign route averaged 34.72 fps during 185.8 seconds of control. The first Cairo Station fight within that run averaged 26.59 fps.
-- A fresh-process checkpoint test on r1635 averaged 24.07 fps over 60.3 seconds at 480×360. Its five-second intervals ranged from 14.42 to 33.88 fps.
-- On December 24, the RG CubeXX averaged 26.69 fps at 480×360 in the Cairo Station checkpoint test with game code from 803d34d0. The slowest five-second interval averaged 17.42 fps. Of 1,609 frame intervals, 880 exceeded the 33.33 ms budget for 30 fps.
-- Four shoreline firefights on Delta Halo averaged 15.37 fps over 48.13 seconds of control. The slowest five seconds averaged 13.76 fps. The Metropolis bridge route on foot averaged 23.08 fps over 86.06 seconds. A test build reduced model detail and lighting effects and prepared 84 materials before play. The Scorpion approach averaged 22.37 fps. Its slowest five seconds averaged 20.57 fps. The full tank test averaged 23.28 fps.
-- Other Anbernic models and a complete playthrough are unverified. The targets are sustained 30 fps and eventually 60 fps.
-- The public repository contains controller, display and ARM helpers, tests and measurements. It includes no game content or complete game build.
+| Mission | Places | Pictures | Late | Slowest place |
+| --- | ---: | ---: | ---: | ---: |
+| The Armory | 7 | 1,026 | 1 (0.10 %) | 30 fps |
+| Cairo Station | 38 | 5,765 | 5 (0.09 %) | 29 fps |
+| Outskirts | 25 | 3,783 | 5 (0.13 %) | 27 fps |
+| Metropolis | 14 | 2,139 | 8 (0.37 %) | 28 fps |
+| The Arbiter | 29 | 4,314 | 1 (0.02 %) | 29 fps |
+| The Oracle | 38 | 5,784 | 5 (0.09 %) | 28 fps |
+| Delta Halo | 24 | 3,588 | 2 (0.06 %) | 26 fps |
+| Regret | 34 | 5,100 | 2 (0.04 %) | 28 fps |
+| Sacred Icon | 24 | 3,665 | 4 (0.11 %) | 28 fps |
+| Quarantine Zone | 37 | 5,591 | 4 (0.07 %) | 28 fps |
+| Gravemind | 39 | 5,926 | 7 (0.12 %) | 26 fps |
+| Uprising | 15 | 2,217 | 3 (0.14 %) | 28 fps |
+| High Charity | 23 | 3,379 | 3 (0.09 %) | 28 fps |
+| The Great Journey | 33 | 4,935 | 6 (0.12 %) | 28 fps |
+| All | 380 | 57,212 | 56 (0.10 %) | |
 
-## How to contribute
+What remains are single longer pictures: when an area is loaded, when the SD card takes a pause, and when the graphics driver meets a material for the first time (it is kept, so that happens once). One view stays below 30: in Metropolis, from the beach over the whole city, it is about 24 fps for half a second when you first turn to it.
 
-- [Tester guide](https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/TESTING.md) covers PC checks without game files, handheld play and timing reports.
-- [Send a test report](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml) with the device, build, steps and outcome. Omit game files and personal information.
+How the port got from 15 fps to 30 is in BENCHMARKS.md.
 
-## Primary sources
+## What you need
 
-- [Project status](https://kirklandsig.github.io/halo-2-anbernic-h700/)
-- [Source and tests](https://github.com/kirklandsig/halo-2-anbernic-h700)
-- [Test method](https://github.com/kirklandsig/halo-2-anbernic-h700/blob/main/BENCHMARKS.md)
-- [Outdoor frame times in CSV](https://kirklandsig.github.io/halo-2-anbernic-h700/battles.csv)
-- [912 Cairo intervals in CSV](https://kirklandsig.github.io/halo-2-anbernic-h700/cairo.csv)
-- [Full-route results](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison)
-- [Upstream revision](https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92)
-- [Native H700 ports](https://github.com/kirklandsig/h700-ports#games)
+- Your own disc image of Halo 2 for the Xbox (an .iso file): the retail disc of 2004, unchanged. The PC version's files do not work.
+- A handheld with the Allwinner H700 and two analog sticks: Anbernic RG CubeXX, RG40XX H, RG35XX H, RG35XX Pro or RG34XX SP. We test on an RG CubeXX.
+- A custom firmware with ARM's Mali driver and 32-bit libraries. We test with Knulli.
+- Free space on the SD card: 4.5 GB, and for the first start also the disc image itself (4 to 8 GB).
+
+## Known problems
+
+- Tested on one RG CubeXX with Knulli. The other handhelds have the same chip, but we have not tried them.
+- We have tested parts of every mission, and with a test switch that wins a mission every change to the next one up to the end. We have not played the whole campaign from start to end.
+- The picture is drawn at 480×360 and enlarged to the screen. The campaign uses the game's own detail settings for four-player split screen: simpler models in the distance and fewer lights.
+- Multiplayer is hardly tested: a split-screen match with one player works from the lobby to the results. We have not tried it with more controllers. System Link and Xbox Live do not work: the game says that it finds no network connection.
+- The RG28XX is not supported: its screen is mounted sideways, and it has no analog sticks.
+
+## Questions
+
+- Is this an emulator? No. The game's own code, decompiled to C++, is compiled for the ARM processor. The Xbox's graphics and sound chips are replaced by code made for this handheld.
+- Do I need to overclock? No. Everything here was measured at the normal 1.5 GHz.
+- Can I use the PC version? No, the port reads the Xbox game's files.
+- Will it run on the RG35XX Plus or RG35XX SP? They have the same chip but no analog sticks, which Halo 2 cannot do without.
+- Where do I get the game? Copy it from your own disc. We cannot help with anything else.
+
+## Links
+
+- [Source code](https://github.com/kirklandsig/halo-2-anbernic-h700)
+- [Downloads](https://github.com/kirklandsig/halo-2-anbernic-h700/releases)
+- [What you need](https://github.com/kirklandsig/halo-2-anbernic-h700#what-you-need)
+- [Install](https://github.com/kirklandsig/halo-2-anbernic-h700#install)
+- [Controls](https://github.com/kirklandsig/halo-2-anbernic-h700#controls)
+- [How fast is it?](https://github.com/kirklandsig/halo-2-anbernic-h700#how-fast-is-it)
+- [Known problems](https://github.com/kirklandsig/halo-2-anbernic-h700#known-problems)
+- [Build it yourself](https://github.com/kirklandsig/halo-2-anbernic-h700#build-it-yourself)

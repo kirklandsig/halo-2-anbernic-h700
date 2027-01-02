@@ -1,0 +1,91 @@
+# unit, then the inline functions it has to bring along (Microsoft's names)
+ai.cpp ?ai_player_index_get@@YIFJ@Z ?ai_players_reset@@YIXXZ
+async.cpp ?function_120ba0@@YIJJPATs_async_task@@JP6GJ0@ZPC_N@Z ?function_120bf0@@YIJXZ ?function_120d50@@YIXPC_N_N@Z
+damage.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z ?function_d5c90@@YIXJPAM0@Z
+data_iterator.cpp ?data_datum_iterator_next@@YI_NPAUs_data_datum_iterator@@@Z
+devices.cpp ?device_tick_length@@YIMXZ ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+items.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+link_connection.cpp ?link_connection_callback_initialize@@YIXPAUs_connection_callback@@PBQAVc_connection_client@@PAXP6GX2@ZJPBK_N@Z
+network_qos.cpp ?qos_is_complete@@YI_NJ@Z
+network_session_client.cpp ?function_06df60@@YIXPAUs_session_owner@@JJJ@Z ?network_session_members_ready@@YI_NPAVc_class_58d20@@PAK@Z
+network_session_membership.cpp ?count_bits@@YIJK@Z
+network_voice.cpp ?voice_is_enabled@@YI_NXZ ?voice_port_flag1@@YI_NJ@Z ?voice_stop_engine@@YIXXZ
+online_tasks.cpp ?online_task_new@@YIJXZ
+projectiles.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+scenario_ramps.cpp ?scenario_ramp_evaluate_current@@YIMJ@Z
+unknown_0167a0.cpp ?function_016ae0@@YIJM@Z ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_01cf50.cpp ?fetch_bitmap_texture@@YIPAUD3DTexture@@PAUs_bitmap_view@@KM@Z ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z ?function_1c620@@YIXPAUs_shader_cache@@JJJPBE@Z ?function_1cb20@@YIJJKJ@Z ?function_1cbe0@@YIKJKJ@Z
+unknown_020560.cpp ?function_022750@@YIXPBM0JMPAM@Z
+unknown_023540.cpp ?magnitude3d@@YIMPBTvector3f@@@Z
+unknown_0259a0.cpp ?function_259a0@@YIMPAK@Z
+unknown_0259d0.cpp ?distance3d@@YIMPBTpoint3f@@0@Z ?function_259d0@@YIMPAKPBDJMM@Z
+unknown_02b400.cpp ?function_48e70@@YIJM@Z ?function_4efb0@@YIPATvector3f@@PAT1@@Z
+unknown_054fe0.cpp ?network_session_get_membership@@YI_NPAVc_class_58d20@@PAJ1111PAPAUs_session_member@@1PAKPAPAUs_network_session_player@@@Z ?network_session_interface_get_user_properties@@YI_NJPAJPAE0@Z ?network_session_interface_get_value_49c8@@YIJXZ ?xuid_equal@@YI_NPBU_XUID@@0_N@Z
+unknown_058cb0.cpp ?function_058d20@c_class_58d20@@QAE_NXZ ?function_058d50@@YI_NPAVc_class_58d20@@@Z ?function_058d70@@YI_NPAVc_class_58d20@@@Z
+unknown_058d90.cpp ?function_058d90@@YI_NPAVc_class_58d20@@@Z
+unknown_085540.cpp ?release_buffer@c_simulation_view@@QAEXXZ
+unknown_092870.cpp ?network_link_find_connection@@YIJPAVc_class_93590@@JPBUs_type_99af70@@@Z
+unknown_0a0190.cpp ?function_a0190@@YI_NPBTvector3f@@@Z ?function_a7570@@YI_NPBTvector3f@@@Z ?function_a75d0@@YG_NPATvector3f@@M@Z
+unknown_0a76b0.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_0b66c0.cpp ?function_0b6760@@YI_NPBUs_index_pair@@@Z ?function_0b67a0@@YIFPBUs_small_index@@@Z
+unknown_0b68c0.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_0b7740.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z ?function_b75a0@@YIXJPBTpoint3f@@PBTvector3f@@1PBUs_location@@_N@Z ?function_b8b70@@YIXJ@Z ?function_ba160@@YIPAUtransform4x3f@@JPAU1@@Z ?vector3f_negate@@YIXPBTvector3f@@PAT1@@Z
+unknown_0b7b40.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_0b8ca0.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_0b9fc0.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_0bfd20.cpp ?function_0bfe20@@YIXPAKJ_N@Z ?function_0bfe60@@YI_NPBKJ@Z ?function_0bfe80@s_bit_vector@@QAEXXZ ?function_0bfed0@s_bit_vector@@QAEXJ@Z ?function_0bff60@@YIMMM@Z
+unknown_0e4050.cpp ?function_12aff0@@YIMMMM_N@Z ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_0e6800.cpp ?function_0e6800@@YI_NPBVc_animation_channel@@@Z
+unknown_10af20.cpp ?scripted_vector_scale@@YIXPBTvector3f@@MPAT1@@Z
+unknown_10dc70.cpp ?function_10e8e0@@YIMM@Z
+unknown_11cb00.cpp ?quaternion_rotate_point@@YIXPBTquaternionf@@PBTpoint3f@@PAT2@@Z
+unknown_11fc80.cpp ?function_120790@@YIPAMPBM0FEPAM@Z
+unknown_120850.cpp ?function_120850@@YIFPBTvector3f@@@Z
+unknown_124f90.cpp ?function_1251e0@@YIJPBXJM@Z ?sound_get_maximum_distance@@YIMPBUs_sound@@J@Z
+unknown_12a1b0.cpp ?looping_sound_controller_release@@YIXJ@Z
+unknown_1321f0.cpp ?function_135880@@YIMG@Z
+unknown_146240.cpp ?rotate_vector_146320@@YIXPATvector3f@@PBT1@MM@Z
+unknown_147f6d.cpp ?function_1473b6@@YI_NPAVc_window_channel@@@Z
+unknown_14b410.cpp ?machine_identifier_build@@YIXPAUs_type_fb9815@@J@Z
+unknown_14b560.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_1682bf.cpp ?function_1682bf@@YIXJJJ@Z
+unknown_1689b0.cpp ?function_168f40@@YG_NJPBUs_vehicle_ray@@JJ@Z ?plane_negate_168b40@@YIXPBUplane3f@@PAU1@@Z
+unknown_175bd0.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_17d9a0.cpp ?decal_project_point_17d9a0@@YIXPBMF_NPAUpoint2f@@@Z
+unknown_183c60.cpp ?get_inverse_scale@s_scale_owner@@QBEMXZ
+unknown_184440.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_187ec0.cpp ?function_188640@@YIPAUs_globals_element@@J@Z
+unknown_1887d0.cpp ?function_188790@@YIFM@Z
+unknown_19de80.cpp ?function_19eae0@s_event_name_buffer@@QAEXJ@Z
+unknown_1a2c81.cpp ?get_controller_index@c_class_1a2c81@@QAEJXZ
+unknown_1a4840.cpp ?function_1a4870@@YIMMMMM@Z
+unknown_1cafc0.cpp ?channel_play@s_animation_state@@QAE_NPAVc_animation_channel@@Uc_type_709360@@K@Z ?channel_start@s_animation_state@@QAE_NPAVc_animation_channel@@Uc_type_709360@@JDDDK@Z
+unknown_1cec30.cpp ?rigid_body_keyframed@s_havok_component@@QAE_NJ@Z
+unknown_1dacb0.cpp ?graph_resources_request@@YIXPAUs_graph_tag@@JJJ_N1@Z
+unknown_1e4290.cpp ?function_1e4220@@YIXJ_N@Z ?function_1e4260@@YIXJ@Z ?function_1e4290@@YIXJ_N@Z
+unknown_1eb8a0.cpp ?function_1eb6f0@@YIXPAUs_ease_input@@PAUs_ease_state@@PAUs_ease_output@@@Z ?function_1ec690@@YIXPBEPAUs_state_c570@@PAE@Z ?rotate_direction@@YIXPATvector3f@@PBT1@MM@Z
+unknown_1f8640.cpp ?function_1f86f0@@YI_NJ@Z
+unknown_1fa590.cpp ?function_1fa600@@YIXPATvector3f@@J@Z
+unknown_1ff010.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_2055f0.cpp ?impact_data_set@@YIXPAUs_impact_data@@_NJJVc_type_47f957@@JJ2PBTpoint3f@@PBTvector3f@@JPBUs_physics_model_shape_key@@@Z
+unknown_20fe20.cpp ?function_2108a0@@YIFJ@Z ?function_210b60@@YIMPBUs_type_c3b527@@PBTpoint3f@@@Z
+unknown_214c30.cpp ?cache_file_size_limit@@YIJJ@Z
+unknown_217a20.cpp ?function_217b70@@YIKPBG@Z
+unknown_22bbca.cpp ?point2f_set@@YIXPAUpoint2f@@MM@Z
+unknown_22e27b.cpp ??0c_user_interface_text_buffer_32@@QAE@XZ ?function_22f0ff@@YI_NPAVc_widget@@@Z
+unknown_245bd0.cpp ?function_2470e0@@YIPATvector3f@@PAUs_object_2470e0@@@Z
+unknown_247fd0.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_248df0.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_249170.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_24f590.cpp ?direction_scale@@YIXPBTvector3f@@MPAT1@@Z
+unknown_2626b0.cpp ?function_262a30@@YIJUs_reference@@@Z
+unknown_28e320.cpp ?function_40e10@@YIJ_N0@Z
+unknown_293070.cpp ?flock_add_direction@@YIXPBTvector3f@@MPAT1@@Z
+unknown_2ae170.cpp ?add_send@c_sound_effects@@UAEXJJUs_decibels@@PAUs_mixbin_settings@@@Z
+unknown_2b116a.cpp ?function_2b3923@@YIJPAUs_screen_view_2b39@@@Z
+unknown_2ba3e0.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+unknown_30d1b0.cpp ??0listeners_30d1b0@@QAE@XZ
+unknown_3192b0.cpp ??0kind_object_3192b0@@QAE@XZ
+unknown_31a750.cpp ?inertia@class_3193c0@@UBEXPAT__m128@@@Z
+vehicles.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z
+weapons.cpp ?function_176780@@YIJJPBUs_effect_owner@@MJMPBTpoint3f@@PBTvector3f@@@Z

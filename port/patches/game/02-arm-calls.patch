@@ -1,0 +1,128 @@
+Places where a caller and the function it calls pass an argument or a result in different ways. On x86 both ways are the same
+bytes on the stack; on ARM they are different registers.
+
+--- a/include/pair_notifications_315e70.h
++++ b/include/pair_notifications_315e70.h
+@@ -29,7 +29,7 @@
+ 	virtual void slot_4() {}
+ 	virtual void slot_5() {}
+ 	virtual void slot_6() {}
+-	virtual void pair_added(entity_315e70 *other, flag_315e70 flag) {}
++	virtual void pair_added(entity_315e70 *other, bool flag) {}
+ 	virtual void pair_removed(entity_315e70 *other) {}
+ };
+ 
+--- a/src/unknown_1c2d40.cpp
++++ b/src/unknown_1c2d40.cpp
+@@ -55,7 +55,7 @@
+ {
+  byte field_0;
+  s_30cb70(bool arg_0) : field_0(arg_0) {}
+- s_30cb70(s_30cb70 const &arg_0) : field_0(arg_0.field_0) {}
++
+ };
+ struct s_1c2d42
+ {
+--- a/src/unknown_215541.cpp
++++ b/src/unknown_215541.cpp
+@@ -6,7 +6,7 @@
+ class c_slots_215541
+ {
+ public:
+-	__stdcall ~c_slots_215541();
++	~c_slots_215541();
+ 	void function_215541(void *entry);
+ 	long function_215561(void);
+ 	long unknown00;
+@@ -27,7 +27,7 @@
+ // @retail 0x21566f deleting c_slots_215541
+ 
+ // @retail 0x215513
+-__stdcall c_slots_215541::~c_slots_215541()
++c_slots_215541::~c_slots_215541()
+ {
+ 	for (long i = 0; i < 8; i++)
+ 	{
+--- a/src/unknown_2de810.cpp
++++ b/src/unknown_2de810.cpp
+@@ -31,7 +31,7 @@
+ 	virtual void slot3() = 0;
+ 	virtual void slot4() = 0;
+ 	virtual void slot5() = 0;
+-	virtual void slot6(s_extent_transform const *transform, long arg_1, long arg_2) = 0;
++	virtual void slot6(s_extent_transform const *transform, float tolerance, void *out) = 0;
+ };
+ 
+ class class_2de810
+@@ -64,5 +64,7 @@
+ {
+ 	s_extent_transform combined;
+ 	combined.compose(transform, (s_extent_transform const *)&field_10);
+-	target->slot6(&combined, arg_1, arg_2);
++	union { long bits; float value; } distance;
++	distance.bits = arg_1;
++	target->slot6(&combined, distance.value, (void *)arg_2);
+ }
+--- a/src/unknown_2eab70.cpp
++++ b/src/unknown_2eab70.cpp
+@@ -185,7 +185,7 @@
+ {
+ public:
+ 	// whether the part of the second side may meet the first side
+-	virtual byte *allowed(byte *out, void const *input, void const *a, void const *b, shape_2eab70 const *container, long key) const { return out; }
++	virtual s_flag_byte allowed(void const *input, void const *a, void const *b, shape_2eab70 const *container, long key) const = 0;
+ };
+ 
+ struct input_2ead90
+@@ -256,8 +256,8 @@
+ 	__declspec(align(16)) char buffer[0x100];
+ 	while (key != end)
+ 	{
+-		byte allowed;
+-		if (((s_flag_byte *)((input_2ead90 const *)input)->filter->allowed(&allowed, input, a, b, container, *key))->is_set())
++		
++		if (((input_2ead90 const *)input)->filter->allowed(input, a, b, container, *key).is_set())
+ 		{
+ 			shape_2eab70 const *child = container->part(*key, buffer);
+ 			part.set_part(*key, child);
+--- a/src/unknown_3109b0.cpp
++++ b/src/unknown_3109b0.cpp
+@@ -96,7 +96,7 @@
+ 	byte field_0;
+ 
+ 	s_30cb70(byte value) : field_0(value) {}
+-	s_30cb70(s_30cb70 const &other) : field_0(other.field_0) {}
++
+ };
+ 
+ // @retail 0x3109b0
+--- a/src/unknown_315e70.cpp
++++ b/src/unknown_315e70.cpp
+@@ -13,14 +13,14 @@
+ 		entity_315e70 *a = static_cast<entity_315e70 *>(pair->a);
+ 		entity_315e70 *b = static_cast<entity_315e70 *>(pair->b);
+ 		handler_315e70 *handler = a->handler;
+-		handler->pair_added(b, flag_315e70(false));
++		handler->pair_added(b, false);
+ 	}
+ 	if (pair->b->type == 2)
+ 	{
+ 		entity_315e70 *a = static_cast<entity_315e70 *>(pair->a);
+ 		entity_315e70 *b = static_cast<entity_315e70 *>(pair->b);
+ 		handler_315e70 *handler = b->handler;
+-		handler->pair_added(a, flag_315e70(false));
++		handler->pair_added(a, false);
+ 	}
+ }
+ 
+--- a/src/unknown_0d4830.cpp
++++ b/src/unknown_0d4830.cpp
+@@ -231,7 +231,7 @@
+ 	for (long remaining = 3; remaining != 0; --remaining, ++entry)
+ 	{
+ 		if (entry->field_20)
+-			entry->field_20(*index_reference);
++			((void (__stdcall *)(real))entry->field_20)(*(real const *)index_reference);	// (the seconds since the last time)
+ 	}
+ }
+ 

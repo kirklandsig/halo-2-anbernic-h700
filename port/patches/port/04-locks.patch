@@ -1,0 +1,60 @@
+When the game unlocks a texture or a surface, the player is told which memory may have changed (h2_changed_resource, src/gl).
+
+--- a/port/graphics/graphics_resources.c
++++ b/port/graphics/graphics_resources.c
+@@ -424,6 +424,19 @@
+ /* a lock's bits and pitch for a container's face and level; the
+    rectangle (left, top, right, bottom words) moves the bits to its
+    corner; every caller passes none */
++extern void h2_changed_resource(void const *bits,size_t bytes);
++static void h2_locked(struct D3DPixelContainer const *c)
++{
++    DWORD bytes;
++    port_memory_changes();
++    if(!c || !c->Data || c->Data>=PORT_VIDEO_PHYSICAL_END)return;
++    bytes=port_container_bytes(c);
++    if(bytes && bytes<=PORT_VIDEO_PHYSICAL_END-c->Data){
++        void *dest=port_video_pointer(c->Data);
++        if(dest && port_video_physical(dest)==c->Data)
++            h2_changed_resource(dest,bytes);
++    }
++}
+ static void port_lock(struct D3DPixelContainer const *container, DWORD face, UINT level, D3DLOCKED_RECT *locked,
+ 	void const *rectangle)
+ {
+@@ -432,7 +445,7 @@
+ 	   queued software draw is drawn first; round 370: every one that reads
+ 	   or writes the container's memory (port_resource_wait) */
+ 	port_resource_wait(PORT_STEP_LOCK, container ? container->Data : 0, container ? port_container_bytes(container) : 0);
+-	port_memory_changes();   /* round 357 (graphics.h) */
++	h2_locked((struct D3DPixelContainer const *)container);   /* round 357 (graphics.h) */
+ 	if (!locked)
+ 		return;
+ 	locked->pBits = NULL;
+@@ -470,7 +483,7 @@
+ 	(void)texture;
+ 	(void)level;
+ 	/* round 357: what the game wrote is in the memory (graphics.h) */
+-	port_memory_changes();
++	h2_locked((struct D3DPixelContainer const *)texture);
+ }
+ 
+ /* D3DCubeTexture_LockRect(texture, face, level, locked, rectangle, flags):
+@@ -490,7 +503,7 @@
+ 	(void)texture;
+ 	(void)face;
+ 	(void)level;
+-	port_memory_changes();   /* round 357 (graphics.h) */
++	h2_locked((struct D3DPixelContainer const *)texture);   /* round 357 (graphics.h) */
+ }
+ 
+ /* D3DVolumeTexture_LockBox(texture, level, locked, box, flags):
+@@ -623,7 +636,7 @@
+ void WINAPI port_D3DSurface_UnlockRect(struct D3DSurface *surface)
+ {
+ 	(void)surface;
+-	port_memory_changes();   /* round 357 (graphics.h) */
++	h2_locked((struct D3DPixelContainer const *)surface);   /* round 357 (graphics.h) */
+ }
+ 
+ /* D3D::PixelJar::FindSurfaceWithinTexture(container, face, level, bits,

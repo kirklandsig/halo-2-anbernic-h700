@@ -1,0 +1,35 @@
+{
+  "version": 4,
+  "name": "halo2.zip",
+  "items": [
+    "Halo 2.sh",
+    "halo2"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "Halo 2",
+    "porter": [
+      "kirklandsig"
+    ],
+    "desc": "The Covenant reaches Earth, and the Master Chief and the Arbiter fight from both sides of the war. A native port of the Xbox game's decompilation, with no emulation.",
+    "desc_md": "The Covenant reaches Earth, and the Master Chief and the Arbiter fight from both sides of the war. A native port of the Xbox game's [decompilation](https://github.com/kirklandsig/halo2-decompiled), with no emulation. For handhelds with the Allwinner H700 and two analog sticks. More at [halo-2-anbernic-h700](https://github.com/kirklandsig/halo-2-anbernic-h700).",
+    "inst": "Copy your disc image of Halo 2 for the Xbox (an .iso file) into ports/halo2. The first start copies the game's files out of it, which needs 4.5 GB of free space besides the image, and prepares the graphics. This takes several minutes; the image can then be deleted. The PC version's files do not work.",
+    "inst_md": null,
+    "genres": [
+      "fps"
+    ],
+    "image": null,
+    "rtr": false,
+    "exp": false,
+    "runtime": [],
+    "store": [],
+    "availability": "full",
+    "reqs": [
+      "analog_2"
+    ],
+    "arch": [
+      "armhf"
+    ],
+    "min_glibc": "2.31"
+  }
+}

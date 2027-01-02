@@ -1,0 +1,65 @@
+The floating-point control word, saved states and the waiting instruction on ARM.
+
+--- a/port/compat/msvc_runtime.c
++++ b/port/compat/msvc_runtime.c
+@@ -159,7 +159,7 @@
+ 	return word;
+ }
+ #else
+-#error "the port's runtime controls the x87 unit, which only x86 has"
++#include "h2-fp-control.h"
+ #endif
+ 
+ unsigned int _control87(unsigned int value, unsigned int mask)
+@@ -1363,7 +1363,7 @@
+ 	unsigned int value = line > 0 ? (unsigned int)line : 0;
+ 	while (__sync_lock_test_and_set(&port_assume_lock, 1))
+ 		while (port_assume_lock)
+-			__asm__ __volatile__("pause");
++			__asm__ __volatile__("yield");
+ 	for (i = 0; i < port_assume_count && !known; i++)
+ 		known = port_assume_lines[i] == line && !strcmp(port_assume_files[i], file);
+ 	if (!known && port_assume_count < PORT_ASSUME_PLACES) {
+@@ -1497,7 +1497,7 @@
+ 	int known = 0;
+ 	while (__sync_lock_test_and_set(&port_call_lock, 1))
+ 		while (port_call_lock)
+-			__asm__ __volatile__("pause");
++			__asm__ __volatile__("yield");
+ 	while (port_call_pairs[slot].place && !known) {
+ 		known = port_call_pairs[slot].place == place && port_call_pairs[slot].function == function;
+ 		slot = (slot + 1) % PORT_CALL_PAIRS;
+@@ -1712,7 +1712,7 @@
+ {
+ 	while (__sync_lock_test_and_set(&port_heap_lock, 1))
+ 		while (port_heap_lock)
+-			__asm__ __volatile__("pause");
++			__asm__ __volatile__("yield");
+ }
+ 
+ static void port_heap_leave(void)
+--- a/port/runtime/console.c
++++ b/port/runtime/console.c
+@@ -1,3 +1,4 @@
++#include <fenv.h>
+ /* port/runtime/console.c: the console calls the game needs to start and run
+    offline: the settings it reads (language, video standard and flags, game
+    region), launch data and launching, loadable sections, the floating-point
+@@ -329,7 +330,7 @@
+ 	if (!stack)
+ 		return;
+ 	if (stack->depth < PORT_FPU_DEPTH)
+-		__asm__ __volatile__("fxsave %0" : "=m"(stack->states[stack->depth]));
++		fegetenv((fenv_t *)&stack->states[stack->depth]);
+ 	stack->depth++;
+ }
+ 
+@@ -341,7 +342,7 @@
+ 		return;
+ 	stack->depth--;
+ 	if (stack->depth < PORT_FPU_DEPTH)
+-		__asm__ __volatile__("fxrstor %0" : : "m"(stack->states[stack->depth]));
++		fesetenv((fenv_t *)&stack->states[stack->depth]);
+ }
+ 
+ /* ---- saved games ----

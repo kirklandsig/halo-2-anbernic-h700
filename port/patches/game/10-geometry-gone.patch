@@ -1,0 +1,50 @@
+The game says which memory of its cache of geometry holds something else from now on, and where that cache lies: what is made of the
+meshes in it can be kept until then (src/inc/h2-kept.inc).
+
+--- a/src/unknown_12d9f0.cpp
++++ b/src/unknown_12d9f0.cpp
+@@ -3,6 +3,8 @@
+ #include "unknown_053310.h"
+ #include "physical_memory.h"
+ 
++extern "C" void __cdecl h2_geometry_at(void const *memory, unsigned bytes);
++
+ s_physical_object *g_4e649c;
+ dword g_4e6494;
+ long g_4e6498;
+@@ -38,6 +40,7 @@
+ 		g_4e6498 = bytes;
+ 		g_4e649c->method_13d8b0(pages);
+ 		g_4e649c->state = 2;
++		h2_geometry_at((void const *)g_4e6494, bytes);
+ 	}
+ }
+ 
+@@ -48,5 +51,6 @@
+ 	{
+ 		g_4e649c->method_13d8b0(0);
+ 		g_4e6494 = 0;
++		h2_geometry_at(0, 0);
+ 	}
+ }
+\ No newline at end of file
+--- a/src/unknown_12de70.cpp
++++ b/src/unknown_12de70.cpp
+@@ -511,6 +511,8 @@
+ 	return entry->fixups;
+ }
+ 
++extern "C" void __cdecl h2_geometry_gone(void const *memory, unsigned bytes);
++
+ // @retail 0x12e290
+ void __stdcall function_12e290(long block_index)
+ {
+@@ -543,6 +545,8 @@
+ 		}
+ 		cache_block->block->cache_block_index = NONE;
+ 	}
++	h2_geometry_gone((byte *)(physical_block_get(block_index)->offset << physical_object_get()->page_shift) + g_4e6494,
++		physical_block_get(block_index)->pages << physical_object_get()->page_shift);
+ 	record_pool_release(g_4e648c, block_index);
+ }
+ 

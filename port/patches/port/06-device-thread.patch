@@ -1,0 +1,159 @@
+What the device's own thread needs (src/device.c): a swap in two halves, copies of the game's texture headers, results of
+visibility tests without asking the device.
+
+--- a/port/graphics/graphics_device.c
++++ b/port/graphics/graphics_device.c
+@@ -15,6 +15,8 @@
+ #include <time.h>
+ 
+ #include "graphics.h"
++#include "pace.h"
++#include "device.h"
+ #include "../runtime/host_faults.h" /* port_host_fault_stack */
+ 
+ struct port_graphics_state port_graphics;
+@@ -160,6 +162,15 @@
+ 			next.tv_nsec -= 1000000000L;
+ 			next.tv_sec++;
+ 		}
++		{
++			/* the panel's own refresh, where it is known (pace.c) */
++			long long const at = h2_refresh_near(next.tv_sec * 1000000000ll + next.tv_nsec);
++			if (at)
++			{
++				next.tv_sec = at / 1000000000;
++				next.tv_nsec = at % 1000000000;
++			}
++		}
+ 		while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL) == EINTR)
+ 		{
+ 		}
+@@ -173,6 +184,7 @@
+ 		callback = port_vblank_callback;
+ 		if (callback && given && !port_vblank_stopping)
+ 			callback(&port_vblank_data);
++		h2_pace_blank();
+ 	}
+ 	return NULL;
+ }
+@@ -528,7 +540,7 @@
+    per memory, so each image goes with its memory. (Lane 3's round 388
+    found every other menu frame drawn over the never-written front
+    buffer's memory before this.) */
+-static void port_flip(void)
++void port_flip(void)
+ {
+ 	struct port_resource *back = port_graphics.back_buffer, *front = port_graphics.front_buffer;
+ 	DWORD data;
+@@ -556,28 +568,23 @@
+    (graphics_target.c). Then (round 349) the back and front buffers
+    exchange their memory, as the console's flip does (port_flip above;
+    before, the back buffer stayed the same memory). */
+-PORT_GFX_EXPORT(D3DDevice_Swap, "_D3DDevice_Swap@4");
+-void WINAPI port_D3DDevice_Swap(DWORD flags)
++/* On the device's thread: the picture presented. (The game's exchanges the buffers, as soon as it has asked for this.) */
++void port_swap_present(void)
+ {
+-	(void)flags;
+-	port_push_run();
+ 	port_record_frame();
+ 	port_stop_begin();
+ 	port_target_present();
+ 	port_stop_end();
+-	port_flip();
+-	/* round 349: the wait for the interval is a part of its own, and the
+-	   frame's time ends here (graphics_time.c) */
+-	port_time_enter(PORT_TIME_PACE);
++	__atomic_add_fetch(&port_graphics.swaps, 1, __ATOMIC_RELEASE);
++	/* round 371: whether the frame that begins here is drawn (graphics_frames.c) */
++	port_frames_next();
++}
++
++/* On the game's: the wait for the interval, and the next frame's own blanks. */
++void port_swap_pace(void)
++{
+ 	port_present_wait();
+-	port_time_leave();
+-	port_graphics.swaps++;
+-	/* round 375: the next frame's own blanks inside the device's calls */
+ 	__atomic_store_n(&port_stop_given, 0, __ATOMIC_RELAXED);
+-	port_time_frame();
+-	/* round 371: whether the frame that begins here is drawn
+-	   (graphics_frames.c) */
+-	port_frames_next();
+ }
+ 
+ PORT_GFX_EXPORT(D3DDevice_PersistDisplay, "_D3DDevice_PersistDisplay@0");
+--- a/port/graphics/graphics_memory.c
++++ b/port/graphics/graphics_memory.c
+@@ -34,6 +34,7 @@
+ #endif
+ 
+ #include "graphics.h"
++#include "device.h"
+ #include "../runtime/host_memory.h"
+ 
+ /* ---- the window ---- */
+@@ -407,6 +408,8 @@
+ 	struct port_resource *r, *found = NULL;
+ 	if (!header)
+ 		return NULL;
++	/* the device draws with copies of the game's texture headers (device.c) */
++	header = device_header_of(header);
+ 	pthread_mutex_lock(&port_resource_lock);
+ 	for (r = port_resources; r; r = r->next)
+ 		if ((void const *)r == header)
+--- a/port/graphics/graphics_visibility.c
++++ b/port/graphics/graphics_visibility.c
+@@ -45,6 +45,7 @@
+ #include <string.h>
+ 
+ #include "graphics.h"
++#include "device.h"
+ 
+ /* function_20bb0's indices are slot * 3 + set, with 511 slots
+    (visibility_slot.h's s_visibility_storage) and three sets: below 1533 */
+@@ -131,8 +132,13 @@
+ 		{
+ 			test->pixels += pixels;
+ 			test->software += software;
+-			if (test->pending && !--test->pending)
+-				port_visibility_known[port_visibility_ring[slot].index / 3] = test->pixels;
++			if (test->pending)
++			{
++				/* (the game's thread reads the count once PENDING is 0: port_visibility_counted) */
++				if (test->pending == 1)
++					port_visibility_known[port_visibility_ring[slot].index / 3] = test->pixels;
++				__atomic_store_n(&test->pending, test->pending - 1, __ATOMIC_RELEASE);
++			}
+ 			return;
+ 		}
+ 		/* round 371: its index went to a later test: the slot's last
+@@ -444,3 +450,27 @@
+ 		*timestamp = test->frame;
+ 	return S_OK;
+ }
++
++/* The last whole count of the test's light, for the game's thread. */
++void port_visibility_last(DWORD index, UINT *pixels, ULONGLONG *timestamp)
++{
++	if (pixels)
++		*pixels = (UINT)__atomic_load_n(&port_visibility_known[index / 3], __ATOMIC_RELAXED);
++	if (timestamp)
++		*timestamp = port_graphics.swaps;
++}
++
++/* The result of a test whose counts are all in, for the game's thread while the
++   device's works (device.c). The caller knows that no call that ends this test
++   again is still to run. */
++int port_visibility_counted(DWORD index, UINT *pixels, ULONGLONG *timestamp)
++{
++	struct port_visibility_test const *test = &port_visibility_tests[index];
++	if (!test->serial || port_visibility_passed[index] || __atomic_load_n(&test->pending, __ATOMIC_ACQUIRE))
++		return 0;
++	if (pixels)
++		*pixels = (UINT)test->pixels;
++	if (timestamp)
++		*timestamp = test->frame;
++	return 1;
++}

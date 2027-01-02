@@ -1,0 +1,14 @@
+In the campaign the game keeps to its display setting's interval even when that is one refresh, not two. The player decides when
+pictures appear (src/pace.c).
+
+--- a/src/unknown_12b070.cpp
++++ b/src/unknown_12b070.cpp
+@@ -169,7 +169,7 @@
+ 	if (function_12b3c0())
+ 	{
+ 		g_4e63ba = g_485aca;
+-		if (g_4e6948->flag1120 && (g_4e6948->state != 3 || window_manager_main_menu_focused()))
++		if (g_4e6948->flag1120 && !(g_4e6948->state == 1 && g_4e63ba == 1) && (g_4e6948->state != 3 || window_manager_main_menu_focused()))
+ 			g_4e63ba = g_4e63ba > 2 ? g_4e63ba : 2;
+ 		g_4e63b8 = g_4e63ba;
+ 		next = target + g_4e63b8;

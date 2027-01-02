@@ -1,108 +1,165 @@
-# Halo 2 on Anbernic H700 handhelds
+# Halo 2 on Anbernic H700 handhelds — native port for the RG CubeXX, RG40XX H, RG35XX H, RG35XX Pro and RG34XX SP
 
-**Can the Anbernic RG CubeXX run Halo 2?** Yes. A native ARM build of the original Xbox game runs on the RG CubeXX with Knulli. The opening campaign is playable in testing. It reaches the Armory and the first firefight on Cairo Station with controller input and stereo output.
+Yes, Halo 2 runs on the Anbernic RG CubeXX: the campaign of the original Xbox game, natively, at a steady 30 fps. The game's decompiled code is built for the handheld's own processor and draws with its Mali-G31 graphics chip. There is no emulation and no overclocking. You need your own disc image; the downloads here hold no game files.
 
-**Can I download it?** The [Halo 2 P1167 launcher update](https://github.com/kirklandsig/halo-2-anbernic-h700/releases/tag/p1167-launcher-20261230) is for an existing RG CubeXX installation with Knulli. It checks the player version, refreshes the Xbox shortcut and sets up the controls. You need the matching executable, runtime files and your own game data. A full game build, PortMaster package and complete build kit are unavailable here.
+**Whose work this is:** the game comes from [halo2-decompiled](https://github.com/kirklandsig/halo2-decompiled), where **kirklandsig**, **coldspear**, **andrewnakas**, **averycpawelek**, **Banshee64** and [many others](https://github.com/kirklandsig/halo2-decompiled/graphs/contributors) turned the Xbox program back into C++ and ported it to computers. This repository adds what the handheld needs: graphics, vertex and sound code for its chip. Halo 2 itself is by Bungie.
 
-**Which version should I use for normal play?** The P1167 player uses the C1101 renderer and normal gamepad input. It reached Campaign on a new profile and returned to Knulli with **FN + Start**. The measurements below come from separate experimental builds. Combat can still fall below 30 fps.
+[Download](https://github.com/kirklandsig/halo-2-anbernic-h700/releases/latest) · [Install](#install) · [Controls](#controls) · [How fast is it?](#how-fast-is-it) · [Known problems](#known-problems) · [Build it yourself](#build-it-yourself) · [Report a problem](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml)
 
-[Device results](https://kirklandsig.github.io/halo-2-anbernic-h700/) · [Benchmark CSV](docs/cairo.csv) · [Development log](https://github.com/kirklandsig/h700-ports/tree/main/halo2) · [All H700 ports](https://github.com/kirklandsig/h700-ports#games)
+## What you need
 
-**Help test Halo 2.** [Run the public checks or try a handheld test](TESTING.md) and [send a test report](https://github.com/kirklandsig/halo-2-anbernic-h700/issues/new?template=test-report.yml). You can verify the benchmark data without a game build.
+- **Your own disc image of Halo 2 for the Xbox** (an `.iso` file): the retail disc of 2004, unchanged. The PC version's files do not work.
+- **A handheld with the Allwinner H700 and two analog sticks**: Anbernic RG CubeXX, RG40XX H, RG35XX H, RG35XX Pro or RG34XX SP. We test on an RG CubeXX.
+- **A custom firmware with ARM's Mali driver and 32-bit libraries.** We test with [Knulli](https://knulli.org/).
+- **Free space on the SD card:** 4.5 GB, and for the first start also the disc image itself (4 to 8 GB).
 
-**How do I test a later mission?** P1167 keeps the 15 solo campaign entries from A500. Use a separate profile and follow the [mission selection instructions](TESTING.md#choose-a-campaign-mission) to protect your checkpoint. The [campaign menu helper](support/campaign_levels.c) is available here.
+## Install
 
-## How fast is Halo 2 on the RG CubeXX?
+Choose one of the two downloads. Both hold the same game.
 
-**Can Halo 2 hold 30 fps in combat?** The [Metropolis tank fight](BENCHMARKS.md#does-loading-the-combat-shader-early-keep-halo-2-at-30-fps) averaged **31.00 fps while moving** in the A1658 profiling run. In the hardest 60 firing frames away from screen captures, 58 missed the deadline. The game thread alone used more than 33.33 ms on 47. The [Cairo Station boarding fight](BENCHMARKS.md#how-does-halo-2-perform-at-the-cairo-station-boarding-door-with-hostile-targets) averaged **29.31 fps** in A1661. The slowest five seconds averaged **22.75 fps**. The main thread alone exceeded 33.33 ms on 87 of the 114 frames in that interval.
+### Knulli
 
-[Delta Halo at the first battle](BENCHMARKS.md#can-halo-2-hold-30-fps-in-the-first-delta-halo-battle) averaged **30.64 fps in busy views of the ruins entrance** in A1527. With 160 or more draws, 61 of 174 frames missed the deadline. The slowest 60 consecutive frames facing the entrance averaged **29.18 fps**, even away from screen captures.
+On Knulli the card's user partition is `/userdata`; over the network it is `\\KNULLI\share` (switch SAMBA on first, in **System Settings**, **Services**).
 
-Earlier [vertex tests](BENCHMARKS.md#can-faster-vertex-reads-keep-the-metropolis-tank-battle-at-30-fps) averaged **26.73 to 28.78 fps** on the first Scorpion approach. Even the fastest missed 50 of 60 deadlines in its slowest firing stretch. We used 480×360 with reduced model detail and effects on an RG CubeXX.
+1. Download `h700-halo2-….zip` and unpack it. It holds the folder `h700-ports` and the launcher `Halo 2.sh`.
+2. Copy `h700-ports` to `/userdata/h700-ports`.
+3. Copy your disc image into `/userdata/h700-ports/halo2`.
+4. Copy `Halo 2.sh` to `/userdata/roms/ports` and update the game list.
+5. Start Halo 2 from Ports. ([It can also have its place in an Xbox section](https://github.com/kirklandsig/h700-ports#a-wii-gamecube-3ds-or-xbox-section-in-the-menu), with box art.)
 
-In earlier tests, [six Scorpion drives](BENCHMARKS.md#can-paired-stereo-mixing-and-inlined-draw-helpers-hold-30-fps-in-metropolis) averaged **27.48 to 29.46 fps** while moving. A1124 reached **29.44 fps**, but **53 of 60 frames** in its slowest firing stretch took longer than 1/30 second. All six tests used 480×360 with reduced detail and effects.
+### PortMaster
 
-Across 21 experimental 480×360 tank runs, the fastest averaged **28.70 fps** over 172.37 seconds. Its slowest five seconds averaged **22.05 fps**, and 2,492 of 4,947 frame intervals exceeded 1/30 second. The tank stopped at a barrier and kept firing. The moving approach averaged **23.68 fps**. These tests use reduced model detail and lighting effects.
+1. Download `halo2.zip` and copy it, as it is, into PortMaster's `autoinstall` folder (on Knulli: `/userdata/system/.local/share/PortMaster/autoinstall`).
+2. Open PortMaster once. It installs the game into Ports.
+3. Copy your disc image into `ports/halo2`.
+4. Start Halo 2 from Ports.
 
-Earlier [Metropolis tank tests](BENCHMARKS.md#does-reusing-draw-settings-keep-halo-2-at-30-fps-in-the-metropolis-tank-fight) averaged **24.34 to 25.96 fps while moving** on the RG CubeXX. The [reference](BENCHMARKS.md#does-combining-more-halo-2-draws-keep-metropolis-at-30-fps) averaged **26.17 fps while moving**. The 26.55 fps overall result includes 96 seconds at low speed. All five runs dropped below 30 fps in combat.
+**The first start takes about a quarter of an hour.** It copies the game's files out of the disc image and prepares the graphics for your handheld, with its progress on the screen. Then you can delete the disc image.
 
-In the [Metropolis work sharing tests](BENCHMARKS.md#can-halo-2-use-waiting-time-to-speed-up-the-metropolis-tank-fight), the fastest experimental run averaged **27.36 fps** while driving the Scorpion. Its slowest five seconds averaged **23.60 fps**. That run missed 2,975 of 4,290 deadlines across the fight.
+Copying is faster on a PC: unpack the disc image there, for example with [extract-xiso](https://github.com/XboxDev/extract-xiso), and copy `default.xbe` and the folder `maps` into the folder `halo2/disc` on the card. Then the first start only prepares the graphics, in about a minute, and the image is not needed on the card.
 
-In the [previous Metropolis code layout tests](BENCHMARKS.md#does-changing-code-layout-improve-halo-2-on-the-rg-cubexx), the fastest experimental build averaged **26.50 fps** while driving the Scorpion. Its slowest five seconds averaged **21.55 fps**. The [previous graphics scheduling tests](BENCHMARKS.md#can-graphics-scheduling-keep-the-metropolis-tank-fight-at-30-fps) reached **26.16 fps** over a shorter drive.
+If the game goes back to the menu, the reason is on the screen for a minute, or in `log.txt` in its folder.
 
-In the [moving Scorpion tests](BENCHMARKS.md#how-fast-is-the-metropolis-tank-while-it-is-moving), the **bridge_near** run spent 138 seconds moving at **26.12 fps** and 32 seconds at low speed. Its slowest five seconds averaged **21.25 fps**. [Compare queue and shader tests](BENCHMARKS.md#how-do-the-transform-queue-and-shader-precision-affect-the-scorpion-fight) · [Check how far the tank moved](BENCHMARKS.md#do-shorter-copies-and-compiler-profiles-help-the-scorpion-fight)
+## Controls
 
-[Two Cairo boarding fights on the same experimental build](BENCHMARKS.md#how-consistent-is-halo-2-at-the-cairo-boarding-door-on-rg-cubexx) averaged **33.21 and 34.47 fps**. The slowest seconds fell to **16.85 and 18.40 fps**. Most busy frames missed the 33.33 ms budget in both runs.
+| Handheld | Game |
+| --- | --- |
+| Left stick | Move |
+| Right stick | Look |
+| R2 | Fire |
+| L2 | Throw a grenade, or fire the left weapon |
+| B (bottom) | Jump, accept |
+| A (right) | Melee, back |
+| Y (left) | Reload, action; hold: enter a vehicle, swap a weapon |
+| X (top) | Change the weapon; hold: pick up a second one |
+| L1 | Flashlight; camouflage as the Arbiter |
+| R1 | Change the grenade |
+| L3 | Crouch |
+| R3 | Zoom |
+| Start | Pause menu |
+| FN + Start | Quit (with PortMaster: Select + Start) |
 
-[Cairo Station at the boarding door](BENCHMARKS.md#does-skipping-empty-command-buffers-help-halo-2-on-the-cubexx) averaged **33.44 fps** on the revised route. Its slowest second ran at **15.82 fps**. Skipping empty command buffers improved the five-second low from 18.77 to 20.08 fps, while more frames missed 30 fps in heavy combat.
+Look sensitivity, inverted look and other layouts are under **Settings**, **Player Profiles**, **Edit**, **Controls**. Every mission can be chosen under **Campaign**, **Select Level**, also in a new profile. Your saves are in the folder `save` beside the game.
 
-[Cairo Station vertex tests](BENCHMARKS.md#can-vertex-reuse-or-fewer-output-copies-improve-cairo-station) measured **40.91 ms** on the original worker, **44.94 ms** with decoded input reuse and **42.98 ms** with direct output stores at matched heavy draw counts. The original worker remains the faster choice in this comparison.
+## How fast is it?
 
-[Checking pending texture use in Cairo Station](BENCHMARKS.md#does-keeping-unrelated-draws-together-help-cairo-station) improved the slowest five seconds from **17.93 to 22.83 fps**. At the same busy draw counts, 82.42% of frames still missed 30 fps.
+Measured on one RG CubeXX at its normal 1.5 GHz, with the time that each picture stayed on the screen. At 30 fps that is two refreshes of the screen; a picture is late when it stays for a third.
 
-[Cairo Station with two vertex workers](BENCHMARKS.md#can-a-second-vertex-worker-smooth-out-cairo-station) averaged **28.66 fps** during the boarding fight. Its slowest five seconds ran at **18.76 fps**. The helper reduced vertex waits, but 86.28% of frames at matched heavy draw counts still exceeded 33.33 ms. This remains an experiment.
-
-The [Cairo texture table tests](BENCHMARKS.md#does-a-larger-texture-table-help-the-cairo-boarding-fight) compare the same fight twice with each cache size. **The larger table helped at the door.** With 896 slots the first 100 frames took 3.22 and 3.49 seconds, down from 4.51 and 4.23 seconds with 640 slots. Both larger-table runs also spent fewer frames above 33.33 ms. They encountered fewer busy frames, and the faster build at matched draw counts switched on the repeat. Neither size held 30 fps throughout the fight.
-
-Earlier [Cairo texture tests](BENCHMARKS.md#how-much-does-direct-texture-decoding-help-at-the-cairo-breach) recorded worst frames of **155 ms** and **81 ms** at the breach. The second run had fewer heavy combat frames. Both still missed the 30 fps target and reached two later checkpoints. These are development builds.
-
-In two experimental [moving Cairo Station tests](BENCHMARKS.md#does-preparing-more-materials-fix-the-cairo-station-hitch), the worst frame took **1.33 seconds** with 84 startup materials and **0.37 seconds** with 96. Both runs reached two later autosaves. The fight still drops below 30 fps. These measurements are separate from the tester results below.
-
-In the December 24 A500 build, the first **Cairo Station** firefight averaged **33.25 fps** after playing through the Armory on a fresh profile. The slowest five seconds averaged **26.57 fps**. Loading a checkpoint in a new process gave **31.44 fps** with a five-second low of **23.06 fps**. Peak sampled space in the temporary map cache fell from **245.2 MiB to 11.8 MiB** in the checkpoint test. [Compare both routes and the freezing report](BENCHMARKS.md#cairo-station-map-cache).
-
-On December 23, 2026, the longer campaign route averaged **34.72 fps** during scripted control. Its first Cairo Station fight averaged **26.59 fps**. Starting a new process and loading a checkpoint produces a different workload. The standard r1635 build averaged **24.07 fps** in that test.
-
-| Test on one RG CubeXX | Time measured | Mean fps | Five-second range | Intervals at 30 fps or higher |
+| Fight | Time | Average | Late pictures | Longest |
 | --- | ---: | ---: | ---: | ---: |
-| Campaign route including the approach | 185.8 s | 34.72 | 15.79–60.16 | 26 of 37 |
-| First firefight within that route | 60.3 s | 26.59 | 20.25–37.29 | 4 of 12 |
-| First firefight from a save, r1635 | 60.3 s | 24.07 | 14.42–33.88 | 2 of 12 |
+| Cairo Station, the boarding fight | 85 s | 29.99 fps | 0 | 35 ms |
+| Metropolis, the tank fight on the bridge | 271 s | 29.99 fps | 0 | 37 ms |
 
-The first two rows describe the same run on [revision b2a2f901](https://github.com/kirklandsig/halo2-decompiled/commit/b2a2f9013a48934f46a22cab5818cfc42f5df550). The separate save test used [r1635](https://github.com/kirklandsig/halo2-decompiled/commit/1be8096b6eefaa13ae3335cb2aac0fced04a3f92). Combat still slows down. The first target is a sustained 30 fps in gameplay, followed by 60 fps.
+We also went through every mission: the player was put at 380 places, with the enemies and allies who belong there, for six seconds each.
 
-See [all 76 checkpoint runs](BENCHMARKS.md) for tests of resolution, vertex processing and shader preparation. On December 24, the RG CubeXX averaged 26.69 fps at 480×360 in the Cairo Station checkpoint test with game code from 803d34d0. The slowest five-second interval averaged 17.42 fps. Of 1,609 frame intervals, 880 exceeded the 33.33 ms budget for 30 fps.
+| Mission | Places | Pictures | Late | Slowest place |
+| --- | ---: | ---: | ---: | ---: |
+| The Armory | 7 | 1,026 | 1 (0.10 %) | 30 fps |
+| Cairo Station | 38 | 5,765 | 5 (0.09 %) | 29 fps |
+| Outskirts | 25 | 3,783 | 5 (0.13 %) | 27 fps |
+| Metropolis | 14 | 2,139 | 8 (0.37 %) | 28 fps |
+| The Arbiter | 29 | 4,314 | 1 (0.02 %) | 29 fps |
+| The Oracle | 38 | 5,784 | 5 (0.09 %) | 28 fps |
+| Delta Halo | 24 | 3,588 | 2 (0.06 %) | 26 fps |
+| Regret | 34 | 5,100 | 2 (0.04 %) | 28 fps |
+| Sacred Icon | 24 | 3,665 | 4 (0.11 %) | 28 fps |
+| Quarantine Zone | 37 | 5,591 | 4 (0.07 %) | 28 fps |
+| Gravemind | 39 | 5,926 | 7 (0.12 %) | 26 fps |
+| Uprising | 15 | 2,217 | 3 (0.14 %) | 28 fps |
+| High Charity | 23 | 3,379 | 3 (0.09 %) | 28 fps |
+| The Great Journey | 33 | 4,935 | 6 (0.12 %) | 28 fps |
+| **All** | **380** | **57,212** | **56 (0.10 %)** | |
 
-Four shoreline firefights on Delta Halo averaged 15.37 fps over 48.13 seconds of control. The slowest five seconds averaged 13.76 fps. The Metropolis bridge route on foot averaged 23.08 fps over 86.06 seconds. [Compare combat builds](BENCHMARKS.md#how-much-did-combat-frame-times-improve) · [Outdoor frame times and test method](BENCHMARKS.md#how-does-the-port-handle-outdoor-battles)
+What remains are single longer pictures: when an area is loaded, when the SD card takes a pause, and when the graphics driver meets a material for the first time (it is kept, so that happens once). One view stays below 30: in Metropolis, from the beach over the whole city, it is about 24 fps for half a second when you first turn to it.
 
-## What works today?
+How the port got from 15 fps to 30 is in [BENCHMARKS.md](BENCHMARKS.md).
 
-- **Campaign** — The test route includes The Heretic, first-person movement in the Armory and combat on Cairo Station. Separate hardware tests reached Delta Halo and Metropolis. A full campaign playthrough remains unverified.
-- **Profiles and saves** — Automated controller input created and reopened a named profile. The game resumed a Normal checkpoint at the same player position.
-- **Audio** — The test build produces stereo output. Listening quality during extended manual play still needs review.
-- **Other devices** — The RG35XX H, RG40XX H and RG34XX SP also use the Allwinner H700. These numbers come from one RG CubeXX. Other models and firmware need device tests.
+## Known problems
 
-## How does the native port work?
+- **Tested on one RG CubeXX with Knulli.** The other handhelds have the same chip, but we have not tried them.
+- **We have tested parts of every mission, and with a test switch that wins a mission every change to the next one up to the end. We have not played the whole campaign from start to end.**
+- The picture is drawn at 480×360 and enlarged to the screen. The campaign uses the game's own detail settings for four-player split screen: simpler models in the distance and fewer lights.
+- Multiplayer is hardly tested: a split-screen match with one player works from the lobby to the results. We have not tried it with more controllers. System Link and Xbox Live do not work: the game says that it finds no network connection.
+- The RG28XX is not supported: its screen is mounted sideways, and it has no analog sticks.
 
-The project builds on [the Halo 2 decompilation](https://github.com/kirklandsig/halo2-decompiled). The test build runs 32-bit ARM code on the four Cortex-A53 cores to preserve the game's pointer layout. It uses OpenGL ES on the Mali-G31. The normal internal resolution is 480×360, presented at 720×540 on the handheld's square screen. The game runs without an Xbox emulator.
+## Questions
 
-The renderer queues graphics work separately from the game thread. A worker transforms vertices. The GL thread submits the draws. The test suite checks the optimized paths against reference calculations and tracks simulation speed separately from displayed frames.
+**Is this an emulator?**
+No. The game's own code, decompiled to C++, is compiled for the ARM processor. The Xbox's graphics and sound chips are replaced by code made for this handheld.
 
-## Reproduce the benchmark summaries
+**Do I need to overclock?**
+No. Everything here was measured at the normal 1.5 GHz.
 
-Python 3.10 or newer is sufficient for the following commands. They do not need game files or a handheld.
+**Can I use the PC version?**
+No, the port reads the Xbox game's files.
+
+**Will it run on the RG35XX Plus or RG35XX SP?**
+They have the same chip but no analog sticks, which Halo 2 cannot do without.
+
+**Where do I get the game?**
+Copy it from your own disc. We cannot help with anything else.
+
+## How it works
+
+- **The game's code** is C++ again, 1,833 files of it. It is compiled for 32-bit ARM with the memory layout of the Xbox, so the game reads the disc's own map files.
+- **Vertices:** the Xbox's graphics chip ran a small program for every vertex. Here the processor does that, four vertices at a time, with ARM vector code that the handheld makes for each of these programs when the game first uses it. For some materials the Mali takes over a part.
+- **Pixels:** the Xbox combined textures and colours in fixed steps. Each of the game's combinations, about 600, is turned into an OpenGL ES shader. The finished shaders are kept on the card, so they are only made at the first start.
+- **Four cores:** the game, its calls to the graphics chip, the vertices, the drawing and the driver each have a thread of their own. A picture stays on the screen for two refreshes, which gives 30 fps without judder.
+- **Missions** are read straight from the disc's files. The Xbox copied each one to its hard disk before it was played. On an exFAT card the program looks up where these files lie and reads them from the card's partition itself, which takes a third of the work. It only reads there.
+- **Memory:** all code is read at the start and stays in memory. Reading a piece of it from the card in the middle of a fight takes longer than a picture may.
+
+## Build it yourself
+
+The complete source is in [`port`](port). On Ubuntu 24.04, also inside WSL:
 
 ```sh
-python3 tools/cairo.py
-python3 -B -m unittest discover -s halo2
-python3 -B -m unittest discover -s tools
+sudo apt install build-essential curl git patch python3 xz-utils
+# clang-22, lld-22, llvm-22 and llvm-22-dev come from https://apt.llvm.org
+cd port
+tools/upstream.sh      # halo2-decompiled
+tools/thirdparty.sh    # SPIRV-Cross
+tools/root32.sh        # Debian 11's 32-bit headers and libraries
+tools/ffmpeg.sh        # the music decoder
+./build.sh
 ```
 
-[How the measurements work](BENCHMARKS.md) explains the checkpoint, the 72 report intervals and the limits of comparing builds. The [full-route measurements](https://github.com/kirklandsig/h700-ports/tree/main/halo2#full-route-comparison) include the approach to the fight.
+The result is `port/out/halo2`. Nothing of the game is needed for it. Everything is fetched from its authors and checked against fixed checksums. With the same compiler you get the same files as in the releases.
 
-## Developer files
+[`port/NOTES.md`](port/NOTES.md) tells what is where, and how the program was checked. [`package`](package) has the launchers of the two downloads.
 
-| Path | Purpose |
-| --- | --- |
-| [halo2/cubexx_pad.py](halo2/cubexx_pad.py) | Translate the CubeXX SDL button layout for the Linux input backend |
-| [halo2/check_pad.py](halo2/check_pad.py) | Check a recorded sequence of 24 controller actions |
-| [halo2/h2-fb.c](halo2/h2-fb.c) | Optional Linux framebuffer presenter |
-| [halo2/h2-native.c](halo2/h2-native.c) | Standalone ARM64 math and timing helpers used in earlier experiments |
-| [tools/cairo.py](tools/cairo.py) | Recalculate frame rates and compare the checkpoint runs |
-| [support/campaign_levels.c](support/campaign_levels.c) | Choose between the full solo campaign list and normal progression in a tester build |
-| [UPSTREAM_COMMIT](UPSTREAM_COMMIT) | Exact upstream revision used for the r1635 measurement |
+## Licenses
 
-See [source and scope](NOTICE.md) for the origin of the device helpers. Please keep game files, private logs and saves out of issues and pull requests.
+| Part | From | License |
+| --- | --- | --- |
+| The game and its port to other systems | [halo2-decompiled](https://github.com/kirklandsig/halo2-decompiled) | GPL-3.0-or-later |
+| Graphics, vertex and sound code for the H700 | this repository | GPL-3.0-or-later |
+| Shader translation | [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) | Apache-2.0 or MIT |
+| Music decoder (`libavcodec`, `libavutil`) | [FFmpeg](https://ffmpeg.org/) 4.4.9 | LGPL-2.1-or-later |
+| Vector instructions, checksums | [SIMDe](https://github.com/simd-everywhere/simde), [xxHash](https://github.com/Cyan4973/xxHash) | MIT, BSD-2-Clause |
+| OpenGL ES and EGL headers | [Khronos](https://registry.khronos.org/) | Apache-2.0, MIT |
+| Unpacking of the map files | [zlib](https://zlib.net/) 1.1.4, as part of the game's code | zlib |
+| C and C++ runtime | GCC's libstdc++ and libgcc, glibc's start files (Debian 11) | GPL-3.0 with the runtime exception, LGPL-2.1 |
 
-## Related Anbernic ports
+The downloads hold no game files. Their `programs.list` names the combinations of graphics settings that the campaign uses, so that the first start can prepare the shaders for them; where these take a program of the game's, it says only where your disc has it. `defaults.dat` has the game's settings as they are before anybody changes them.
 
-[Halo: Combat Evolved](https://github.com/kirklandsig/halo-ce-anbernic-rg35xx) · [Halo 3](https://github.com/kirklandsig/halo-3-anbernic-h700) · [H700 Ports](https://github.com/kirklandsig/h700-ports)
+This project has no connection to Microsoft, Bungie, Halo Studios or Anbernic. All names belong to their owners.

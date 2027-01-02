@@ -1,0 +1,27 @@
+The console copied each map from the disc to its hard disk, the next mission's while the player was in the one before. Where the copy can be
+the player's own file (h2_map_same, src/port/map-pages.inc) there is nothing to copy.
+
+--- a/src/unknown_2141f0.cpp
++++ b/src/unknown_2141f0.cpp
+@@ -33,6 +33,8 @@
+ bool map_copy_request(char const *map_name, long priority);
+ void __stdcall cache_copy_record_use(char const *map_name);
+ 
++extern "C" int __cdecl h2_map_same(void *copy, void *map, unsigned at, unsigned size);
++
+ // @retail 0x2141f0
+ bool function_2141f0(void)
+ {
+@@ -136,6 +138,12 @@
+ 		state = 11;
+ 		break;
+ 	case 11:
++		if (h2_map_same(g_557c90.files[g_55b4f0.slot].file.handle, g_55b4f0.file.handle, g_55b4f0.progress.completed, g_55b4f0.progress.total))
++		{
++			g_55b4f0.progress.completed = g_55b4f0.progress.total;
++			state = 13;
++			break;
++		}
+ 		cache_copy_buffer_resize(g_448ff0[g_55b4f0.requests[0].priority]);
+ 		if (g_55b4f0.buffer)
+ 		{

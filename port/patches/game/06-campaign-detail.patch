@@ -1,0 +1,13 @@
+The campaign with one player is drawn with the detail the game itself has for four players on one screen.
+
+--- a/src/unknown_223080.cpp
++++ b/src/unknown_223080.cpp
+@@ -163,7 +163,7 @@
+ 		function_2f6b0((s_2f6b0_point *)&local_3, (s_2f6b0_point *)&local_1,
+ 			(s_2f6b0_point *)&local_2, &arg_3->field_b0, &arg_3->field_b8);
+ 		function_2f800((s_2f800_view *)arg_3->field_80, (s_2f800_source *)local_4, (s_2f800_size *)&local_2, (s_2f800_size *)&local_1);
+-		function_2c490(arg_4);
++		function_2c490(g_4e6948 && g_4e6948->state == 1 && arg_4 == 1 ? 4 : arg_4);
+ 		if (g_4e64a0 <= 0)
+ 			g_4e6098 = false;
+ 		else if (g_4e6098)

@@ -1,0 +1,75 @@
+The game's copies of its maps hold only what differs from the player's own map files, and are not made where nothing does
+(src/port/map-pages.inc).
+
+--- a/port/runtime/files.c
++++ b/port/runtime/files.c
+@@ -167,8 +167,11 @@
+ 
+ /* ---- open files ---- */
+ 
++#include "map-pages.inc"
++
+ struct port_file
+ {
++	int scratch; /* 1 or 2: a mission's copy in memory (map-pages.inc), 0: any other file */
+ 	int written; /* open for writing alone: counted above until it is closed */
+ 	int descriptor; /* -1 until CreateFileA has the host's file */
+ 	char drive; /* the console drive it is on, a small letter */
+@@ -889,6 +892,7 @@
+ 		return INVALID_HANDLE_VALUE;
+ 	}
+ 	file->descriptor = descriptor;
++	file->scratch = file->place || file->save_path || file->saved ? 0 : map_copy_open(host_path, open_flags);
+ 	if (file->place && !file->save_path && file->before != PORT_WAS_ABSENT && !(open_flags & O_TRUNC) && strcmp(newest, host_path) == 0)
+ 		port_save_gather(file, host_path);
+ 	port_set_error(ERROR_SUCCESS);
+@@ -908,7 +912,8 @@
+ 		return FALSE;
+ 	while (total < size)
+ 	{
+-		ssize_t n = read(file->descriptor, (char *)buffer + total, size - total);
++		ssize_t n = file->scratch ? map_copy_read(file->scratch, file->descriptor, (char *)buffer + total, size - total) :
++			read(file->descriptor, (char *)buffer + total, size - total);
+ 		if (n < 0)
+ 		{
+ 			if (errno == EINTR)
+@@ -928,6 +933,19 @@
+ 	return result;
+ }
+ 
++/* The game's copier (function_2141f0): whether COPY has all of MAP from place AT to its end at SIZE already, as the file is the
++   player's own (map-pages.inc). */
++int h2_map_same(HANDLE copy, HANDLE map, DWORD at, DWORD size)
++{
++	struct port_file *const to = port_file_hold(copy), *const from = to ? port_file_hold(map) : NULL;
++	int const same = from && to->scratch && map_copy_whole(to->scratch, to->descriptor, from->descriptor, at, size);
++	if (from)
++		port_handle_drop(map);
++	if (to)
++		port_handle_drop(copy);
++	return same;
++}
++
+ PORT_EXPORT(WriteFile, "_WriteFile@20");
+ BOOL WINAPI port_WriteFile(HANDLE handle, const void *buffer, DWORD size, DWORD *bytes_written, void *overlapped)
+ {
+@@ -955,7 +973,8 @@
+ 	}
+ 	while (result && total < size)
+ 	{
+-		ssize_t n = write(file->descriptor, (const char *)buffer + total, size - total);
++		ssize_t n = file->scratch ? map_copy_write(file->scratch, file->descriptor, (const char *)buffer + total, size - total) :
++			write(file->descriptor, (const char *)buffer + total, size - total);
+ 		if (n < 0)
+ 		{
+ 			if (errno == EINTR || (errno == ENOSPC && file->save_path && file->may_have_room && port_save_room_give(file->save_path)))
+@@ -1048,7 +1067,8 @@
+ 		port_handle_drop(handle);
+ 		return TRUE;
+ 	}
+-	if ((file->gathered && port_save_gathered_out(file) != 0) || position < 0 || ftruncate(file->descriptor, position) != 0 || (file->place && port_file_reserve(file, position) != 0))
++	if ((file->gathered && port_save_gathered_out(file) != 0) || position < 0 || (file->scratch ? map_copy_resize(file->scratch, file->descriptor, position) : ftruncate(file->descriptor, position)) != 0 ||
++		(file->place && port_file_reserve(file, position) != 0))
+ 	{
+ 		port_drive_fault(file->drive, errno, PORT_DRIVE_WRITE);
+ 		port_set_error(port_error_from_errno(errno, 1));

@@ -1,0 +1,105 @@
+The state of the pixel stage is cleared with NEON, a texture's description is not cleared twice, and pairs of pixels are read as
+8 bytes at any address (src/port/h2-pixel-pair.inc).
+
+--- a/port/graphics/graphics_pixel.c
++++ b/port/graphics/graphics_pixel.c
+@@ -90,7 +90,8 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #define SIMDE_ENABLE_NATIVE_ALIASES
+-#include <simde/x86/sse2.h>   /* round 253: the 8888 texels' four parts at once */
++#include <simde/x86/sse2.h>
++#include "h2-pixel-pair.inc"   /* round 253: the 8888 texels' four parts at once */
+ #if defined(__i386__) || defined(__x86_64__)
+ #include <cpuid.h>       /* round 256: whether the processor has AVX2 */
+ #include <immintrin.h>
+@@ -830,7 +831,21 @@
+ 	DWORD format, faces = cube ? 6 : 1;
+ 	struct port_level_chain const *chain = NULL;
+ 	unsigned long counted = mode >= 0;
+-	memset(s, 0, sizeof(*s));
++	if(mode<0){
++        memset(s,0,sizeof(*s));
++    }else{
++        static _Thread_local unsigned checked, failure;
++        if((++checked&1023)==0 || checked<=16){
++            static const unsigned char empty[sizeof(*s)];
++            if(memcmp(s,empty,sizeof(*s))){
++                ++failure;
++                memset(s,0,sizeof(*s));
++                fprintf(stderr,"H2ZERO unexpected sampler data stage %lu after %u\n",stage,checked);
++            }
++            if(checked%262144==0)
++                fprintf(stderr,"H2ZERO %u descriptors failures %u\n",checked,failure);
++        }
++    }
+ 	if (!texture || !texture->Data)
+ 		return;
+ 	format = (texture->Format >> 8) & 0xff;
+@@ -1259,10 +1274,25 @@
+ 	return *far_plane > *near_plane && *near_plane >= 0.0f;
+ }
+ 
++#include <arm_neon.h>
++/* 2,956 bytes in the verified ARM32 pixel descriptor. Keep every byte defined. */
++static inline void h2_full_clear390(void *object) {
++    unsigned char *p=object;
++    uint8x16x4_t z;
++    z.val[0]=z.val[1]=z.val[2]=z.val[3]=vdupq_n_u8(0);
++    for(unsigned k=0;k<23;++k){
++        vst1q_u8_x4(p,z);
++        vst1q_u8_x4(p+64,z);
++        p+=128;
++    }
++    vst1_u8(p,vdup_n_u8(0));
++    memset(p+8,0,4);
++}
+ int port_pixel_begin(struct port_pixel_state *state)
+ {
+ 	DWORD stage;
+-	memset(state, 0, sizeof(*state));
++	_Static_assert(sizeof(*state)==2956,"recheck the descriptor");
++    h2_full_clear390(state);
+ 	state->counts = &port_pixel_counts;
+ 	state->blend = D3D__RenderState[D3DRS_ALPHABLENDENABLE] != 0;
+ 	state->source_factor = D3D__RenderState[D3DRS_SRCBLEND];
+@@ -4346,7 +4376,7 @@
+ 	port_vec *second)
+ {
+ 	__m128i const zero = _mm_setzero_si128();
+-	__m128i words = _mm_unpacklo_epi8(_mm_loadl_epi64((__m128i const *)p), zero);
++	__m128i words = _mm_unpacklo_epi8(h2_pixel_low(p), zero);
+ 	__m128 const scale = _mm_set1_ps(255.0f);
+ 	*first = (port_vec)_mm_div_ps(_mm_cvtepi32_ps(_mm_unpacklo_epi16(words, zero)), scale);
+ 	*second = (port_vec)_mm_div_ps(_mm_cvtepi32_ps(_mm_unpackhi_epi16(words, zero)), scale);
+@@ -7336,7 +7366,7 @@
+ static inline __attribute__((always_inline)) void port_wide_block_at(BYTE const *block, int kind, unsigned place,
+ 	struct port_wide_tile *p)
+ {
+-	__m128i own = kind == PORT_TEXEL_DXT1 ? _mm_loadl_epi64((__m128i const *)(void const *)block) :
++	__m128i own = kind == PORT_TEXEL_DXT1 ? h2_pixel_low(block) :
+ 		_mm_loadu_si128((__m128i const *)(void const *)block);
+ 	if (__builtin_expect(_mm_movemask_epi8(_mm_cmpeq_epi32(own, _mm_load_si128((__m128i const *)(void const *)
+ 			p->bytes[place]))) != 0xffff || p->kinds[place] != kind, 0))
+@@ -7487,8 +7517,8 @@
+ 		if (x1 == x0 + 1 && y1 == y0 + 1 && (x0 & 3) != 3 && (y0 & 3) != 3)
+ 		{
+ 			/* the four in one block */
+-			_mm_store_si128((__m128i *)(void *)t[lane], _mm_castps_si128(_mm_loadh_pi(_mm_castsi128_ps(
+-				_mm_loadl_epi64((__m128i const *)(void const *)(p + k))), (__m64 const *)(void const *)(p + k + PORT_WIDE_TILE_ROW))));
++			_mm_store_si128((__m128i *)(void *)t[lane], _mm_castps_si128(h2_pixel_high(_mm_castsi128_ps(
++				h2_pixel_low((p + k))), (p + k + PORT_WIDE_TILE_ROW))));
+ 			continue;
+ 		}
+ 		/* across blocks: each texel's word taken before the next block is
+@@ -7713,8 +7743,8 @@
+ 		if (bytes == 4 && x1 == x0 + 4)
+ 		{
+ 			/* two words side by side, twice */
+-			__m128i four = _mm_castps_si128(_mm_loadh_pi(_mm_castsi128_ps(
+-				_mm_loadl_epi64((__m128i const *)(void const *)(row + x0))), (__m64 const *)(void const *)(below + x0)));
++			__m128i four = _mm_castps_si128(h2_pixel_high(_mm_castsi128_ps(
++				h2_pixel_low((row + x0))), (below + x0)));
+ 			if (kind == PORT_TEXEL_XRGB8888)
+ 				four = _mm_or_si128(four, _mm_set1_epi32((int)0xff000000u));
+ 			_mm_store_si128((__m128i *)(void *)t[lane], four);

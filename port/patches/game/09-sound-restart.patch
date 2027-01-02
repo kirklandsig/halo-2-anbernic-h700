@@ -1,0 +1,20 @@
+The length in bytes of a piece of sound to go on with after a pause is worked out in src/game/sound-restart.c.
+
+--- a/src/unknown_218ac0.cpp
++++ b/src/unknown_218ac0.cpp
+@@ -79,13 +79,8 @@
+ 
+ /* the size of the whole blocks of sound data that play for a duration */
+ // @retail 0x218b00
+-long sound_format_duration_to_bytes(long encoding, long compression, long arg_da1d74, real duration)
+-{
+-	real block_count = 1.0f / g_44a060[encoding] / g_44a06c[compression] * (real)g_44a054[arg_da1d74] * duration /
+-		(real)g_44a094[encoding] / (real)g_44a080[compression];
+-
+-	return g_44a094[encoding] * g_44a080[compression] * real_truncate(block_count);
+-}
++// (in src/game/sound-restart.c)
++long sound_format_duration_to_bytes(long encoding, long compression, long arg_da1d74, real duration);
+ 
+ /* the duration in milliseconds of a permutation's samples, played at the
+    pitch of its class and playback parameters */

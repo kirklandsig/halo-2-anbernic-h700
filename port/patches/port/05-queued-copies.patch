@@ -1,0 +1,33 @@
+Copies between swizzled and plain pictures go into the graphics thread's queue (h2_queue_open and h2_queue_close, src/gl).
+
+--- a/port/graphics/graphics_target.c
++++ b/port/graphics/graphics_target.c
+@@ -295,8 +295,15 @@
+ 	return port_vulkan_on() ? port_vulkan_memory_marked(bits, bytes) : 0;
+ }
+ 
++extern int h2_queue_open(struct port_target const *,struct port_target *);
++extern void h2_queue_close(struct port_target const *);
++static int h2_pending_rows;
+ static int port_swizzled_open(struct port_target const *swizzled, struct port_target *rows)
+ {
++    if(!port_vulkan_on() && h2_queue_open(swizzled,rows)){
++        h2_pending_rows=1;
++        return 1;
++    }
+ 	size_t bytes = (size_t)swizzled->width * swizzled->height * 4;
+ 	DWORD x, y;
+ 	DWORD const *memory = (DWORD const *)swizzled->bits;
+@@ -336,6 +343,12 @@
+ /* ROWS: what port_swizzled_open gave (the device's copy, or lane 2's) */
+ static void port_swizzled_close(struct port_target const *swizzled, struct port_target const *rows)
+ {
++    if(h2_pending_rows){
++        h2_pending_rows=0;
++        h2_queue_close(swizzled);
++        port_memory_changes();
++        return;
++    }
+ 	DWORD x, y;
+ 	DWORD *memory = (DWORD *)swizzled->bits;
+ 	DWORD const *linear = (DWORD const *)rows->bits;

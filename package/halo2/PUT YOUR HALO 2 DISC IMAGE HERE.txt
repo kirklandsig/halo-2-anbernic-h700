@@ -1,0 +1,4 @@
+Copy your disc image of Halo 2 for the Xbox (an .iso file) into this folder, then start Halo 2.
+
+The first start copies the game's files out of it, which takes about a quarter of an hour and needs 4.5 GB of free space besides the image.
+The image can then be deleted. The PC version's files do not work.

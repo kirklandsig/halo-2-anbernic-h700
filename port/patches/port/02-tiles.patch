@@ -1,0 +1,22 @@
+A whole swizzled picture is copied by tiles of 4 x 4 pixels (src/port/h2-tiles.inc).
+
+--- a/port/graphics/graphics_raster.c
++++ b/port/graphics/graphics_raster.c
+@@ -4795,9 +4795,17 @@
+    software clear sets it (graphics_target.c: the masked bytes from the
+    colour, the others kept), a row's band the one that draws its pixels;
+    a queued copy's rows the same way, each copied out as its band finds it */
++#include "h2-tiles.inc"
+ static void port_raster_clear_rows(struct port_raster_queued const *q, unsigned band, unsigned bands)
+ {
+ 	DWORD row, column, width = q->x1 - q->x0, mask = q->mask, color = q->clear_color;
++    if((q->clear==3 || q->clear==4) && q->y0==0 && q->x0==0 && width==q->target.width &&
++       q->y1==q->target.height && h2_tiles458(q->target.bits,q->copy_out,width,q->y1,q->target.pitch,band,bands,q->clear==4)){
++        static unsigned hits;
++        unsigned k=__atomic_fetch_add(&hits,1,__ATOMIC_RELAXED);
++        if(k<4 || (k&4095u)==0)fprintf(stderr,"H2TILE %u %ux%u pitch=%u bands=%u direction=%u\n",k,(unsigned)width,(unsigned)q->y1,(unsigned)q->target.pitch,bands,(unsigned)q->clear);
++        return;
++    }
+ 	for (row = q->y0; row < q->y1; row++)
+ 	{
+ 		DWORD *pixels;

@@ -1,0 +1,19 @@
+The picture a swap presents is the back buffer as it was when the game asked for the swap: the game's thread exchanges the two
+buffers at once and goes on (port_flip, src/device.c).
+
+--- a/port/graphics/graphics_target.c
++++ b/port/graphics/graphics_target.c
+@@ -1726,10 +1726,12 @@
+ 
+ /* ---- the frame ---- */
+ 
++struct D3DPixelContainer const *port_presented;
++
+ static int port_back_buffer_target(struct port_target *out)
+ {
+ 	return port_graphics.exists && port_graphics.back_buffer &&
+-		port_target_describe(&port_graphics.back_buffer->header.container, out);
++		port_target_describe(port_presented ? port_presented : &port_graphics.back_buffer->header.container, out);
+ }
+ 
+ char const *port_backend_name(void)

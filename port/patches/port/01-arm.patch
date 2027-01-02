@@ -1,0 +1,116 @@
+SSE written with SIMDe, and x86's assembler and control word replaced, in the units that have them.
+
+--- a/port/graphics/graphics_pixel.c
++++ b/port/graphics/graphics_pixel.c
+@@ -89,7 +89,8 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+-#include <emmintrin.h>   /* round 253: the 8888 texels' four parts at once */
++#define SIMDE_ENABLE_NATIVE_ALIASES
++#include <simde/x86/sse2.h>   /* round 253: the 8888 texels' four parts at once */
+ #if defined(__i386__) || defined(__x86_64__)
+ #include <cpuid.h>       /* round 256: whether the processor has AVX2 */
+ #include <immintrin.h>
+@@ -10283,7 +10284,7 @@
+ #define port_w_bits(v) _mm_movemask_ps((__m128)(v))
+ #define port_w_least(a, b) ((PORT_W(vec))_mm_min_ps((__m128)(a), (__m128)(b)))
+ #define port_w_most(a, b) ((PORT_W(vec))_mm_max_ps((__m128)(a), (__m128)(b)))
+-#define port_w_down(v, n) ((PORT_W(ivec))_mm_srli_epi32((__m128i)(v), (n)))
++#define port_w_down(v, n) ((PORT_W(ivec))_mm_srl_epi32((__m128i)(v), _mm_cvtsi32_si128(n)))
+ #define port_w_root(v) ((PORT_W(vec))_mm_sqrt_ps((__m128)(v)))
+ #define port_w_select(take, a, b) ((PORT_W(vec))(((take) & (PORT_W(ivec))(a)) | (~(take) & (PORT_W(ivec))(b))))
+ #endif
+--- a/port/graphics/graphics_raster.c
++++ b/port/graphics/graphics_raster.c
+@@ -79,8 +79,8 @@
+ #include <string.h>
+ #include <time.h>
+ #include <unistd.h>
+-#include <xmmintrin.h>
+-#include <emmintrin.h>   /* round 252: the list copy's streaming stores */
++#define SIMDE_ENABLE_NATIVE_ALIASES
++#include <simde/x86/sse2.h>   /* round 252: the list copy's streaming stores */
+ #if defined(__i386__) || defined(__x86_64__)
+ #include <immintrin.h>   /* round 256: the band walk eight columns at a time */
+ #include <avxintrin.h>   /* (on Windows clang's immintrin.h leaves these two out) */
+@@ -1213,7 +1213,7 @@
+ static inline int port_raster_both_nearest(void)
+ {
+ 	unsigned short control;
+-	__asm__ __volatile__("fnstcw %0" : "=m"(control));
++	control = fegetround() == FE_TONEAREST ? 0 : 0x400;
+ 	return !(control & 0x0c00u) && !(_mm_getcsr() & 0x6000u);
+ }
+ 
+@@ -2424,7 +2424,7 @@
+ 		   the same number when the unit rounds to the nearest or towards
+ 		   0 but not when it rounds up or down, as the one-at-a-time code
+ 		   does not */
+-		__asm__("" : "+x"(across), "+x"(down));
++		__asm__("" : "+w"(across), "+w"(down));
+ 		px = (da01 * vdy20 - across) * vinverse;
+ 		py = (da20 * vdx01 - down) * vinverse;
+ 		memcpy(&dpdx[4 * g], &px, sizeof(px));
+@@ -7282,7 +7282,7 @@
+ 		_mm_sfence();
+ 		return;
+ 	}
+-	__asm__ __volatile__("rep movsl" : "+D"(to), "+S"(from), "+c"(words) : : "memory");
++	__builtin_memcpy(to, from, 4 * words);
+ }
+ 
+ /* round 252 (speed), tried and not kept: the queue's slot taking the
+@@ -7929,8 +7929,8 @@
+ #define port_w_bits(v) _mm_movemask_ps((__m128)(v))
+ #define port_w_least(a, b) ((PORT_W(vec))_mm_min_ps((__m128)(a), (__m128)(b)))
+ #define port_w_most(a, b) ((PORT_W(vec))_mm_max_ps((__m128)(a), (__m128)(b)))
+-#define port_w_down(v, n) ((PORT_W(ivec))_mm_srli_epi32((__m128i)(v), (n)))
+-#define port_w_up(v, n) ((PORT_W(ivec))_mm_slli_epi32((__m128i)(v), (n)))
++#define port_w_down(v, n) ((PORT_W(ivec))_mm_srl_epi32((__m128i)(v), _mm_cvtsi32_si128(n)))
++#define port_w_up(v, n) ((PORT_W(ivec))_mm_sll_epi32((__m128i)(v), _mm_cvtsi32_si128(n)))
+ #define port_w_load(p) ((PORT_W(ivec))_mm_loadu_si128((__m128i const *)(void const *)(p)))
+ #define port_w_store(p, v) _mm_storeu_si128((__m128i *)(void *)(p), (__m128i)(v))
+ #define port_w_select(take, a, b) ((PORT_W(vec))(((take) & (PORT_W(ivec))(a)) | (~(take) & (PORT_W(ivec))(b))))
+--- a/port/graphics/graphics_target.c
++++ b/port/graphics/graphics_target.c
+@@ -48,7 +48,8 @@
+      word. The floating-point depth (0x2b) is counted, not cleared. */
+ 
+ #define _GNU_SOURCE
+-#include <emmintrin.h>   /* round 260: the corners' step four at a time */
++#define SIMDE_ENABLE_NATIVE_ALIASES
++#include <simde/x86/sse2.h>   /* round 260: the corners' step four at a time */
+ #include <math.h>
+ #include <pthread.h>
+ #include <stddef.h>
+--- a/port/graphics/graphics_vulkan.c
++++ b/port/graphics/graphics_vulkan.c
+@@ -55,7 +55,8 @@
+ 
+ #define _GNU_SOURCE
+ #include <dlfcn.h>
+-#include <emmintrin.h>   /* round 368: a triangle's record from the SSE registers */
++#define SIMDE_ENABLE_NATIVE_ALIASES
++#include <simde/x86/sse2.h>   /* round 368: a triangle's record from the SSE registers */
+ #include <math.h>
+ #include <pthread.h>
+ #include <stddef.h>
+@@ -78,7 +79,7 @@
+    structures it reads wrongly, so such a build stops here. The sizes are
+    counted from the specification's member lists, each for its host's
+    rule: PORT_VULKAN_SIZE(type, Linux, Windows). */
+-#if defined(_WIN32)
++#if defined(_WIN32) || defined(__ARM_EABI__)
+ #define PORT_VULKAN_SIZE(type, bytes, windows_bytes) \
+ 	typedef char port_vulkan_size_of_##type[sizeof(type) == (windows_bytes) ? 1 : -1];
+ #else
+@@ -8069,7 +8070,7 @@
+ 	/* the wide form's conversion to steps is lrintf's where both units
+ 	   round to the nearest (graphics_raster.c's port_raster_both_nearest,
+ 	   the start-up's rounding, which the game keeps) */
+-	__asm__ __volatile__("fnstcw %0" : "=m"(control));
++	control = fegetround() == FE_TONEAREST ? 0 : 0x400;
+ 	draw->wide = draw->planes_mode == 1 && port_vk_flat_lods_on() == 0 && !(control & 0x0c00u) &&
+ 		!(_mm_getcsr() & 0x6000u) ? wide : 0;
+ 	if (!draw->wide)

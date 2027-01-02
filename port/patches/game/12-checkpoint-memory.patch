@@ -1,0 +1,51 @@
+Checkpoints are written from memory of their own
+
+At a checkpoint the game copies its 4 MB into a part of the texture cache and has them written in the background. When no part of the
+cache is free it waits until all of it is written. On a memory card that was 150 ms in the middle of a fight, and taking a part of the
+cache means that its textures have to be read again. Here the copy has its own place (h2_checkpoint_memory, src/port/map-pages.inc).
+
+--- a/src/unknown_214f10.cpp
++++ b/src/unknown_214f10.cpp
+@@ -64,9 +64,14 @@
+ 	g_5020f4 = true;
+ }
+ 
++void __stdcall game_state_cache_lock_release(void *address, long user_data);
++
+ // @retail 0x2150f0
+ void game_state_cache_files_close(void)
+ {
++	/* (the write may still be under way: its memory is no longer given back with the texture cache) */
++	if (g_5020e4)
++		game_state_cache_lock_release((void *)g_5020e4, 0);
+ 	for (short i = 0; i < 2; i++)
+ 	{
+ 		bool volatile done;
+@@ -83,11 +88,15 @@
+ 	g_5020f4 = false;
+ }
+ 
++/* memory for the copy that is being written, the same one each time; NULL if there is none */
++extern "C" void *__cdecl h2_checkpoint_memory(long size);
++
+ /* the write from the texture cache block has finished: give the block back */
+ static __forceinline void game_state_cache_write_finish(void)
+ {
+ 	g_5020f2[g_5020f0] = g_5020ec == g_5020e0;
+-	function_12d520(g_5020e4);
++	if ((void *)g_5020e4 != h2_checkpoint_memory(g_5020e0))
++		function_12d520(g_5020e4);
+ 	g_5020e4 = 0;
+ }
+ 
+@@ -128,7 +137,9 @@
+ 		game_state_cache_lock_release((void *)g_5020e4, 0);
+ 	}
+ 	g_5020f2[slot] = false;
+-	g_5020e4 = function_12d400(0, g_5020e0, 0, (long)game_state_cache_lock_update, (long)game_state_cache_lock_release);
++	g_5020e4 = (long)h2_checkpoint_memory(g_5020e0);
++	if (!g_5020e4)
++		g_5020e4 = function_12d400(0, g_5020e0, 0, (long)game_state_cache_lock_update, (long)game_state_cache_lock_release);
+ 	g_5020f0 = slot;
+ 	source = (void const *)g_5020dc;
+ 	priority = 3;

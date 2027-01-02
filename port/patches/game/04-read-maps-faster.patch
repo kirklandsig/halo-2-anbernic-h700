@@ -1,0 +1,64 @@
+While a map is copied from the disc, several of its pieces are read between two pictures instead of one.
+
+--- a/src/loading.cpp
++++ b/src/loading.cpp
+@@ -333,6 +333,28 @@
+ 				{
+ 					function_2141f0();
+ 				}
++                // When blocking on a map, service the existing file copier between draws.
++                // Every chunk still takes the original submit, completion and checksum path.
++                if (!loading_bink_playing() && g_55b4f0.state >= 11 && g_55b4f0.state <= 12)
++                {
++                    const dword began = GetTickCount();
++                    unsigned completions = 0;
++                    while ((g_55b4f0.state == 11 || g_55b4f0.state == 12) &&
++                           !g_55b4f0.reclaim_requested && completions < 24 &&
++                           (dword)(GetTickCount() - began) < 600)
++                    {
++                        if (!g_55b4f0.done)
++                        {
++                            Sleep(1);
++                            continue;
++                        }
++                        const long was = g_55b4f0.state;
++                        if (!function_2141f0() || was == g_55b4f0.state)
++                            break;
++                        if (was == 12) ++completions;
++                    }
++                }
++
+ 				SwitchToThread();
+ 				if (loading_bink_playing())
+ 				{
+--- a/src/unknown_12b450.cpp
++++ b/src/unknown_12b450.cpp
+@@ -114,6 +114,28 @@
+ 	g_4e28f0 = function_120bf0();
+ 	if (g_55b4f0.done)
+ 		function_2141f0();
++                // When blocking on a map, service the existing file copier between draws.
++                // Every chunk still takes the original submit, completion and checksum path.
++                if ((g_55b4f0.requests[0].priority >= 3 || g_55b4f0.requests[1].map_name[0]) && g_55b4f0.state >= 11 && g_55b4f0.state <= 12)
++                {
++                    const dword began = GetTickCount();
++                    unsigned completions = 0;
++                    while ((g_55b4f0.state == 11 || g_55b4f0.state == 12) &&
++                           !g_55b4f0.reclaim_requested && completions < 10 &&
++                           (dword)(GetTickCount() - began) < 65)
++                    {
++                        if (!g_55b4f0.done)
++                        {
++                            Sleep(1);
++                            continue;
++                        }
++                        const long was = g_55b4f0.state;
++                        if (!function_2141f0() || was == g_55b4f0.state)
++                            break;
++                        if (was == 12) ++completions;
++                    }
++                }
++
+ 	map_load_request_update();
+ 	if (!g_509340)
+ 	{
